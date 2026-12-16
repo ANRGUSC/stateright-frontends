@@ -29,10 +29,12 @@ jobs:
           rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
           rustup default 1.90.0
           sudo apt-get update
-          sudo apt-get install -y libjson-c-dev
+          sudo apt-get install -y libjson-c-dev zlib1g-dev graphviz
           npm install -g typescript@5.9.3
       - name: Test adapters, clients, comparisons, Raft and sanitizers
         run: make ci
+      - name: Exhaustive comparisons, randomized oracle, malformed inputs and TLC
+        run: make exhaustive randomized faults tlc
       - name: Smoke test independent installations
         run: |
           mvn --batch-mode -f java/pom.xml install
@@ -46,3 +48,9 @@ jobs:
         with:
           name: benchmark
           path: measurements.csv
+      - name: Keep failing oracle inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-cases
+          path: tests/corpus/

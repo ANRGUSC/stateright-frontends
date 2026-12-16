@@ -128,3 +128,8 @@ controls: labs
 	cargo build --locked --release --manifest-path engine-upstream/Cargo.toml --example tree
 scale: controls
 	python3 benchmarks/scale.py
+
+.PHONY: faults verify
+faults: engines
+	python3 tests/faults.py
+verify: ci exhaustive randomized faults tlc

@@ -26,7 +26,7 @@ def trial(name, cmd, backend, n):
         )
         if p.returncode or out != target:
             raise RuntimeError((args, out, target))
-    return round(elapsed * 1000, 2), peak or ""
+    return round(elapsed * 1000, 2), (peak or "") if elapsed >= 0.015 else ""
 
 
 if __name__ == "__main__":
@@ -38,7 +38,7 @@ if __name__ == "__main__":
         "--backends",
         nargs="+",
         choices=["stateright", "stateright-tl"],
-        default=["stateright-tl"],
+        default=["stateright-tl", "stateright"],
     )
     args = ap.parse_args()
     w = csv.writer(sys.stdout, lineterminator="\n")
