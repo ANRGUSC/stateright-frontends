@@ -1,0 +1,16 @@
+/engine/target/
+/bin/
+/engine-upstream/target/
+__pycache__/
+*.egg-info/
+build/
+*.o
+*.a
+*.class
+*.jar
+*.tgz
+/java/target/
+node_modules/
+.venv/
+/c/channel
+/cpp/channel

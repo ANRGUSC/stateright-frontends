@@ -1,0 +1,373 @@
+"""Finite-state verification over immutable Python values."""
+
+from __future__ import annotations
+import json
+import subprocess
+from dataclasses import dataclass
+from threading import Timer
+from typing import Callable, Generic, Iterable, Hashable, TypeVar
+
+S = TypeVar("S")
+ENGINES = {"stateright": "goright-upstream", "stateright-tl": "goright-engine"}
+VERSION = "goright/1"
+
+
+class CheckerError(RuntimeError):
+    """Engine startup, execution or protocol failure."""
+
+
+@dataclass(frozen=True, eq=False)
+class Formula:
+    op: str
+    args: tuple[Formula, ...] = ()
+    name: str = ""
+    predicate: Callable | None = None
+
+    def __invert__(self):
+        return Formula("not", (self,))
+
+    def __and__(self, b):
+        return Formula("and", (self, b))
+
+    def __or__(self, b):
+        return Formula("or", (self, b))
+
+    def next(self):
+        return Formula("next", (self,))
+
+    def always(self):
+        return Formula("always", (self,))
+
+    def eventually(self):
+        return Formula("eventually", (self,))
+
+    def implies(self, b):
+        return Formula("implies", (self, b))
+
+    def until(self, b):
+        return Formula("until", (self, b))
+
+    def weak_until(self, b):
+        return Formula("weak_until", (self, b))
+
+    def release(self, b):
+        return Formula("release", (self, b))
+
+    def leads_to(self, b):
+        return Formula("leads_to", (self, b))
+
+    def __bool__(self):
+        raise TypeError("use &, | and ~ on formulas")
+
+
+def atom(name, predicate):
+    return Formula("state", (), name, predicate)
+
+
+def step(name, predicate):
+    return Formula("step", (), name, predicate)
+
+
+@dataclass(frozen=True)
+class Fairness:
+    taken: Formula
+    strong: bool
+
+
+def weak(taken):
+    return Fairness(taken, False)
+
+
+def strong(taken):
+    return Fairness(taken, True)
+
+
+@dataclass(frozen=True)
+class Property:
+    kind: str
+    name: str
+    formula: Formula
+    fair: tuple[Fairness, ...] = ()
+
+
+def invariant(name, p):
+    return Property("invariant", name, atom(name, p))
+
+
+def reachable(name, p):
+    return Property("reach", name, atom(name, p))
+
+
+def always_reachable(name, p):
+    return Property("recover", name, atom(name, p))
+
+
+def ltl(name, f, *fair):
+    return Property("ltl", name, f, fair)
+
+
+@dataclass(frozen=True)
+class Hop(Generic[S]):
+    slot: int
+    action: str
+    to: S
+
+
+@dataclass(frozen=True)
+class Trace(Generic[S]):
+    start: S
+    prefix: tuple[Hop[S], ...]
+    cycle: tuple[Hop[S], ...]
+
+
+@dataclass(frozen=True)
+class Result(Generic[S]):
+    name: str
+    verdict: str
+    reason: str
+    trace: Trace[S] | None
+
+
+@dataclass(frozen=True)
+class Stats:
+    states: int
+    edges: int
+    depth: int
+
+
+@dataclass(frozen=True)
+class Report(Generic[S]):
+    backend: str
+    mode: str
+    complete: Stats | None
+    results: tuple[Result[S], ...]
+
+
+def _name(s):
+    if not isinstance(s, str) or not s:
+        raise ValueError("nonempty string required")
+    return s
+
+
+def _plan(props):
+    nodes, ids, queries = [], {}, []
+
+    def visit(f):
+        if f in ids:
+            return ids[f]
+        if f.op in ("state", "step"):
+            if not callable(f.predicate):
+                raise ValueError("missing predicate")
+            _name(f.name)
+        args = [visit(a) for a in f.args] + [0, 0]
+        ids[f] = len(nodes)
+        nodes.append(dict(op=f.op, name=f.name, left=args[0], right=args[1]))
+        return ids[f]
+
+    if not props or len({_name(p.name) for p in props}) != len(props):
+        raise ValueError("supply distinct named properties")
+    for p in props:
+        queries.append(
+            dict(
+                kind=p.kind,
+                root=visit(p.formula),
+                fair=[dict(id=visit(a.taken), strong=a.strong) for a in p.fair],
+            )
+        )
+    return nodes, ids, queries
+
+
+def _truth(atoms, *args):
+    out = []
+    for f, i in atoms:
+        value = f.predicate(*args)
+        if type(value) is not bool:
+            raise TypeError(f"{f.name} must return bool")
+        if value:
+            out.append(i)
+    return out
+
+
+class Model(Generic[S]):
+    def __init__(
+        self,
+        initial: Iterable[S],
+        next: Callable[[S], Iterable[tuple[str, S]]],
+        *,
+        key: Callable[[S], Hashable] = lambda s: s,
+    ):
+        self.initial = tuple(initial)
+        self.next = next
+        self.key = key
+        if not self.initial or not callable(next):
+            raise ValueError("invalid model")
+
+    def replay(self, trace: Trace[S], mode="Terminal") -> None:
+        if mode not in ("Terminal", "Tlc"):
+            raise ValueError("invalid mode")
+        for state in self.initial:
+            if self.key(state) == self.key(trace.start):
+                break
+        else:
+            raise ValueError("invalid start")
+        for part in (trace.prefix, trace.cycle):
+            entry = self.key(state)
+            for h in part:
+                row = list(self.next(state))
+                if h.slot == -1 and h.action == "" and (mode == "Tlc" or not row):
+                    pass
+                elif 0 <= h.slot < len(row) and h.action and row[h.slot][0] == h.action:
+                    state = row[h.slot][1]
+                else:
+                    raise ValueError("invalid action or slot")
+                if self.key(state) != self.key(h.to):
+                    raise ValueError("wrong target")
+        if self.key(state) != entry:
+            raise ValueError("open cycle")
+
+    def check(
+        self,
+        *props: Property,
+        backend="stateright-tl",
+        mode="Terminal",
+        limits=None,
+        engine=None,
+        timeout=None,
+    ) -> Report[S]:
+        if backend not in ENGINES or mode not in ("Terminal", "Tlc"):
+            raise ValueError("invalid backend or mode")
+        if timeout is not None and timeout <= 0:
+            raise CheckerError("deadline already expired")
+        nodes, ids, queries = _plan(props)
+        states, keys = [], {}
+
+        def intern(s):
+            k = self.key(s)
+            if k != k:
+                raise ValueError("non-reflexive state key")
+            if k not in keys:
+                keys[k] = len(states)
+                states.append(s)
+            return keys[k]
+
+        def state(i):
+            if type(i) is not int or not 0 <= i < len(states):
+                raise CheckerError("unknown state")
+            return states[i]
+
+        labels = [x for x in ids.items() if x[0].op == "state"]
+        steps = [x for x in ids.items() if x[0].op == "step"]
+        bounds = dict(limits or {})
+        if bounds.keys() - {
+            "states",
+            "edges",
+            "depth",
+            "product_nodes",
+            "product_edges",
+        } or any(type(v) != int or v < 0 for v in bounds.values()):
+            raise ValueError("invalid limit")
+        request = dict(
+            version=VERSION,
+            mode=mode,
+            initial=[intern(s) for s in self.initial],
+            limits={k: v for k, v in bounds.items() if v},
+            nodes=nodes,
+            queries=queries,
+        )
+        try:
+            proc = subprocess.Popen(
+                [engine or ENGINES[backend]],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                encoding="utf-8",
+            )
+        except OSError as e:
+            raise CheckerError(str(e)) from e
+        timer = Timer(timeout, proc.kill) if timeout is not None else None
+
+        def send(value):
+            proc.stdin.write(
+                json.dumps(value, ensure_ascii=False, allow_nan=False) + "\n"
+            )
+            proc.stdin.flush()
+
+        try:
+            if timer:
+                timer.start()
+            try:
+                send(request)
+                for line in proc.stdout:
+                    msg = json.loads(line)
+                    if msg.get("version") != VERSION:
+                        raise CheckerError("protocol mismatch")
+                    if "expand" not in msg:
+                        break
+                    s = state(msg["expand"])
+                    actions = [
+                        dict(name=_name(a), to=intern(t), truth=_truth(steps, s, a, t))
+                        for a, t in self.next(s)
+                    ]
+                    send(dict(truth=_truth(labels, s), actions=actions))
+                else:
+                    raise CheckerError("engine exited without a report")
+                proc.stdin.close()
+                if proc.wait():
+                    raise CheckerError(f"engine exited with {proc.returncode}")
+            finally:
+                if timer:
+                    timer.cancel()
+                if proc.poll() is None:
+                    proc.kill()
+        except BrokenPipeError as exc:
+            raise CheckerError("engine closed its input") from exc
+        finally:
+            proc.stdout.close()
+            try:
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass
+            proc.wait()
+
+        if msg.get("backend") != backend or len(msg.get("results", [])) != len(props):
+            raise CheckerError("wrong backend or result count")
+        stats = msg.get("complete")
+        if stats is not None:
+            stats = Stats(stats["states"], stats["edges"], stats["depth"])
+            if (
+                any(
+                    type(v) is not int for v in (stats.states, stats.edges, stats.depth)
+                )
+                or stats.states < 1
+                or stats.edges < stats.states
+                or stats.depth < 0
+            ):
+                raise CheckerError("invalid graph stats")
+
+        def hops(path):
+            return tuple(Hop(h["slot"], h["action"], state(h["to"])) for h in path)
+
+        results = []
+        for p, x in zip(props, msg["results"]):
+            v = x["verdict"]
+            reason = x.get("reason", "")
+            t = x.get("trace")
+            reach = p.kind == "reach"
+            if v == "Inconclusive":
+                if not reason or t is not None:
+                    raise CheckerError("invalid inconclusive")
+            elif (
+                stats is None
+                or v
+                not in (
+                    ("Witness", "Unreachable") if reach else ("Verified", "Violated")
+                )
+                or (t is not None) != (v in ("Witness", "Violated"))
+            ):
+                raise CheckerError("invalid verdict")
+            if t is not None:
+                t = Trace(state(t["start"]), hops(t["prefix"]), hops(t["cycle"]))
+                if bool(t.cycle) != (p.kind == "ltl"):
+                    raise CheckerError("invalid cycle")
+                self.replay(t, mode)
+            results.append(Result(p.name, v, reason, t))
+        return Report(backend, mode, stats, tuple(results))

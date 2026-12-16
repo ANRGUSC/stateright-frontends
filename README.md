@@ -1,2 +1,104 @@
-# stateright-frontends
-Write verification harnesses in Go, C, C++, Java, Python or JavaScript/TypeScript and check them with Stateright or Stateright-TL.
+# Stateright Frontends
+
+Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/0dd29efec94915701699186725b6426235737f91) for exploration and verification. Both return concrete, replayable paths and cycles.
+
+This project builds on [GoRight's upstream-stateright branch at 3713ca8](https://github.com/ANRGUSC/goright/tree/3713ca85320ff63ff7ecd7e4b6dd786876cd8db8). It preserves the Go API, both pinned Rust dependencies, the wire version and the [mixed-version Raft experiment](go/examples/raft/). The Go module path has changed. No language needs to modify or link either checker.
+
+## Start with one library
+
+From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. The executable names retain GoRight compatibility. These commands install locally into Cargo's bin directory.
+
+```sh
+git clone https://github.com/ANRGUSC/stateright-frontends.git
+cd stateright-frontends
+cargo install --locked --path engine             # goright-engine (TL)
+cargo install --locked --path engine-upstream    # goright-upstream
+export PATH="$HOME/.cargo/bin:$PATH"
+```
+
+Alternatively, run `make engines` and put `$PWD/engine/target/release` and `$PWD/engine-upstream/target/release` on PATH. Each library has its own installation and examples. The source packages below can be used directly from this checkout.
+
+| Library | Requirements | Installation or use | Lossy channel example |
+|---|---|---|---|
+| [Go](go/) | Go 1.23+ | Import `github.com/ANRGUSC/stateright-frontends/go` as `gr` | [Go](go/examples/channel/main.go) |
+| [C](c/) | Linux, C11, json-c | `make -C c install PREFIX="$HOME/.local"` | [C](c/channel.c) |
+| [C++](cpp/) | Linux, C++17, C11, json-c | `make -C cpp install PREFIX="$HOME/.local"` includes native library | [C++](cpp/channel.cpp) |
+| [Java](java/) | JDK 17+, Maven | `mvn -f java/pom.xml install` | [Java](java/Channel.java) |
+| [Python](python/) | Python 3.10+ | `python3 -m pip install ./python` in a virtual environment | [Python](python/channel.py) |
+| [JavaScript and TypeScript](javascript/) | Node 18+, ESM | `npm install ./javascript` | [JavaScript](javascript/channel.js) and [typed retry](javascript/retry.ts) |
+
+For example, with the Python package and TL executable installed, a sender can drop the same packet forever. Weak fairness rules this out if delivery stays enabled.
+
+```python
+import stateright as sr
+
+sender = sr.Model([False], lambda done: [] if done else [
+    ("lose", False), ("deliver", True)
+])
+done = sr.atom("received", lambda s: s)
+send = sr.step("delivery", lambda s, a, t: a == "deliver")
+report = sender.check(
+    sr.invariant("delivery is final", lambda s: not s or not sender.next(s)),
+    sr.ltl("always arrives", done.eventually()),
+    sr.ltl("fair delivery", done.eventually(), sr.weak(send)),
+    backend="stateright-tl",
+)
+for result in report.results:
+    print(result.name, result.verdict, result.reason)
+    if result.trace is not None:
+        sender.replay(result.trace, report.mode)
+        print(result.trace.prefix, result.trace.cycle)
+```
+
+The three verdicts are **Verified**, **Violated** (repeat `lose`) and **Verified**. Change the backend to `stateright` to run the same queries upstream.
+
+## What each backend can establish
+
+| Property | Upstream | TL |
+|---|---|---|
+| State invariant, existential reachability | Yes | Yes |
+| Recovery from every state, CTL AG EF p | Yes | Inconclusive |
+| F p, G p, GF p, FG p, G(p → F q) for Boolean state predicates | Yes | Yes |
+| General LTL including X, U, W, R and transition atoms | Inconclusive outside the supported fragment | Yes |
+| Weak and strong fairness on classes of real transitions | Up to 16 classes per LTL query | Yes |
+| State, completed-edge and depth bounds | Yes | Yes |
+| LTL product node and edge bounds | No product is built | Yes |
+
+There is no automatic fallback. An unsupported query returns **Inconclusive** with a reason. A graph bound stops exploration and makes every query inconclusive. A product bound can affect one TL formula while leaving other results intact. Zero disables a bound in the public APIs. `complete` is absent on incomplete exploration. Inspect each result even when the graph is complete. The [upstream notes](engine-upstream/README.md) detail the reductions and coverage check.
+
+- **Verified** and **Violated** answer universal queries. **Witness** and **Unreachable** answer existential reachability. A witness establishes possibility. An invariant violation needs only a finite prefix. A temporal violation includes a nonempty cycle that can repeat forever.
+- Replay starts from a declared initial state, re-runs transitions and checks the slot, action, target, synthetic steps and cycle closure. Replay checks the execution. Re-run verification to establish a verdict after changing properties or fairness.
+- **Terminal** adds a stutter only at dead ends. **Tlc** adds one everywhere. Explicit self-loops always remain. Synthetic steps have slot −1 and an empty label and satisfy no user step predicate.
+- A fairness class is enabled when any matching outgoing edge exists. Weak fairness requires progress on continuous enablement. Strong fairness requires progress on infinitely repeated enablement. These are assumptions local to a query. Use separate classes to exclude starvation of individual nodes.
+
+## Design the harness
+
+List all possible initial states. Return every enabled transition in stable order. Represent packet loss, timer expiry, crashes, partitions, restarts, damaged storage and workload choices as explicit transitions. Return an empty list only for a genuine dead end. Raise an exception or use your language's error return if simulation fails.
+
+Keep snapshots immutable and equality exact. Include queued messages, durable and volatile state, timers, fault budgets and outstanding requests whenever they affect future behavior. Two states may share a key only when indistinguishable for future transitions, properties and fairness. A lossy key can hide violations. For private implementation state, the [Raft workers](go/examples/raft/worker/) reconstruct each node from its boot image and input history.
+
+One check uses one child process and a batch of properties. A [versioned JSON protocol](PROTOCOL.md) carries state IDs, actions and proposition valuations. State interning stays in the library. The upstream adapter freezes the graph and runs native BFS per supported query. TL reuses its explored graph and independently evaluates violating cycles. Both request rows again during replay. The harness must define scheduling and the finite abstraction explicitly. The tools do not extract states or interleavings from arbitrary live code.
+
+Use small bounds first. The client retains snapshots and the checker retains its graph. A TL product can be much larger. Set `SR_TIMEOUT_MS` to a positive integer to cap the engine's lifetime. The engine exits with status 124 on expiry. Startup errors, invalid messages, callback failures and abnormal exits are errors. A running host callback needs its own deadline. Only run trusted executables and harnesses.
+
+## Reproduce the tests
+
+Use Linux with Rust 1.90 (Clippy and rustfmt), Go 1.23+, GCC and G++, libjson-c-dev, Java 17+, Python 3.10+, Node 18+, TypeScript 5.9, curl and Make. The full install check also uses Maven, npm and pip. The [workflow](.github/workflows/ci.yml) records a complete setup. Make downloads a checksum-pinned Gson jar or accepts `GSON=/absolute/path/to/gson.jar`.
+
+| Command | Evidence |
+|---|---|
+| `make retry`, `make retry-upstream` | Minimal loss cycle and weak fairness in Go |
+| `make demo`, `make demo-upstream` | Three real etcd Raft voters, two worker versions, three upgrade scenarios |
+| `make compare` | 512 three-vertex graphs × two completion modes × ten common properties and 18 paired Raft verdicts |
+| `make conformance` | All six clients × both checkers, two modes, exact and exhausted bounds, invalid peer tests |
+| `make unit`, `make sanitize` | Client regressions, TypeScript compilation, ASan and UBSan on C and C++ |
+| `make ci` | All of the above checks, vet, formatting and Clippy |
+| `make benchmark` | Cold-process wall time and sampled memory for all 12 combinations |
+
+The channel example encodes a batch of N packets. State i ≥ 0 counts successful deliveries. A loss enters −i−1, where a retry returns to i. Delivery is enabled on alternate steps of this cycle. Under Terminal completion, weak fairness still permits perpetual loss while strong fairness forces completion. Under Tlc completion, a run can stutter forever in backoff. This distinction is tested independently in every language. See [validation and extending the suite](tests/README.md) and [benchmark methodology](benchmarks/README.md).
+
+The Raft model verifies agreement and progress in a bounded 494-state rolling upgrade. Allowing overlapping stops yields a progress counterexample. Corrupting a committed entry during migration yields an agreement counterexample. These failures are injected by the controller and storage harness. They establish no defect in etcd.
+
+## Add a language
+
+Follow [the protocol guide](PROTOCOL.md), implement the channel and replay tests, add the driver's command to [the conformance matrix](tests/conformance.py), and add its package smoke test to [the installation script](tests/install.sh). Both backends remain unchanged. For languages with native bindings, the [C API](c/stateright.h) already handles transport and process lifecycle.

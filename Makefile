@@ -1,0 +1,99 @@
+.PHONY: all engine workers demo test check retry
+export GORIGHT_ENGINE := $(CURDIR)/engine/target/release/goright-engine
+export GORIGHT_WORKERS := $(CURDIR)/bin
+
+all: engine workers
+
+engine:
+	cargo build --locked --release --manifest-path engine/Cargo.toml
+
+workers:
+	mkdir -p bin
+	cd go && go build -tags raft35 -o ../bin/raft35 ./examples/raft/worker
+	cd go && go build -o ../bin/raft36 ./examples/raft/worker
+
+retry: engine
+	go -C go run ./examples/retry
+
+demo: all
+	go -C go run ./examples/raft
+
+test: all
+	go -C go test -count=1 ./...
+
+check: test test-upstream compare
+	cargo fmt --manifest-path engine-upstream/Cargo.toml --check
+	cargo clippy --locked --release --manifest-path engine-upstream/Cargo.toml -- -D warnings
+	go -C go vet ./...
+	go -C go vet -tags raft35 ./examples/raft/worker
+	cargo fmt --manifest-path engine/Cargo.toml --check
+	cargo clippy --locked --release --manifest-path engine/Cargo.toml -- -D warnings
+	test -z "$$(gofmt -l .)"
+
+UPSTREAM := $(CURDIR)/engine-upstream/target/release/goright-upstream
+.PHONY: upstream demo-upstream retry-upstream test-upstream compare
+
+upstream:
+	cargo build --locked --release --manifest-path engine-upstream/Cargo.toml
+
+retry-upstream: upstream
+	GORIGHT_ENGINE="$(UPSTREAM)" go -C go run ./examples/retry
+
+demo-upstream: upstream workers
+	GORIGHT_ENGINE="$(UPSTREAM)" go -C go run ./examples/raft -recovery
+
+test-upstream: upstream workers
+	GORIGHT_ENGINE="$(UPSTREAM)" go -C go test -count=1 ./...
+
+compare: all upstream
+	GORIGHT_COMPARE="$(UPSTREAM)" go -C go test -count=1 -v -run '^TestCompare' . ./examples/raft
+
+# Put both independently built binaries first for frontend examples and tests.
+export PATH := $(CURDIR)/engine/target/release:$(CURDIR)/engine-upstream/target/release:$(PATH)
+JAVAC ?= javac
+GSON ?= $(CURDIR)/bin/gson.jar
+export GSON
+.PHONY: engines examples conformance unit sanitize benchmark ci
+engines: engine upstream
+
+$(CURDIR)/bin/gson.jar:
+	mkdir -p bin
+	curl -fsSL https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar -o $@.tmp
+	echo "dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0  $@.tmp" | sha256sum -c -
+	mv $@.tmp $@
+
+examples: engines $(GSON)
+	mkdir -p bin
+	go -C go build -o ../bin/channel ./examples/channel
+	$(MAKE) -C c channel
+	$(MAKE) -C cpp channel
+	$(JAVAC) --release 17 -encoding UTF-8 -cp "$(GSON)" -d bin java/src/main/java/org/anrgusc/Stateright.java java/Channel.java java/Checks.java
+	cd javascript && tsc --strict --target ES2022 --module NodeNext --rootDir . --outDir build retry.ts
+	node javascript/build/retry.js
+
+conformance: examples
+	python3 tests/conformance.py
+
+unit: examples
+	python3 -m unittest discover -s python
+	node --test javascript/test.js
+	java -cp "bin:$(GSON)" Checks
+	$(CC) -std=c11 -Wall -Wextra -Werror c/test.c c/libstateright.a -ljson-c -o bin/test-c
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Ic cpp/test.cpp c/libstateright.a -ljson-c -o bin/test-cpp
+	bin/test-c
+	bin/test-cpp
+
+DETECT_LEAKS ?= 1
+SAN := -fsanitize=address,undefined -fno-omit-frame-pointer -g -O1 -no-pie
+sanitize: engines
+	mkdir -p bin
+	$(CC) $(SAN) -std=c11 -c c/stateright.c -o bin/instrumented.o
+	$(CC) $(SAN) -std=c11 c/test.c bin/instrumented.o -ljson-c -o bin/san-c
+	$(CXX) $(SAN) -std=c++17 -Ic cpp/test.cpp bin/instrumented.o -ljson-c -o bin/san-cpp
+	ASAN_OPTIONS=detect_leaks=$(DETECT_LEAKS) UBSAN_OPTIONS=halt_on_error=1 bin/san-c
+	ASAN_OPTIONS=detect_leaks=$(DETECT_LEAKS) UBSAN_OPTIONS=halt_on_error=1 bin/san-cpp
+
+benchmark: examples
+	python3 benchmarks/run.py
+
+ci: check unit conformance sanitize

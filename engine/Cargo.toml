@@ -1,0 +1,10 @@
+[package]
+name = "goright-engine"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+stateright = { git = "https://github.com/ANRGUSC/stateright-tl", rev = "0dd29efec94915701699186725b6426235737f91", features = ["temporal"] }

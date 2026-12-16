@@ -1,0 +1,313 @@
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+
+const engines = new Map([
+  ["stateright", "goright-upstream"],
+  ["stateright-tl", "goright-engine"],
+]);
+const version = "goright/1";
+const requireValue = (ok, why) => {
+  if (!ok) throw new Error(why);
+};
+const label = (s) => {
+  requireValue(typeof s === "string" && s.length, "nonempty name required");
+  return s;
+};
+
+export class Formula {
+  constructor(op, args = [], name = "", fn) {
+    this.op = op;
+    this.args = Object.freeze(args);
+    this.name = name;
+    this.fn = fn;
+    Object.freeze(this);
+  }
+  not() {
+    return new Formula("not", [this]);
+  }
+  next() {
+    return new Formula("next", [this]);
+  }
+  always() {
+    return new Formula("always", [this]);
+  }
+  eventually() {
+    return new Formula("eventually", [this]);
+  }
+  and(b) {
+    return new Formula("and", [this, b]);
+  }
+  or(b) {
+    return new Formula("or", [this, b]);
+  }
+  implies(b) {
+    return new Formula("implies", [this, b]);
+  }
+  until(b) {
+    return new Formula("until", [this, b]);
+  }
+  weakUntil(b) {
+    return new Formula("weak_until", [this, b]);
+  }
+  release(b) {
+    return new Formula("release", [this, b]);
+  }
+  leadsTo(b) {
+    return new Formula("leads_to", [this, b]);
+  }
+}
+export const atom = (name, p) => new Formula("state", [], label(name), p);
+export const step = (name, p) => new Formula("step", [], label(name), p);
+export const weak = (taken) => ({ taken, strong: false });
+export const strong = (taken) => ({ taken, strong: true });
+export const invariant = (name, p) => ({
+  name,
+  kind: "invariant",
+  formula: atom(name, p),
+});
+export const reachable = (name, p) => ({
+  name,
+  kind: "reach",
+  formula: atom(name, p),
+});
+export const alwaysReachable = (name, p) => ({
+  name,
+  kind: "recover",
+  formula: atom(name, p),
+});
+export const ltl = (name, formula, ...fair) => ({
+  name,
+  kind: "ltl",
+  formula,
+  fair,
+});
+
+function compile(props) {
+  const ids = new Map(),
+    nodes = [],
+    state = [],
+    step = [];
+  function visit(f) {
+    if (ids.has(f)) return ids.get(f);
+    requireValue(f instanceof Formula, "missing formula");
+    const [left = 0, right = 0] = f.args.map(visit);
+    const id = nodes.length;
+    if (f.op === "state" || f.op === "step") {
+      requireValue(typeof f.fn === "function", "missing predicate");
+      (f.op === "step" ? step : state).push([id, f.fn]);
+    }
+    nodes.push({ op: f.op, name: f.name, left, right });
+    ids.set(f, id);
+    return id;
+  }
+  requireValue(
+    props.length &&
+      new Set(props.map((p) => label(p.name))).size === props.length,
+    "expected distinct properties",
+  );
+  const queries = props.map((p) => ({
+    kind: p.kind,
+    root: visit(p.formula),
+    fair: (p.fair ?? []).map((a) => ({ id: visit(a.taken), strong: a.strong })),
+  }));
+  return { queries, nodes, state, step };
+}
+function truth(list, ...args) {
+  const out = [];
+  for (const [id, p] of list) {
+    const b = p(...args);
+    requireValue(typeof b === "boolean", "predicate must return boolean");
+    if (b) out.push(id);
+  }
+  return out;
+}
+function validateMode(mode) {
+  requireValue(["Terminal", "Tlc"].includes(mode), "invalid mode");
+}
+
+export class Model {
+  constructor(initial, next, key = (s) => s) {
+    this.initial = Array.from(initial);
+    this.next = next;
+    this.key = key;
+    requireValue(
+      this.initial.length && typeof next === "function",
+      "invalid model",
+    );
+  }
+  replay(trace, mode = "Terminal") {
+    validateMode(mode);
+    const i = this.initial.findIndex(
+      (x) => this.key(x) === this.key(trace.start),
+    );
+    requireValue(i >= 0, "invalid start");
+    let s = this.initial[i];
+    for (const hops of [trace.prefix, trace.cycle]) {
+      const entry = this.key(s);
+      for (const h of hops) {
+        const row = [...this.next(s)];
+        if (h.slot === -1) {
+          requireValue(
+            h.action === "" && (mode === "Tlc" || !row.length),
+            "illegal stutter",
+          );
+        } else {
+          requireValue(
+            Number.isSafeInteger(h.slot) &&
+              h.slot >= 0 &&
+              h.action &&
+              row[h.slot]?.action === h.action,
+            "invalid slot/action",
+          );
+          s = row[h.slot].to;
+        }
+        requireValue(this.key(s) === this.key(h.to), "invalid target");
+      }
+      if (hops === trace.cycle)
+        requireValue(entry === this.key(s), "open cycle");
+    }
+  }
+  async check(
+    props,
+    {
+      backend = "stateright-tl",
+      mode = "Terminal",
+      limits = {},
+      engine,
+      signal,
+      timeout = 0,
+    } = {},
+  ) {
+    validateMode(mode);
+    requireValue(engines.has(backend), "invalid backend");
+    const plan = compile(props),
+      states = [],
+      ids = new Map(),
+      bounds = {};
+    for (const [k, v] of Object.entries(limits)) {
+      requireValue(
+        ["states", "edges", "depth", "product_nodes", "product_edges"].includes(
+          k,
+        ) &&
+          Number.isSafeInteger(v) &&
+          v >= 0,
+        "invalid limit",
+      );
+      if (v) bounds[k] = v;
+    }
+    const intern = (s) => {
+      const k = this.key(s);
+      requireValue(!Number.isNaN(k), "NaN state key");
+      if (!ids.has(k)) {
+        ids.set(k, states.length);
+        states.push(s);
+      }
+      return ids.get(k);
+    };
+    const state = (id) => {
+      requireValue(
+        Number.isSafeInteger(id) && id >= 0 && id < states.length,
+        "unknown state",
+      );
+      return states[id];
+    };
+    const req = {
+      version,
+      mode,
+      limits: bounds,
+      initial: this.initial.map(intern),
+      nodes: plan.nodes,
+      queries: plan.queries,
+    };
+    const child = spawn(engine ?? engines.get(backend), [], {
+      stdio: ["pipe", "pipe", "inherit"],
+      signal,
+      timeout,
+      killSignal: "SIGKILL",
+    });
+    let error;
+    const closed = new Promise((resolve) => child.once("close", resolve));
+    child.on("error", (e) => {
+      error = e;
+    });
+    child.stdin.on("error", (e) => {
+      error = e;
+    });
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    const send = (x) => child.stdin.write(JSON.stringify(x) + "\n");
+    let msg;
+    try {
+      send(req);
+      for await (const line of lines) {
+        const x = JSON.parse(line);
+        requireValue(x.version === version, "protocol mismatch");
+        if (!("expand" in x)) {
+          msg = x;
+          break;
+        }
+        const s = state(x.expand);
+        const actions = [...this.next(s)].map(({ action, to }) => ({
+          name: label(action),
+          to: intern(to),
+          truth: truth(plan.step, s, action, to),
+        }));
+        send({ truth: truth(plan.state, s), actions });
+      }
+      child.stdin.end();
+      const code = await closed;
+      if (error) throw error;
+      requireValue(
+        code === 0 &&
+          msg?.backend === backend &&
+          msg.results?.length === props.length,
+        "engine failed or returned invalid report",
+      );
+      const complete = msg.complete ?? null;
+      if (complete)
+        for (const k of ["states", "edges", "depth"])
+          requireValue(
+            Number.isSafeInteger(complete[k]) && complete[k] >= 0,
+            "invalid stats",
+          );
+      const hops = (path) => path.map((h) => ({ ...h, to: state(h.to) }));
+      const results = msg.results.map(
+        ({ verdict, reason = "", trace: t }, i) => {
+          const { name, kind } = props[i];
+          if (verdict === "Inconclusive")
+            requireValue(reason && !t, "missing reason");
+          else
+            requireValue(
+              complete &&
+                (kind === "reach"
+                  ? ["Witness", "Unreachable"]
+                  : ["Verified", "Violated"]
+                ).includes(verdict) &&
+                !!t === ["Witness", "Violated"].includes(verdict),
+              "invalid verdict",
+            );
+          const trace = t
+            ? {
+                start: state(t.start),
+                prefix: hops(t.prefix),
+                cycle: hops(t.cycle),
+              }
+            : null;
+          if (trace) {
+            requireValue(
+              !!trace.cycle.length === (kind === "ltl"),
+              "invalid cycle",
+            );
+            this.replay(trace, mode);
+          }
+          return { name, verdict, reason, trace };
+        },
+      );
+      return { backend, mode, complete, results };
+    } finally {
+      lines.close();
+      if (child.exitCode === null && child.signalCode === null)
+        child.kill("SIGKILL");
+      await closed;
+    }
+  }
+}

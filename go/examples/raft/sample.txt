@@ -1,0 +1,29 @@
+
+rolling · 494 states, 987 edges, depth 11
+  committed prefixes agree           Verified
+  submitted B eventually commits     Verified
+  rollout eventually stabilizes      Verified
+  mixed-version commit of B          Witness
+  append lost before commit          Witness
+  all replicas upgraded              Witness
+
+overlap · 506 states, 1011 edges, depth 11
+  committed prefixes agree           Verified
+  submitted B eventually commits     Violated
+    prefix: stop 1 -> elect 2 -> restart 1 on 3.6 -> stop 2 -> elect 1 -> stop 3 early -> propose B on 1 -> retry via two heartbeats
+    repeat: poll
+  rollout eventually stabilizes      Violated
+    prefix: stop 1 -> elect 2 -> restart 1 on 3.6 -> stop 2 -> elect 1 -> stop 3 early -> propose B on 1 -> retry via two heartbeats
+    repeat: poll
+  mixed-version commit of B          Witness
+  append lost before commit          Witness
+  all replicas upgraded              Witness
+
+migration · 494 states, 987 edges, depth 11
+  committed prefixes agree           Violated
+    prefix: stop 2 -> restart 2 on 3.6 with A changed to X
+  submitted B eventually commits     Verified
+  rollout eventually stabilizes      Verified
+  mixed-version commit of B          Witness
+  append lost before commit          Witness
+  all replicas upgraded              Witness
