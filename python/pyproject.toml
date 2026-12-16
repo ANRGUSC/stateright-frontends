@@ -1,10 +1,12 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 name = "stateright-frontends"
-version = "0.2.0"
+version = "0.3.0"
 description = "Python harnesses for Stateright and Stateright-TL"
 requires-python = ">=3.10"
 

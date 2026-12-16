@@ -1,4 +1,4 @@
-package goright
+package stateright
 
 // Formula is an immutable LTL expression. Reusing a subexpression shares its
 // evaluation. Two independently constructed atoms may have the same label.

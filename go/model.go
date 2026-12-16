@@ -1,5 +1,5 @@
-// Package goright checks finite Go state machines with Stateright or Stateright-TL.
-package goright
+// Package stateright checks finite Go state machines with Stateright or Stateright-TL.
+package stateright
 
 import (
 	"fmt"
@@ -49,9 +49,9 @@ const (
 )
 
 type Options struct {
-	// Backend selects and verifies a checker. If unset, Engine or GORIGHT_ENGINE selects it.
+	// Backend selects and verifies a checker. If unset, Engine or SR_ENGINE selects it.
 	Backend Backend
-	// Engine defaults to GORIGHT_ENGINE, then goright-engine on PATH.
+	// Engine defaults to SR_ENGINE, then stateright-engine on PATH.
 	Engine string
 	Mode   Mode
 	Limits Limits
@@ -108,7 +108,7 @@ func (m Model[S]) key(s S) (any, error) {
 	}
 	k := any(s)
 	if k != nil && (!reflect.ValueOf(k).Comparable() || k != k) {
-		return nil, fmt.Errorf("goright: state of type %T needs a canonical Key", s)
+		return nil, fmt.Errorf("stateright: state of type %T needs a canonical Key", s)
 	}
 	return k, nil
 }
@@ -121,7 +121,7 @@ func (m Model[S]) Replay(mode Mode, t Trace[S]) error {
 		mode = Terminal
 	}
 	if m.Next == nil || (mode != Terminal && mode != TLC) {
-		return fmt.Errorf("goright: invalid model or mode")
+		return fmt.Errorf("stateright: invalid model or mode")
 	}
 	key, err := m.key(t.Start)
 	if err != nil {
@@ -141,7 +141,7 @@ func (m Model[S]) Replay(mode Mode, t Trace[S]) error {
 		}
 	}
 	if !found {
-		return fmt.Errorf("goright: invalid initial state")
+		return fmt.Errorf("stateright: invalid initial state")
 	}
 	for part, hops := range [][]Hop[S]{t.Prefix, t.Cycle} {
 		entry := key
@@ -155,7 +155,7 @@ func (m Model[S]) Replay(mode Mode, t Trace[S]) error {
 			case h.Slot >= 0 && h.Slot < len(row) && row[h.Slot].Action == h.Action:
 				current = row[h.Slot].To
 			default:
-				return fmt.Errorf("goright: invalid transition in part %d at hop %d", part, i)
+				return fmt.Errorf("stateright: invalid transition in part %d at hop %d", part, i)
 			}
 			key, err = m.key(current)
 			if err != nil {
@@ -166,11 +166,11 @@ func (m Model[S]) Replay(mode Mode, t Trace[S]) error {
 				return err
 			}
 			if key != want {
-				return fmt.Errorf("goright: wrong successor in part %d at hop %d", part, i)
+				return fmt.Errorf("stateright: wrong successor in part %d at hop %d", part, i)
 			}
 		}
 		if part == 1 && entry != key {
-			return fmt.Errorf("goright: cycle does not close")
+			return fmt.Errorf("stateright: cycle does not close")
 		}
 	}
 	return nil

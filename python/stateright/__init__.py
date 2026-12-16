@@ -9,11 +9,11 @@ from typing import Callable, Generic, Iterable, Hashable, TypeVar
 
 S = TypeVar("S")
 ENGINES = {
-    "both": "goright-both",
-    "stateright": "goright-upstream",
-    "stateright-tl": "goright-engine",
+    "both": "stateright-both",
+    "stateright": "stateright-upstream",
+    "stateright-tl": "stateright-engine",
 }
-VERSION = "goright/1"
+VERSION = "stateright/1"
 
 
 class CheckerError(RuntimeError):

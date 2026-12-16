@@ -4,13 +4,15 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import os, platform, subprocess, shutil
 
+from notices import write_notices
+
 root = Path.cwd()
 stage = root / "bin" / "stage"
 stage.mkdir(exist_ok=True, parents=True)
 Path("dist").mkdir(exist_ok=True)
 suffix = ".exe" if os.name == "nt" else ""
-for name in ["goright-engine", "goright-upstream", "goright-both"]:
-    package = "engine-upstream" if name == "goright-upstream" else "engine"
+for name in ["stateright-engine", "stateright-upstream", "stateright-both"]:
+    package = "engine-upstream" if name == "stateright-upstream" else "engine"
     shutil.copy2(root / package / "target" / "release" / (name + suffix), stage)
 os.environ["PATH"] = str(stage) + os.pathsep + os.environ["PATH"]
 cp = os.pathsep.join(
@@ -53,8 +55,10 @@ arch = {"amd64": "x86_64", "aarch64": "arm64"}.get(
 )
 system = {"Darwin": "macos"}.get(platform.system(), platform.system().lower())
 with ZipFile(f"dist/stateright-{system}-{arch}.zip", "w", ZIP_DEFLATED) as out:
-    for f in stage.glob("goright-*"):
+    for f in sorted(stage.glob("stateright-*")):
         out.write(f, f.name)
     for d in ["engine", "engine-upstream"]:
         out.write(d + "/Cargo.lock", d + "/Cargo.lock")
     out.write("README.md")
+    out.write("LICENSE")
+    write_notices(out)

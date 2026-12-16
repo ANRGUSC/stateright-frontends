@@ -1,16 +1,16 @@
-# GoRight
+# Stateright for Go
 
 Write distributed models, failure scenarios and properties entirely in Go. This module runs the same Go code against [upstream Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/0dd29efec94915701699186725b6426235737f91). Both return concrete Go traces for replay. The upstream binary builds independently of the fork.
 
 ## Install in a Go module
 
-Install the [Rust executable](../README.md#start-with-one-library) you want to use. From an existing Go module, fetch the library. For a private checkout configure authenticated Git access and set `GOPRIVATE=github.com/ANRGUSC/stateright-frontends`.
+Install the [Rust executable](../README.md#start-with-one-library) you want to use. From an existing Go module, fetch the library.
 
 ```sh
-go get github.com/ANRGUSC/stateright-frontends/go@main
+go get github.com/ANRGUSC/stateright-frontends/go@v0.3.0
 ```
 
-For a local checkout, add `go mod edit -replace github.com/ANRGUSC/stateright-frontends/go=/absolute/path/to/stateright-frontends/go`, import the package as `gr` and run `go mod tidy`. Only the Raft example uses etcd dependencies. Existing GoRight users can change their import path and keep the same models.
+For a local checkout, add `go mod edit -replace github.com/ANRGUSC/stateright-frontends/go=/absolute/path/to/stateright-frontends/go`, import the package as `sr` and run `go mod tidy`. Only the Raft example uses etcd dependencies.
 
 ## Try upstream Stateright
 
@@ -26,7 +26,7 @@ make test-upstream    # tests without building Stateright-TL
 
 The [Raft case study](examples/raft/) drives **two unmodified releases of etcd Raft** from Go. Both checkers verified committed-prefix agreement and eventual write progress in the 494-state one-at-a-time upgrade from v3.5.20 to v3.6.0. Both found the injected overlapping-stop and storage migration failures. These results apply to the bounded harness. They provide no evidence of an upstream Raft defect.
 
-Upstream also checks whether **some route to completion remains from every reachable state**. `gr.AlwaysReachable("can still finish", complete)` finds the second early stop that makes recovery impossible under this controller, before the blocked write is even proposed. See [the upstream integration and results](../engine-upstream/README.md).
+Upstream also checks whether **some route to completion remains from every reachable state**. `sr.AlwaysReachable("can still finish", complete)` finds the second early stop that makes recovery impossible under this controller, before the blocked write is even proposed. See [the upstream integration and results](../engine-upstream/README.md).
 
 ## Select the checker
 
@@ -38,7 +38,7 @@ Upstream also checks whether **some route to completion remains from every reach
 | `make compare` | Compare both binaries on 512 small graphs and three Raft scenarios |
 | `make check` | Run both test suites, comparisons, Go vet, formatting checks and Clippy |
 
-Select `gr.Options{Backend: gr.Upstream}` or `gr.Options{Backend: gr.TL}` to invoke the corresponding executable on PATH. An explicit `Engine` path takes precedence. If `Backend` is omitted, `GORIGHT_ENGINE` can select the executable. The make targets set the appropriate binary automatically. Otherwise GoRight looks for `goright-engine` on PATH. `Report.Backend` identifies which checker answered. To install either executable from this checkout, run `cargo install --locked --path engine-upstream` or `cargo install --locked --path engine`. The [shared protocol](../PROTOCOL.md) uses ordinary pipes and needs no cgo.
+Select `sr.Options{Backend: sr.Upstream}` or `sr.Options{Backend: sr.TL}` to invoke the corresponding executable on PATH. An explicit `Engine` path takes precedence. If `Backend` is omitted, `SR_ENGINE` can select the executable. The make targets set the appropriate binary automatically. Otherwise the Go library looks for `stateright-engine` on PATH. `Report.Backend` identifies which checker answered. To install either executable from this checkout, run `cargo install --locked --path engine-upstream` or `cargo install --locked --path engine`. The [shared protocol](../PROTOCOL.md) uses ordinary pipes and needs no cgo.
 
 ## A first model
 
@@ -52,29 +52,29 @@ import (
     "fmt"
     "log"
 
-    gr "github.com/ANRGUSC/stateright-frontends/go"
+    sr "github.com/ANRGUSC/stateright-frontends/go"
 )
 
 func main() {
-    m := gr.Model[bool]{
+    m := sr.Model[bool]{
         Initial: []bool{false},
-        Next: func(done bool) ([]gr.Transition[bool], error) {
+        Next: func(done bool) ([]sr.Transition[bool], error) {
             if done {
                 return nil, nil
             }
-            return []gr.Transition[bool]{
+            return []sr.Transition[bool]{
                 {Action: "lose", To: false},
                 {Action: "deliver", To: true},
             }, nil
         },
     }
-    done := gr.Atom("done", func(v bool) bool { return v })
-    delivery := gr.Weak("delivery", func(_ bool, a string, _ bool) bool {
+    done := sr.Atom("done", func(v bool) bool { return v })
+    delivery := sr.Weak("delivery", func(_ bool, a string, _ bool) bool {
         return a == "deliver"
     })
-    r, err := gr.Check(context.Background(), m, gr.Options{},
-        gr.LTL("eventual delivery", done.Eventually()),
-        gr.LTL("with fair delivery", done.Eventually(), delivery))
+    r, err := sr.Check(context.Background(), m, sr.Options{},
+        sr.LTL("eventual delivery", done.Eventually()),
+        sr.LTL("with fair delivery", done.Eventually(), delivery))
     if err != nil {
         log.Fatal(err)
     }
@@ -98,16 +98,16 @@ Each call to `Check` evaluates properties in order on the same reachable graph. 
 
 | Question | Go expression |
 |---|---|
-| Does every reachable state satisfy a predicate? | `gr.Invariant("agreement", agree)` |
-| Can a specific state occur? | `gr.Reachable("mixed quorum", mixed)` |
-| Can recovery always be reached (upstream)? | `gr.AlwaysReachable("recovery", recovered)` |
+| Does every reachable state satisfy a predicate? | `sr.Invariant("agreement", agree)` |
+| Can a specific state occur? | `sr.Reachable("mixed quorum", mixed)` |
+| Can recovery always be reached (upstream)? | `sr.AlwaysReachable("recovery", recovered)` |
 | Does every request eventually get a response? | `request.LeadsTo(response)` |
 | Does progress recur infinitely often? | `progress.Eventually().Always()` |
 | Does the cluster eventually stay healthy? | `healthy.Always().Eventually()` |
 | Does a restart imply readiness on the next step? | `restart.Implies(ready.Next()).Always()` |
 | Must a condition hold until recovery occurs? | `safe.Until(recovered)` |
 
-Wrap temporal expressions in `gr.LTL(name, expression, assumptions...)`. The other operators are `Not`, `And`, `Or`, `WeakUntil` and `Release`. Reuse the same formula value to share a predicate. Labels are for readability. Two different predicates can have the same label.
+Wrap temporal expressions in `sr.LTL(name, expression, assumptions...)`. The other operators are `Not`, `And`, `Or`, `WeakUntil` and `Release`. Reuse the same formula value to share a predicate. Labels are for readability. Two different predicates can have the same label.
 
 - **Weak fairness** requires progress for a continuously enabled class of transitions. **Strong fairness** also requires progress for a class enabled infinitely often. Enabledness is computed from all real outgoing edges. Use separate assumptions per node if starvation of individual nodes matters.
 - **Terminal** (default) adds an implicit self-loop only at a dead end. **TLC** adds one at every state. Both modes retain explicit self-loops. `Next` sees every step.
@@ -118,12 +118,12 @@ Wrap temporal expressions in `gr.LTL(name, expression, assumptions...)`. The oth
 
 Define all initial states and every allowed successor. Keep states immutable and return transitions in stable order. Express a crash, a dropped message, a timeout or a version change as an explicit model choice. Use a Go error to abort when a simulation fails. Returning no successors declares a terminal state.
 
-GoRight uses Go equality for comparable states. For slices, maps or pointer-backed snapshots, supply a deterministic `Model.Key` that preserves every distinction relevant to future behavior, predicates and fairness. An incomplete projection or a hash collision can hide a counterexample. Include pending packets, persistent and volatile state, outstanding requests and any remaining fault budget when they matter. Replaying complete input histories is one way to handle an implementation with private mutable fields.
+The Go library uses Go equality for comparable states. For slices, maps or pointer-backed snapshots, supply a deterministic `Model.Key` that preserves every distinction relevant to future behavior, predicates and fairness. An incomplete projection or a hash collision can hide a counterexample. Include pending packets, persistent and volatile state, outstanding requests and any remaining fault budget when they matter. Replaying complete input histories is one way to handle an implementation with private mutable fields.
 
 ## How it works
 
 1. The [Go frontend](check.go) assigns stable integer IDs to states and compiles formulas into a shared expression graph. Concrete state stays in Go.
-2. The [upstream adapter](../engine-upstream/src/model.rs) caches successor rows from Go and calls Stateright’s `Model::checker().threads(1).spawn_bfs().join()` once per supported property. Each query gets its own fairness assumptions. GoRight checks the state count and re-requests trace rows before exporting them.
+2. The [upstream adapter](../engine-upstream/src/model.rs) caches successor rows from Go and calls Stateright’s `Model::checker().threads(1).spawn_bfs().join()` once per supported property. Each query gets its own fairness assumptions. The Go library checks the state count and re-requests trace rows before exporting them.
 3. The [Stateright-TL adapter](../engine/src/main.rs) requests Go rows during `Graph::explore`. It reuses that graph across queries and independently evaluates LTL violations and fairness on the returned cycles. With either backend, `Model.Replay` re-executes a trace against the Go implementation.
 
 This is an in-memory, single-process-per-check frontend. Its cost includes one round trip per expanded state, Go state storage, and the Rust graph and any LTL product. It checks explicitly modeled behaviors of Go code. It does not infer a state space from arbitrary goroutines or intercept a live deployment.
@@ -134,4 +134,4 @@ This is an in-memory, single-process-per-check frontend. Its cost includes one r
 
 ## Compare the engines
 
-The library defaults to Stateright-TL. Set `gr.Options{Backend: gr.Both}` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).
+The library defaults to Stateright-TL. Set `sr.Options{Backend: sr.Both}` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).

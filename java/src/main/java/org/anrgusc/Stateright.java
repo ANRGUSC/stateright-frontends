@@ -10,13 +10,13 @@ import java.util.function.*;
 public final class Stateright {
   private Stateright() {}
 
-  private static final String VERSION = "goright/1";
+  private static final String VERSION = "stateright/1";
   private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
 
   public enum Backend {
-    BOTH("both", "goright-both"),
-    UPSTREAM("stateright", "goright-upstream"),
-    TL("stateright-tl", "goright-engine");
+    BOTH("both", "stateright-both"),
+    UPSTREAM("stateright", "stateright-upstream"),
+    TL("stateright-tl", "stateright-engine");
     public final String id, executable;
 
     Backend(String id, String executable) {

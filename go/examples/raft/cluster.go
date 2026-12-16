@@ -73,7 +73,7 @@ func (w *worker) call(q wire.Request) (wire.Reply, error) {
 type lab struct{ old, new *worker }
 
 func openLab(ctx context.Context) (*lab, error) {
-	dir := os.Getenv("GORIGHT_WORKERS")
+	dir := os.Getenv("SR_WORKERS")
 	if dir == "" {
 		dir = "bin"
 	}

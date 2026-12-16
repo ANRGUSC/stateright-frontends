@@ -5,7 +5,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
 use std::{env, fs};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const VERSION: &str = "goright/1";
+const VERSION: &str = "stateright/1";
 struct Worker(Child);
 impl Drop for Worker {
     fn drop(&mut self) {
@@ -96,14 +96,14 @@ fn main() -> Result<()> {
         })
         .transpose()?;
     let tl = run(
-        "goright-engine",
+        "stateright-engine",
         "stateright-tl",
         &request,
         &mut rows,
         false,
     )?;
     let up = run(
-        "goright-upstream",
+        "stateright-upstream",
         "stateright",
         &request,
         &mut rows,

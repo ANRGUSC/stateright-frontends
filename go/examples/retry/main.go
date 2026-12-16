@@ -6,27 +6,27 @@ import (
 	"fmt"
 	"log"
 
-	gr "github.com/ANRGUSC/stateright-frontends/go"
+	sr "github.com/ANRGUSC/stateright-frontends/go"
 )
 
 func main() {
-	m := gr.Model[bool]{
+	m := sr.Model[bool]{
 		Initial: []bool{false},
-		Next: func(done bool) ([]gr.Transition[bool], error) {
+		Next: func(done bool) ([]sr.Transition[bool], error) {
 			if done {
 				return nil, nil
 			}
-			return []gr.Transition[bool]{
+			return []sr.Transition[bool]{
 				{Action: "lose", To: false},
 				{Action: "deliver", To: true},
 			}, nil
 		},
 	}
-	done := gr.Atom("done", func(v bool) bool { return v })
-	delivery := gr.Weak("deliver", func(_ bool, a string, _ bool) bool { return a == "deliver" })
-	r, err := gr.Check(context.Background(), m, gr.Options{},
-		gr.LTL("eventual delivery", done.Eventually()),
-		gr.LTL("under weak fairness", done.Eventually(), delivery))
+	done := sr.Atom("done", func(v bool) bool { return v })
+	delivery := sr.Weak("deliver", func(_ bool, a string, _ bool) bool { return a == "deliver" })
+	r, err := sr.Check(context.Background(), m, sr.Options{},
+		sr.LTL("eventual delivery", done.Eventually()),
+		sr.LTL("under weak fairness", done.Eventually(), delivery))
 	if err != nil {
 		log.Fatal(err)
 	}

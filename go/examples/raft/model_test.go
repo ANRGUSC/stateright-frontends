@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	gr "github.com/ANRGUSC/stateright-frontends/go"
+	sr "github.com/ANRGUSC/stateright-frontends/go"
 )
 
 func TestRaftRollout(t *testing.T) {
-	if os.Getenv("GORIGHT_WORKERS") == "" {
-		t.Setenv("GORIGHT_WORKERS", "../../../bin")
+	if os.Getenv("SR_WORKERS") == "" {
+		t.Setenv("SR_WORKERS", "../../../bin")
 	}
-	if os.Getenv("GORIGHT_ENGINE") == "" {
-		t.Setenv("GORIGHT_ENGINE", "../../../engine/target/release/goright-engine")
+	if os.Getenv("SR_ENGINE") == "" {
+		t.Setenv("SR_ENGINE", "../../../engine/target/release/stateright-engine")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -29,25 +29,25 @@ func TestRaftRollout(t *testing.T) {
 	for _, tc := range []struct {
 		sc               scenario
 		states, edges    int
-		safety, progress gr.Verdict
+		safety, progress sr.Verdict
 	}{
-		{rolling, 494, 987, gr.Verified, gr.Verified},
-		{overlap, 506, 1011, gr.Verified, gr.Violated},
-		{migration, 494, 987, gr.Violated, gr.Verified},
+		{rolling, 494, 987, sr.Verified, sr.Verified},
+		{overlap, 506, 1011, sr.Verified, sr.Violated},
+		{migration, 494, 987, sr.Violated, sr.Verified},
 	} {
 		t.Run(string(tc.sc), func(t *testing.T) {
 			m, err := l.model(tc.sc)
 			if err != nil {
 				t.Fatal(err)
 			}
-			r, err := gr.Check(ctx, m, gr.Options{Limits: gr.Limits{States: 2000}}, properties()...)
+			r, err := sr.Check(ctx, m, sr.Options{Limits: sr.Limits{States: 2000}}, properties()...)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if g := r.Complete; g == nil || g.States != tc.states || g.Edges != tc.edges || g.Depth != 11 {
 				t.Fatalf("unexpected graph %+v", g)
 			}
-			want := []gr.Verdict{tc.safety, tc.progress, tc.progress, gr.Witness, gr.Witness, gr.Witness}
+			want := []sr.Verdict{tc.safety, tc.progress, tc.progress, sr.Witness, sr.Witness, sr.Witness}
 			if len(r.Results) != len(want) {
 				t.Fatal(r.Results)
 			}
@@ -93,7 +93,7 @@ func TestRaftRollout(t *testing.T) {
 // The six original queries are shared. Upstream additionally checks whether
 // completion remains possible, without imposing scheduler fairness.
 func TestCompareRaft(t *testing.T) {
-	upstream := os.Getenv("GORIGHT_COMPARE")
+	upstream := os.Getenv("SR_COMPARE")
 	if upstream == "" {
 		t.Skip("run make compare to exercise both engines")
 	}
@@ -110,11 +110,11 @@ func TestCompareRaft(t *testing.T) {
 			t.Fatal(err)
 		}
 		ps := properties()
-		a, err := gr.Check(ctx, m, gr.Options{}, ps...)
+		a, err := sr.Check(ctx, m, sr.Options{}, ps...)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := gr.Check(ctx, m, gr.Options{Engine: upstream}, append(ps, gr.AlwaysReachable("recoverable", complete))...)
+		b, err := sr.Check(ctx, m, sr.Options{Engine: upstream}, append(ps, sr.AlwaysReachable("recoverable", complete))...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -122,14 +122,14 @@ func TestCompareRaft(t *testing.T) {
 			t.Fatalf("%s: wrong engine or graph stats %v %v", sc, a.Complete, b.Complete)
 		}
 		for i, x := range a.Results {
-			if x.Verdict == gr.Inconclusive || x.Verdict != b.Results[i].Verdict {
+			if x.Verdict == sr.Inconclusive || x.Verdict != b.Results[i].Verdict {
 				t.Fatalf("%s / %s: TL %s, upstream %s", sc, x.Name, x.Verdict, b.Results[i].Verdict)
 			}
 		}
 		rec := b.Results[len(ps)]
-		want := gr.Verified
+		want := sr.Verified
 		if sc == overlap {
-			want = gr.Violated
+			want = sr.Violated
 		}
 		if rec.Verdict != want {
 			t.Fatalf("%s: unexpected recoverability %s", sc, rec.Verdict)

@@ -10,7 +10,7 @@ import (
 	"os"
 	"strconv"
 
-	gr "github.com/ANRGUSC/stateright-frontends/go"
+	sr "github.com/ANRGUSC/stateright-frontends/go"
 )
 
 func majority(bits3 int) bool { return bits.OnesCount(uint(bits3&7)) >= 2 }
@@ -21,7 +21,7 @@ func checksum(damaged bool) uint32 {
 	}
 	return crc32.ChecksumIEEE([]byte(payload))
 }
-func run(lesson string, backend gr.Backend, n int, bug bool, mode gr.Mode) {
+func run(lesson string, backend sr.Backend, n int, bug bool, mode sr.Mode) {
 	safe := func(s int) bool {
 		switch lesson {
 		case "counter":
@@ -72,9 +72,9 @@ func run(lesson string, backend gr.Backend, n int, bug bool, mode gr.Mode) {
 		}
 		panic(lesson)
 	}
-	successors := func(s int) ([]gr.Transition[int], error) {
-		var row []gr.Transition[int]
-		emit := func(action string, to int) { row = append(row, gr.Transition[int]{Action: action, To: to}) }
+	successors := func(s int) ([]sr.Transition[int], error) {
+		var row []sr.Transition[int]
+		emit := func(action string, to int) { row = append(row, sr.Transition[int]{Action: action, To: to}) }
 		switch lesson {
 		case "counter":
 			// A fourth increment is an off-by-one fault.
@@ -265,14 +265,14 @@ func run(lesson string, backend gr.Backend, n int, bug bool, mode gr.Mode) {
 		}
 		return row, nil
 	}
-	m := gr.Model[int]{Initial: []int{0}, Next: successors}
-	props := []gr.Property[int]{gr.Invariant("safe", safe)}
+	m := sr.Model[int]{Initial: []int{0}, Next: successors}
+	props := []sr.Property[int]{sr.Invariant("safe", safe)}
 	if lesson != "stress" {
-		finish := gr.Atom("goal", goal).Eventually()
+		finish := sr.Atom("goal", goal).Eventually()
 		work := func(_ int, a string, _ int) bool { return a[0] == '+' }
-		props = append(props, gr.Reachable("possible", goal), gr.LTL("live", finish), gr.LTL("weak", finish, gr.Weak("work", work)), gr.LTL("strong", finish, gr.Strong("work", work)))
+		props = append(props, sr.Reachable("possible", goal), sr.LTL("live", finish), sr.LTL("weak", finish, sr.Weak("work", work)), sr.LTL("strong", finish, sr.Strong("work", work)))
 	}
-	r, err := gr.Check(context.Background(), m, gr.Options{Backend: backend, Mode: mode}, props...)
+	r, err := sr.Check(context.Background(), m, sr.Options{Backend: backend, Mode: mode}, props...)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -293,13 +293,13 @@ func run(lesson string, backend gr.Backend, n int, bug bool, mode gr.Mode) {
 }
 func main() {
 	lesson := "counter"
-	backend := gr.Both
+	backend := sr.Both
 	n := 0
 	if len(os.Args) > 1 {
 		lesson = os.Args[1]
 	}
 	if len(os.Args) > 2 {
-		backend = gr.Backend(os.Args[2])
+		backend = sr.Backend(os.Args[2])
 	}
 	if len(os.Args) > 3 {
 		var err error
@@ -313,10 +313,10 @@ func main() {
 			n = 512
 		}
 		for i := 0; i < n; i++ {
-			run(lesson, backend, i, false, gr.Terminal)
-			run(lesson, backend, i, false, gr.TLC)
+			run(lesson, backend, i, false, sr.Terminal)
+			run(lesson, backend, i, false, sr.TLC)
 		}
 	} else {
-		run(lesson, backend, n, n == 1, gr.Terminal)
+		run(lesson, backend, n, n == 1, sr.Terminal)
 	}
 }

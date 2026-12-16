@@ -6,13 +6,13 @@ From the checkout root, run `make demo-upstream` to see the Raft example. Inspec
 
 ## What upstream checks
 
-Here `p` and `q` are state atoms or Boolean combinations of them. Temporal expressions are passed to `gr.LTL`. A formula outside this table yields `Inconclusive` with a reason. Only the TL adapter handles unrestricted LTL.
+Here `p` and `q` are state atoms or Boolean combinations of them. Temporal expressions are passed to `sr.LTL`. A formula outside this table yields `Inconclusive` with a reason. Only the TL adapter handles unrestricted LTL.
 
 | Go query or expression | Native Stateright property |
 |---|---|
-| `gr.Invariant` | `always` |
-| `gr.Reachable` | `sometimes` |
-| `gr.AlwaysReachable` | `always_reachable`, meaning CTL AG EF |
+| `sr.Invariant` | `always` |
+| `sr.Reachable` | `sometimes` |
+| `sr.AlwaysReachable` | `always_reachable`, meaning CTL AG EF |
 | `p.Eventually()` | `eventually(p)` |
 | `p.LeadsTo(q)` or `p.Implies(q.Eventually()).Always()` | `leads_to(p, q)` |
 | `p.Always()` | `leads_to(!p, false)`, preserving a repeating violation trace |

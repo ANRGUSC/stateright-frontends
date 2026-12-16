@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	gr "github.com/ANRGUSC/stateright-frontends/go"
+	sr "github.com/ANRGUSC/stateright-frontends/go"
 )
 
-func actions(hops []gr.Hop[state]) string {
+func actions(hops []sr.Hop[state]) string {
 	var labels []string
 	for _, h := range hops {
 		if h.Slot < 0 {
@@ -28,7 +28,7 @@ func actions(hops []gr.Hop[state]) string {
 
 type evidence struct {
 	Scenario scenario          `json:"scenario"`
-	Report   *gr.Report[state] `json:"report"`
+	Report   *sr.Report[state] `json:"report"`
 }
 
 // Replay concrete transitions in a new process. This checks execution only.
@@ -44,7 +44,7 @@ func replay(l *lab, src io.Reader) error {
 			}
 			return err
 		}
-		if e.Report == nil || e.Report.Mode != gr.Terminal || (e.Scenario != rolling && e.Scenario != migration && e.Scenario != overlap) {
+		if e.Report == nil || e.Report.Mode != sr.Terminal || (e.Scenario != rolling && e.Scenario != migration && e.Scenario != overlap) {
 			return fmt.Errorf("invalid report")
 		}
 		m, err := l.model(e.Scenario)
@@ -53,7 +53,7 @@ func replay(l *lab, src io.Reader) error {
 		}
 		for _, x := range e.Report.Results {
 			if x.Trace == nil {
-				if x.Verdict == gr.Violated || x.Verdict == gr.Witness {
+				if x.Verdict == sr.Violated || x.Verdict == sr.Witness {
 					return fmt.Errorf("missing trace for %s", x.Name)
 				}
 				continue
@@ -104,9 +104,9 @@ func run() error {
 		}
 		ps := properties()
 		if *recovery {
-			ps = append(ps, gr.AlwaysReachable("completion remains possible", complete))
+			ps = append(ps, sr.AlwaysReachable("completion remains possible", complete))
 		}
-		r, err := gr.Check(ctx, m, gr.Options{Limits: gr.Limits{States: 10000, Edges: 50000, ProductNodes: 100000}}, ps...)
+		r, err := sr.Check(ctx, m, sr.Options{Limits: sr.Limits{States: 10000, Edges: 50000, ProductNodes: 100000}}, ps...)
 		if err != nil {
 			return err
 		}
@@ -133,7 +133,7 @@ func run() error {
 					verdict += " (" + x.Reason + ")"
 				}
 				fmt.Printf("  %-34s %s\n", x.Name, verdict)
-				if x.Verdict == gr.Violated {
+				if x.Verdict == sr.Violated {
 					fmt.Println("    prefix:", actions(x.Trace.Prefix))
 					if len(x.Trace.Cycle) > 0 {
 						fmt.Println("    repeat:", actions(x.Trace.Cycle))
@@ -142,7 +142,7 @@ func run() error {
 			}
 		}
 		for _, x := range r.Results {
-			if x.Verdict == gr.Inconclusive {
+			if x.Verdict == sr.Inconclusive {
 				return fmt.Errorf("%s: %s", x.Name, x.Reason)
 			}
 		}

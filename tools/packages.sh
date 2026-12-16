@@ -4,6 +4,9 @@ set -euo pipefail
 version=$(cat VERSION)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 mkdir -p dist
+for license in c/LICENSE cpp/LICENSE go/LICENSE python/LICENSE javascript/LICENSE java/src/main/resources/META-INF/LICENSE; do
+  cmp LICENSE "$license"
+done
 python3 -m pip wheel --no-deps ./python -w dist/
 npm pack ./javascript --pack-destination dist/
 cp "java/target/stateright-$version.jar" dist/

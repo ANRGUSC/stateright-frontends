@@ -1,5 +1,7 @@
 # Learn Stateright Frontends
 
+[Open the searchable documentation](https://anrgusc.github.io/stateright-frontends/) to switch languages within a lesson and replay example traces.
+
 Start with [installation](install.md), then read [modeling a protocol](guide.md) and [replaying a failure](replay.md). For a worked integration, try [the mixed-version Raft upgrade](../go/examples/raft/). See also [troubleshooting](troubleshooting.md), [time and memory](../benchmarks/README.md), [validation](../tests/README.md) and the [client protocol](../PROTOCOL.md).
 
 ## Follow one lab in six languages

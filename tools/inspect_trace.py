@@ -14,7 +14,7 @@ def validate(d):
     for backend, name in [("tl", "stateright-tl"), ("upstream", "stateright")]:
         rep = d[backend]
         require(
-            rep["backend"] == name and rep["version"] == "goright/1", "wrong checker"
+            rep["backend"] == name and rep["version"] == "stateright/1", "wrong checker"
         )
         require("complete" in rep, "incomplete graph")
         seen = set(q["initial"])

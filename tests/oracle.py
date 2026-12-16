@@ -149,7 +149,7 @@ def build(c):
     )
     query(add("always", add("or", P, add("not", Q))), reachable & q <= p)
     req = dict(
-        version="goright/1",
+        version="stateright/1",
         initial=initial,
         mode=mode,
         nodes=nodes,
@@ -186,12 +186,12 @@ def check(exe, req, rows):
 
 def run(c):
     req, rows, want = build(c)
-    for exe in ["goright-engine", "goright-upstream"]:
+    for exe in ["stateright-engine", "stateright-upstream"]:
         try:
             actual = check(exe, req, rows)
             expect = (
                 want
-                if exe == "goright-engine"
+                if exe == "stateright-engine"
                 else want[:8] + ["Inconclusive"] * 5 + want[13:]
             )
             require(actual == expect, (actual, expect))

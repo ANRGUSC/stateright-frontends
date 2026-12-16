@@ -4,19 +4,19 @@
 
 Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/0dd29efec94915701699186725b6426235737f91) for exploration and verification. Both return concrete, replayable paths and cycles.
 
-**This is the maintained home of GoRight.** Both original branches have been consolidated here through upstream-stateright commit `3713ca8`. Report issues and contribute changes here. The merged project preserves the Go API, both pinned Rust dependencies, the wire version and the [mixed-version Raft experiment](go/examples/raft/). The Go module path has changed. No language needs to modify or link either checker.
+**[Documentation and interactive tutorials](https://anrgusc.github.io/stateright-frontends/) · [Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Eight labs in six languages](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
 
-**[Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Eight labs in six languages](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
+Read the [Go](https://anrgusc.github.io/stateright-frontends/go.html), [C](https://anrgusc.github.io/stateright-frontends/c.html), [C++](https://anrgusc.github.io/stateright-frontends/cpp.html), [Java](https://anrgusc.github.io/stateright-frontends/java.html), [Python](https://anrgusc.github.io/stateright-frontends/python.html) or [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html) guide. Explore the [mixed-version Raft case study](https://anrgusc.github.io/stateright-frontends/raft.html) or [step through a counterexample](https://anrgusc.github.io/stateright-frontends/explorer.html).
 
 ## Start with one library
 
-From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. The executable names retain GoRight compatibility. These commands install locally into Cargo's bin directory.
+From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. These commands install locally into Cargo's bin directory.
 
 ```sh
 git clone https://github.com/ANRGUSC/stateright-frontends.git
 cd stateright-frontends
-cargo install --locked --path engine             # goright-engine (TL) and goright-both
-cargo install --locked --path engine-upstream    # goright-upstream
+cargo install --locked --path engine             # stateright-engine (TL) and stateright-both
+cargo install --locked --path engine-upstream    # stateright-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
@@ -24,7 +24,7 @@ Alternatively, run `make engines` and put `$PWD/engine/target/release` and `$PWD
 
 | Library | Requirements | Installation or use | Lossy channel example |
 |---|---|---|---|
-| [Go](go/) | Go 1.23+ | Import `github.com/ANRGUSC/stateright-frontends/go` as `gr` | [Go](go/examples/channel/main.go) |
+| [Go](go/) | Go 1.23+ | Import `github.com/ANRGUSC/stateright-frontends/go` as `sr` | [Go](go/examples/channel/main.go) |
 | [C](c/) | C11, json-c | `make -C c install PREFIX="$HOME/.local"` | [C](c/channel.c) |
 | [C++](cpp/) | C++17, C11, json-c | `make -C cpp install PREFIX="$HOME/.local"` includes native library | [C++](cpp/channel.cpp) |
 | [Java](java/) | JDK 17+, Maven | `mvn -f java/pom.xml install` | [Java](java/Channel.java) |
@@ -58,11 +58,11 @@ The three verdicts are **Verified**, **Violated** (repeat `lose`) and **Verified
 
 ## Select a backend
 
-**Stateright-TL is the library default.** Change one option to use original Stateright or run both on the same model. The lab drivers explicitly default to comparison mode. For Go, an executable override or GORIGHT_ENGINE can override automatic selection when no backend is specified.
+**Stateright-TL is the library default.** Change one option to use original Stateright or run both on the same model. The lab drivers explicitly default to comparison mode. For Go, an executable override or SR_ENGINE can override automatic selection when no backend is specified.
 
 | Language | TL | Upstream | Compare |
 |---|---|---|---|
-| Go | `gr.TL` | `gr.Upstream` | `gr.Both` in `gr.Options.Backend` |
+| Go | `sr.TL` | `sr.Upstream` | `sr.Both` in `sr.Options.Backend` |
 | C and C++ | `SR_TL` | `SR_UPSTREAM` | `SR_BOTH` in `sr_options.backend` |
 | Java | `Backend.TL` | `Backend.UPSTREAM` | `new Options(Backend.BOTH)` |
 | Python | `backend="stateright-tl"` | `backend="stateright"` | `backend="both"` |
@@ -131,3 +131,7 @@ The Raft model verifies agreement and progress in a bounded 494-state rolling up
 ## Add a language
 
 Follow [the protocol guide](PROTOCOL.md), implement the channel and replay tests, add the driver's command to [the conformance matrix](tests/conformance.py), and add its package smoke test to [the installation script](tests/install.sh). Both backends remain unchanged. For languages with native bindings, the [C API](c/stateright.h) already handles transport and process lifecycle.
+
+## License
+
+Stateright Frontends is available under the [BSD 3-Clause License](LICENSE). Third-party dependencies retain their own licenses.

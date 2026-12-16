@@ -1,7 +1,8 @@
 [package]
-name = "goright-engine"
-version = "0.1.0"
-default-run = "goright-engine"
+name = "stateright-engine"
+version = "0.3.0"
+license = "BSD-3-Clause"
+default-run = "stateright-engine"
 edition = "2021"
 publish = false
 

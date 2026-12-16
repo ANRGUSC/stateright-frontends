@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	gr "github.com/ANRGUSC/stateright-frontends/go"
+	sr "github.com/ANRGUSC/stateright-frontends/go"
 	"github.com/ANRGUSC/stateright-frontends/go/examples/raft/wire"
 )
 
@@ -72,33 +72,33 @@ func mixed(s state) bool {
 	return old && newer
 }
 
-func properties() []gr.Property[state] {
-	pending := gr.Atom("submitted", func(s state) bool { return s.Submitted })
-	ack := gr.Atom("committed", accepted)
-	done := gr.Atom("complete", complete)
-	work := gr.Weak("controller", func(_ state, a string, _ state) bool { return a != "poll" })
-	return []gr.Property[state]{
-		gr.Invariant("committed prefixes agree", agreement),
-		gr.LTL("submitted B eventually commits", pending.LeadsTo(ack), work),
-		gr.LTL("rollout eventually stabilizes", done.Always().Eventually(), work),
-		gr.Reachable("mixed-version commit of B", func(s state) bool {
+func properties() []sr.Property[state] {
+	pending := sr.Atom("submitted", func(s state) bool { return s.Submitted })
+	ack := sr.Atom("committed", accepted)
+	done := sr.Atom("complete", complete)
+	work := sr.Weak("controller", func(_ state, a string, _ state) bool { return a != "poll" })
+	return []sr.Property[state]{
+		sr.Invariant("committed prefixes agree", agreement),
+		sr.LTL("submitted B eventually commits", pending.LeadsTo(ack), work),
+		sr.LTL("rollout eventually stabilizes", done.Always().Eventually(), work),
+		sr.Reachable("mixed-version commit of B", func(s state) bool {
 			return s.MixedWrite && accepted(s)
 		}),
-		gr.Reachable("append lost before commit", func(s state) bool { return s.Dropped && !accepted(s) }),
-		gr.Reachable("all replicas upgraded", complete),
+		sr.Reachable("append lost before commit", func(s state) bool { return s.Dropped && !accepted(s) }),
+		sr.Reachable("all replicas upgraded", complete),
 	}
 }
 
-type transition = gr.Transition[state]
+type transition = sr.Transition[state]
 
 // Controller policy: stop one old node, elect a replacement if needed,
 // and issue B during any one of the three outages. Once submitted, B must
 // commit before restart. The overlap mutation can take the last live
 // follower down before the write. Polling never advances protocol time.
-func (l *lab) model(sc scenario) (gr.Model[state], error) {
+func (l *lab) model(sc scenario) (sr.Model[state], error) {
 	initial, err := l.initial()
 	if err != nil {
-		return gr.Model[state]{}, err
+		return sr.Model[state]{}, err
 	}
 	next := func(s state) ([]transition, error) {
 		out := []transition{{Action: "poll", To: s}}
@@ -193,7 +193,7 @@ func (l *lab) model(sc scenario) (gr.Model[state], error) {
 		}
 		return out, nil
 	}
-	return gr.Model[state]{
+	return sr.Model[state]{
 		Initial: []state{initial}, Next: next,
 		// Keep complete local histories. Equality on status or committed
 		// prefixes alone would discard Raft's volatile replication state.

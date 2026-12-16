@@ -32,7 +32,7 @@ typedef struct json_object J;
 #define str json_object_new_string
 #define num json_object_new_int
 #define drop json_object_put
-#define VERSION "goright/1"
+#define VERSION "stateright/1"
 static J *field(J *j, const char *k) { return json_object_object_get(j, k); }
 static const char *text(J *j) {
   return json_object_is_type(j, json_type_string) ? json_object_get_string(j)
@@ -675,8 +675,8 @@ const sr_report *sr_check(sr_model *m, sr_options o) {
   m->keys = obj();
   m->states = array();
   const char *exe = o.engine ? o.engine
-                             : (o.backend == SR_BOTH ? "goright-both"
-                                : o.backend == SR_TL ? "goright-engine"
-                                                     : "goright-upstream");
+                             : (o.backend == SR_BOTH ? "stateright-both"
+                                : o.backend == SR_TL ? "stateright-engine"
+                                                     : "stateright-upstream");
   return run_native(m, o, exe);
 }

@@ -74,7 +74,7 @@ def main(jar):
             )
             req["queries"] = [req["queries"][index]]
             verdict = tlc(jar, edges, fair, prop)
-            for exe in ("goright-engine", "goright-upstream"):
+            for exe in ("stateright-engine", "stateright-upstream"):
                 got = check(exe, req, rows)
                 require(got == [verdict], (mask, exe, prop, fair, verdict, got))
             count += 1

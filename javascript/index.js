@@ -2,11 +2,11 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
 const engines = new Map([
-  ["both", "goright-both"],
-  ["stateright", "goright-upstream"],
-  ["stateright-tl", "goright-engine"],
+  ["both", "stateright-both"],
+  ["stateright", "stateright-upstream"],
+  ["stateright-tl", "stateright-engine"],
 ]);
-const version = "goright/1";
+const version = "stateright/1";
 const requireValue = (ok, why) => {
   if (!ok) throw new Error(why);
 };

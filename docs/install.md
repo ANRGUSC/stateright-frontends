@@ -2,17 +2,19 @@
 
 Start with **one engine installation and one language package**. Both engines run locally, and the host library owns the protocol callbacks. Use the latest [GitHub release](https://github.com/ANRGUSC/stateright-frontends/releases/latest) for prebuilt engines and language packages or build a checkout.
 
+Install the library and engine bundle from the same release. Version 0.3.0 uses `stateright/1`. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
+
 ## Install checker executables
 
-Extract the engine ZIP for your operating system and CPU into a single directory. The archive includes goright-engine (TL), goright-upstream (original Stateright) and goright-both (comparison). Keep them together. Compare the archive's SHA-256 digest with SHA256SUMS from the release. On Unix, mark all three files executable and add the directory to PATH. For example, after extracting into $HOME/.local/bin run the following commands.
+Extract the engine ZIP for your operating system and CPU into a single directory. The archive includes stateright-engine (TL), stateright-upstream (original Stateright) and stateright-both (comparison). Keep them together. Compare the archive's SHA-256 digest with SHA256SUMS from the release. On Unix, mark all three files executable and add the directory to PATH. For example, after extracting into $HOME/.local/bin run the following commands.
 
 ```sh
-chmod +x "$HOME/.local/bin"/goright-*
+chmod +x "$HOME/.local/bin/stateright-engine" "$HOME/.local/bin/stateright-upstream" "$HOME/.local/bin/stateright-both"
 export PATH="$HOME/.local/bin:$PATH"
-command -v goright-engine goright-upstream goright-both
+command -v stateright-engine stateright-upstream stateright-both
 ```
 
-In Windows PowerShell, extract into a dedicated directory, then use `$env:Path = "$HOME\stateright;$env:Path"` if the executables are in that folder. Run `Get-Command goright-engine,goright-upstream,goright-both` to confirm.
+In Windows PowerShell, extract into a dedicated directory, then use `$env:Path = "$HOME\stateright;$env:Path"` if the executables are in that folder. Run `Get-Command stateright-engine,stateright-upstream,stateright-both` to confirm.
 
 ## Get the examples
 
@@ -54,8 +56,4 @@ The sender can keep losing its packet. The witness shows that delivery can happe
 
 ## Install from release files
 
-Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.2.0.jar -DpomFile=stateright-0.2.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.2.0` from a consumer module with repository access.
-
-## Migrate from GoRight
-
-Change the import to `gr "github.com/ANRGUSC/stateright-frontends/go"` and run `go mod tidy`. Keep the same Go model, workers, executable names and wire version. The Raft experiment lives in `go/examples/raft`. Direct maintenance and issue reports to [stateright-frontends](https://github.com/ANRGUSC/stateright-frontends).
+Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.3.0.jar -DpomFile=stateright-0.3.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.3.0` from a consumer module.

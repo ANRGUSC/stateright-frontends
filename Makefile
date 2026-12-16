@@ -1,6 +1,6 @@
 .PHONY: all engine workers demo test check retry
-export GORIGHT_ENGINE := $(CURDIR)/engine/target/release/goright-engine
-export GORIGHT_WORKERS := $(CURDIR)/bin
+export SR_ENGINE := $(CURDIR)/engine/target/release/stateright-engine
+export SR_WORKERS := $(CURDIR)/bin
 
 all: engine workers
 
@@ -30,23 +30,23 @@ check: test test-upstream compare
 	cargo clippy --locked --release --manifest-path engine/Cargo.toml -- -D warnings
 	test -z "$$(gofmt -l .)"
 
-UPSTREAM := $(CURDIR)/engine-upstream/target/release/goright-upstream
+UPSTREAM := $(CURDIR)/engine-upstream/target/release/stateright-upstream
 .PHONY: upstream demo-upstream retry-upstream test-upstream compare
 
 upstream:
 	cargo build --locked --release --manifest-path engine-upstream/Cargo.toml
 
 retry-upstream: upstream
-	GORIGHT_ENGINE="$(UPSTREAM)" go -C go run ./examples/retry
+	SR_ENGINE="$(UPSTREAM)" go -C go run ./examples/retry
 
 demo-upstream: upstream workers
-	GORIGHT_ENGINE="$(UPSTREAM)" go -C go run ./examples/raft -recovery
+	SR_ENGINE="$(UPSTREAM)" go -C go run ./examples/raft -recovery
 
 test-upstream: upstream workers
-	GORIGHT_ENGINE="$(UPSTREAM)" go -C go test -count=1 ./...
+	SR_ENGINE="$(UPSTREAM)" go -C go test -count=1 ./...
 
 compare: all upstream
-	GORIGHT_COMPARE="$(UPSTREAM)" go -C go test -count=1 -v -run '^TestCompare' . ./examples/raft
+	SR_COMPARE="$(UPSTREAM)" go -C go test -count=1 -v -run '^TestCompare' . ./examples/raft
 
 # Put both independently built binaries first for frontend examples and tests.
 export PATH := $(CURDIR)/engine/target/release:$(CURDIR)/engine-upstream/target/release:$(PATH)

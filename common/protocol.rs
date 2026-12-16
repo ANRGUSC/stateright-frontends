@@ -1,9 +1,9 @@
-//! GoRight wire format shared by the independently built adapters.
+//! Stateright Frontends wire format shared by the independently built adapters.
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::io::{self, Write};
 
-pub const VERSION: &str = "goright/1";
+pub const VERSION: &str = "stateright/1";
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Deserialize)]
@@ -128,7 +128,7 @@ impl Schema {
 impl<M> Request<M> {
     pub fn validate(&self) -> Result<()> {
         if self.version != VERSION || self.queries.is_empty() || self.initial.is_empty() {
-            return Err("expected goright/1, initial states and queries".into());
+            return Err("expected stateright/1, initial states and queries".into());
         }
         let mut count = 0;
         for &id in &self.initial {

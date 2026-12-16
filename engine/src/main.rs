@@ -177,7 +177,7 @@ fn main() -> Result<()> {
             Kind::Invariant => g.invariant(p),
             Kind::Reach => g.reach(p),
             Kind::Recover => Verdict::Inconclusive(Reason::Unsupported(
-                "AlwaysReachable requires goright-upstream".into(),
+                "AlwaysReachable requires stateright-upstream".into(),
             )),
             Kind::Ltl => g.check(f, &fs),
         };

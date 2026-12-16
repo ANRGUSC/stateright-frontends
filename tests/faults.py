@@ -94,7 +94,7 @@ def mutations(folder):
     require("</script><em>" not in html(d), "embedded markup")
     # A transition function changing on the second visit must be detected.
     req = dict(
-        version="goright/1",
+        version="stateright/1",
         mode="Terminal",
         initial=[0],
         limits={},
@@ -103,7 +103,7 @@ def mutations(folder):
     )
     lines = [req, dict(truth=[0], actions=[]), dict(truth=[], actions=[])]
     p = subprocess.run(
-        ["goright-both"],
+        ["stateright-both"],
         input="".join(json.dumps(x) + "\n" for x in lines),
         capture_output=True,
         text=True,
@@ -114,7 +114,7 @@ def mutations(folder):
 
 if __name__ == "__main__":
     n = 0
-    for exe in ("goright-engine", "goright-upstream"):
+    for exe in ("stateright-engine", "stateright-upstream"):
         for packet in malformed():
             p = subprocess.run(
                 [exe], input=packet + b"\n", capture_output=True, timeout=5

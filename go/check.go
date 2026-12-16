@@ -1,4 +1,4 @@
-package goright
+package stateright
 
 import (
 	"bytes"
@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-const protocol = "goright/1"
+const protocol = "stateright/1"
 
 // Formula nodes are transmitted in postorder. Predicate IDs refer to slots in
 // this array. Only IDs, action labels and valuations cross the process boundary.
@@ -82,10 +82,10 @@ func (s *session[S]) prepare(opt Options, props []Property[S]) (request, error) 
 		r.Mode = Terminal
 	}
 	if r.Mode != Terminal && r.Mode != TLC {
-		return r, fmt.Errorf("goright: unknown mode %q", r.Mode)
+		return r, fmt.Errorf("stateright: unknown mode %q", r.Mode)
 	}
 	if len(s.model.Initial) == 0 || s.model.Next == nil || len(props) == 0 {
-		return r, errors.New("goright: supply initial states, Next and at least one property")
+		return r, errors.New("stateright: supply initial states, Next and at least one property")
 	}
 	for _, v := range s.model.Initial {
 		id, err := s.intern(v)
@@ -99,7 +99,7 @@ func (s *session[S]) prepare(opt Options, props []Property[S]) (request, error) 
 	var visit func(*expr[S]) (int, error)
 	visit = func(e *expr[S]) (int, error) {
 		if e == nil {
-			return 0, errors.New("goright: missing formula or fairness predicate")
+			return 0, errors.New("stateright: missing formula or fairness predicate")
 		}
 		if i, ok := seen[e]; ok {
 			return i, nil
@@ -109,7 +109,7 @@ func (s *session[S]) prepare(opt Options, props []Property[S]) (request, error) 
 		switch e.op {
 		case "state", "step":
 			if e.name == "" || (e.state == nil && e.step == nil) {
-				return 0, errors.New("goright: atom requires a name and predicate")
+				return 0, errors.New("stateright: atom requires a name and predicate")
 			}
 		case "not", "next", "always", "eventually":
 			n.Left, err = visit(e.left)
@@ -132,7 +132,7 @@ func (s *session[S]) prepare(opt Options, props []Property[S]) (request, error) 
 	names := map[string]bool{}
 	for _, p := range props {
 		if p.name == "" || names[p.name] {
-			return r, fmt.Errorf("goright: empty or duplicate property name %q", p.name)
+			return r, fmt.Errorf("stateright: empty or duplicate property name %q", p.name)
 		}
 		names[p.name] = true
 		id, err := visit(p.formula.root)
@@ -192,7 +192,7 @@ func (s *session[S]) expand(ctx context.Context, id int) (row, error) {
 func (s *session[S]) decode(t *Trace[int]) (*Trace[S], error) {
 	valid := func(id int) bool { return id >= 0 && id < len(s.states) }
 	if !valid(t.Start) {
-		return nil, errors.New("goright: invalid trace root")
+		return nil, errors.New("stateright: invalid trace root")
 	}
 	out := &Trace[S]{Start: s.states[t.Start], Prefix: []Hop[S]{}, Cycle: []Hop[S]{}}
 	for i, hops := range [][]Hop[int]{t.Prefix, t.Cycle} {
@@ -202,7 +202,7 @@ func (s *session[S]) decode(t *Trace[int]) (*Trace[S], error) {
 		}
 		for _, h := range hops {
 			if !valid(h.To) {
-				return nil, errors.New("goright: invalid trace target")
+				return nil, errors.New("stateright: invalid trace target")
 			}
 			*dst = append(*dst, Hop[S]{Slot: h.Slot, Action: h.Action, To: s.states[h.To]})
 		}
@@ -225,20 +225,20 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 			return nil, fmt.Errorf("unknown backend %q", opt.Backend)
 		}
 		if path == "" {
-			path = "goright-engine"
+			path = "stateright-engine"
 			if opt.Backend == Both {
-				path = "goright-both"
+				path = "stateright-both"
 			}
 			if opt.Backend == Upstream {
-				path = "goright-upstream"
+				path = "stateright-upstream"
 			}
 		}
 	}
 	if path == "" {
-		path = os.Getenv("GORIGHT_ENGINE")
+		path = os.Getenv("SR_ENGINE")
 	}
 	if path == "" {
-		path = "goright-engine"
+		path = "stateright-engine"
 	}
 	cmd := exec.CommandContext(ctx, path)
 	var stderr bytes.Buffer
@@ -254,7 +254,7 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 	}
 	defer out.Close()
 	if err = cmd.Start(); err != nil {
-		return nil, fmt.Errorf("goright: start %s (build with make engine): %w", path, err)
+		return nil, fmt.Errorf("stateright: start %s (build with make engine): %w", path, err)
 	}
 	waited := false
 	defer func() {
@@ -270,7 +270,7 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return fmt.Errorf("goright: %w (%s)", err, stderr.String())
+		return fmt.Errorf("stateright: %w (%s)", err, stderr.String())
 	}
 	send, recv := json.NewEncoder(in), json.NewDecoder(out)
 	if err = send.Encode(req); err != nil {
@@ -283,7 +283,7 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 			return nil, fail(err)
 		}
 		if msg.Version != protocol {
-			return nil, errors.New("goright: engine protocol mismatch")
+			return nil, errors.New("stateright: engine protocol mismatch")
 		}
 		if msg.Expand == nil {
 			break
@@ -303,16 +303,16 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 		return nil, ctx.Err()
 	}
 	if err != nil {
-		return nil, fmt.Errorf("goright: engine: %w (%s)", err, stderr.String())
+		return nil, fmt.Errorf("stateright: engine: %w (%s)", err, stderr.String())
 	}
 	if (msg.Backend != string(Both) && msg.Backend != string(Upstream) && msg.Backend != string(TL)) || (opt.Backend != "" && Backend(msg.Backend) != opt.Backend) {
-		return nil, fmt.Errorf("goright: unexpected backend %q", msg.Backend)
+		return nil, fmt.Errorf("stateright: unexpected backend %q", msg.Backend)
 	}
 	if g := msg.Complete; g != nil && (g.States != len(s.states) || g.Edges < g.States || g.Depth < 0 || g.Depth >= g.States) {
-		return nil, errors.New("goright: inconsistent complete graph statistics")
+		return nil, errors.New("stateright: inconsistent complete graph statistics")
 	}
 	if len(msg.Results) != len(props) {
-		return nil, errors.New("goright: missing results")
+		return nil, errors.New("stateright: missing results")
 	}
 	report := &Report[S]{Backend: msg.Backend, Mode: req.Mode, Complete: msg.Complete}
 	for i, x := range msg.Results {
@@ -327,7 +327,7 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 			ok = msg.Complete != nil && x.Trace != nil && (x.Verdict == Witness) == (p.kind == "reach") && (len(x.Trace.Cycle) > 0) == (p.kind == "ltl")
 		}
 		if !ok {
-			return nil, fmt.Errorf("goright: invalid result for %q", p.name)
+			return nil, fmt.Errorf("stateright: invalid result for %q", p.name)
 		}
 		result := Result[S]{Name: p.name, Verdict: x.Verdict, Reason: x.Reason}
 		if x.Trace != nil {

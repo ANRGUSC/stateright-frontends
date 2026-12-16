@@ -24,6 +24,6 @@ go mod edit -replace "github.com/ANRGUSC/stateright-frontends/go=$root/go"
 cp "$root/go/examples/retry/main.go" .
 go mod tidy
 go run .
-classpath="$HOME/.m2/repository/org/anrgusc/stateright/0.2.0/stateright-0.2.0.jar:$HOME/.m2/repository/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar"
+classpath="$HOME/.m2/repository/org/anrgusc/stateright/0.3.0/stateright-0.3.0.jar:$HOME/.m2/repository/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar"
 javac -cp "$classpath" -d . "$root/java/Channel.java"
 java -cp ".:$classpath" Channel stateright

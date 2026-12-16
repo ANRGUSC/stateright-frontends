@@ -74,7 +74,7 @@ LANGUAGES = {
         "go/examples/lab/main.go",
         "",
         "go -C go run ./examples/lab",
-        "m := gr.Model",
+        "m := sr.Model",
         "func main()",
     ),
     "c": (
@@ -96,7 +96,7 @@ LANGUAGES = {
     "java": (
         "Java",
         "java/Lab.java",
-        'mvn -f java/pom.xml install\nCP="java/target/stateright-0.2.0.jar:$HOME/.m2/repository/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar"',
+        'mvn -f java/pom.xml install\nCP="java/target/stateright-0.3.0.jar:$HOME/.m2/repository/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar"',
         'java -cp "$CP" java/Lab.java',
         "var m = new Model",
         "  public static void main",

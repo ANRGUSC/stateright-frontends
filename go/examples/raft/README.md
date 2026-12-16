@@ -8,11 +8,11 @@ From the repository root, run `make demo`. The [sample output](sample.txt) inclu
 
 ```sh
 make all
-export GORIGHT_WORKERS="$PWD/bin"
-export GORIGHT_ENGINE="$PWD/engine/target/release/goright-engine"
+export SR_WORKERS="$PWD/bin"
+export SR_ENGINE="$PWD/engine/target/release/stateright-engine"
 go -C go run ./examples/raft -scenario rolling
-go -C go run ./examples/raft -json > /tmp/goright.jsonl
-go -C go run ./examples/raft -replay /tmp/goright.jsonl
+go -C go run ./examples/raft -json > /tmp/raft.jsonl
+go -C go run ./examples/raft -replay /tmp/raft.jsonl
 ```
 
 Select `rolling`, `overlap`, `migration` or `all`. The JSON lines contain one report per scenario. Replay reconstructs the Go transitions and checks the saved targets and cycles. Run the full check again to establish the reported verdicts. The demo includes intentional violations, so use `make test` to fail a build when a verdict changes.
@@ -54,7 +54,7 @@ There are no arbitrary packet permutations, mid-batch crashes, follower timeout 
 
 [The controller](model.go) defines the model, mutations, fairness and properties. [The harness](cluster.go) exchanges serialized Raft messages between workers. [The worker](worker/main.go) calls `NewRawNode`, `Campaign`, `Propose`, `Step`, `Tick`, `Ready` and `Advance`. It persists entries and HardState before releasing messages and assumes immediate application. Both module versions register the same protobuf names. Building the worker twice with different imports isolates those registrations without changing either dependency.
 
-Each worker reconstructs an individual node from its boot image and the complete sequence of inputs since boot. Only the final operation's messages are routed. The harness caches these pure calls by the full request bytes. GoRight keys states by the full serialized cluster, including those histories. This retains separate paths when volatile state could differ. It is conservative and more expensive than a proven smaller abstraction.
+Each worker reconstructs an individual node from its boot image and the complete sequence of inputs since boot. Only the final operation's messages are routed. The harness caches these pure calls by the full request bytes. The model keys states by the full serialized cluster, including those histories. This retains separate paths when volatile state could differ. It is conservative and more expensive than a proven smaller abstraction.
 
 ## Extending the experiment
 

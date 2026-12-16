@@ -306,7 +306,7 @@ def render():
         <a class="brand" href="index.html"><i>↻</i> Stateright <span>Frontends</span></a>
         <div id="search"><input id="q" type="search" placeholder="Search guides and examples" aria-label="Search documentation" autocomplete="off"><div id="hits" hidden></div></div>
         <a class="git" href="{repo}">GitHub →</a></div></header>
-        <div class="layout"><aside id="menu">{items}</aside><main>{article}<footer>Stateright Frontends &nbsp; / &nbsp; ANRG USC &nbsp; · &nbsp; <a href="{repo}/issues">Report an issue</a></footer></main></div></body></html>""",
+        <div class="layout"><aside id="menu">{items}</aside><main>{article}<footer>Stateright Frontends &nbsp; / &nbsp; ANRG USC &nbsp; · &nbsp; <a href="LICENSE.txt">BSD-3-Clause</a> &nbsp; · &nbsp; <a href="{repo}/issues">Report an issue</a></footer></main></div></body></html>""",
         )
     write(
         "style.css",
@@ -315,6 +315,7 @@ def render():
         + HtmlFormatter(style="friendly").get_style_defs(".codehilite"),
     )
     shutil.copy2("docs/ui.js", site)
+    shutil.copy2("LICENSE", site / "LICENSE.txt")
     write("search.js", "const entries = " + json.dumps(search))
     for path in site.glob("*.html"):
         for ref in re.findall(r'(?:href|src)="([^"]+)"', read(path)):

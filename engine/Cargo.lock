@@ -98,15 +98,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "goright-engine"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "stateright",
-]
-
-[[package]]
 name = "hashbrown"
 version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -364,6 +355,15 @@ dependencies = [
  "serde_json",
  "tiny_http",
  "tlx-live",
+]
+
+[[package]]
+name = "stateright-engine"
+version = "0.3.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "stateright",
 ]
 
 [[package]]

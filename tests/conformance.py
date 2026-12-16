@@ -87,13 +87,13 @@ def matrix():
 def bad_peer():
     # Exercise process and protocol failures independently of the real Rust engines.
     with tempfile.TemporaryDirectory() as d:
-        exe = Path(d) / "goright-engine"
+        exe = Path(d) / "stateright-engine"
         exe.write_text("""#!/usr/bin/env python3
 import json, os, sys
 q=json.loads(input())
 mode=os.environ["FAULT"]
 if mode=='exit': sys.exit(3)
-msg=dict(version="goright/1",backend="stateright-tl",
+msg=dict(version="stateright/1",backend="stateright-tl",
          complete=dict(states=1,edges=1,depth=0),
          results=[dict(verdict="Inconclusive",reason="stub") for x in q["queries"]])
 if mode=="version":msg["version"]="unknown"
@@ -128,9 +128,9 @@ if mode=="late-exit":sys.exit(5)
 
 
 def malformed_requests():
-    for exe in ["goright-engine", "goright-upstream"]:
+    for exe in ["stateright-engine", "stateright-upstream"]:
         q = dict(
-            version="goright/1",
+            version="stateright/1",
             initial=[0],
             mode="Terminal",
             limits={},

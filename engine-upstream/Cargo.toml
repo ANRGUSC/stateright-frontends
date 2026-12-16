@@ -1,6 +1,7 @@
 [package]
-name = "goright-upstream"
-version = "0.1.0"
+name = "stateright-upstream"
+version = "0.3.0"
+license = "BSD-3-Clause"
 edition = "2021"
 publish = false
 

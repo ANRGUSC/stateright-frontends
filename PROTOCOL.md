@@ -1,12 +1,12 @@
 # Writing a client in another language
 
-Both Rust executables accept the same `goright/1` protocol. Start one process for one model and one batch of queries. Use one UTF-8 JSON object per line on stdin and stdout. Flush each request and reply. Keep diagnostics on stderr.
+Both Rust executables accept the same `stateright/1` protocol. Start one process for one model and one batch of queries. Use one UTF-8 JSON object per line on stdin and stdout. Flush each request and reply. Keep diagnostics on stderr.
 
 The client owns the state representation, equality, transition generator and predicates. It assigns dense nonnegative state IDs in first-seen order, starting with all initial states. Callbacks must reproduce the same rows when the engine asks for them again during trace replay. The client must abort on a failed transition calculation. An empty action list is a legitimate dead end.
 
 ## A runnable Python example
 
-Build with `make upstream` or `make engine`. Save the following as `retry.py`, then run `python3 retry.py engine-upstream/target/release/goright-upstream` or `python3 retry.py engine/target/release/goright-engine` from the checkout root. This example uses Python booleans as states and compares delivery with and without weak fairness.
+Build with `make upstream` or `make engine`. Save the following as `retry.py`, then run `python3 retry.py engine-upstream/target/release/stateright-upstream` or `python3 retry.py engine/target/release/stateright-engine` from the checkout root. This example uses Python booleans as states and compares delivery with and without weak fairness.
 
 ```python
 import json
@@ -38,7 +38,7 @@ with subprocess.Popen([sys.argv[1]], text=True, stdin=subprocess.PIPE,
     def send(obj):
         print(json.dumps(obj), file=engine.stdin, flush=True)
 
-    send(dict(version="goright/1", mode="Terminal", initial=[0], limits={},
+    send(dict(version="stateright/1", mode="Terminal", initial=[0], limits={},
               nodes=[node("state", "done"), node("eventually"), node("step", "delivery")],
               queries=[query(False), query(True)]))
     while True:
@@ -94,7 +94,7 @@ A weak class requires infinitely many matching steps if eventually continuously 
 
 ## Comparison and evidence
 
-The optional goright-both process implements the same interface with backend ID `both`. It runs TL and then upstream. It compares graph counts, rechecks the complete ordered successor rows by default and fails on conflicting decisive verdicts. If either query is unsupported or limited, the combined result is Inconclusive with each answer in its reason. A decisive agreement returns the TL trace when present. Different valid traces can establish the same result.
+The optional stateright-both process implements the same interface with backend ID `both`. It runs TL and then upstream. It compares graph counts, rechecks the complete ordered successor rows by default and fails on conflicting decisive verdicts. If either query is unsupported or limited, the combined result is Inconclusive with each answer in its reason. A decisive agreement returns the TL trace when present. Different valid traces can establish the same result.
 
 Set `SR_RECORD` to a new file path for one comparison. The JSON object has `format` equal to `sr-evidence/1`, the `request`, ordered `rows` indexed by state ID, reports under `tl` and `upstream`, and a `differences` array. Actions and predicate names may include application data. Review the file before sharing it. No language-specific state snapshots are serialized automatically.
 
