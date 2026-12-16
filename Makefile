@@ -56,11 +56,22 @@ export GSON
 .PHONY: engines examples conformance unit sanitize benchmark ci
 engines: engine upstream
 
+GSON_PATH := com/google/code/gson/gson/2.13.2/gson-2.13.2.jar
+GSON_SHA256 := dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0
 $(CURDIR)/bin/gson.jar:
 	mkdir -p bin
-	curl -fsSL https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar -o $@.tmp
-	echo "dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0  $@.tmp" | sha256sum -c -
-	mv $@.tmp $@
+	@set -eu; trap 'rm -f "$@.tmp"' EXIT; \
+	verified() { echo "$(GSON_SHA256)  $$1" | sha256sum -c -; }; \
+	cached="$$HOME/.m2/repository/$(GSON_PATH)"; \
+	if test -f "$$cached" && cp "$$cached" "$@.tmp" && verified "$@.tmp"; then \
+		mv "$@.tmp" "$@"; exit 0; \
+	fi; \
+	for repo in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do \
+		if curl -fsSL --max-time 45 "$$repo/$(GSON_PATH)" -o "$@.tmp" && verified "$@.tmp"; then \
+			mv "$@.tmp" "$@"; exit 0; \
+		fi; \
+	done; \
+	echo "Could not obtain a verified Gson jar. Set GSON to a local jar." >&2; exit 1
 
 examples: engines $(GSON)
 	mkdir -p bin
