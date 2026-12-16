@@ -256,7 +256,7 @@ static int successors(void *ctx, const char *key, sr_row *row) {
               if (emit(row, "+deliver corrupt", (s & 252) | 44))
                 return -1;
             } else {
-              if (emit(row, "+deliver && ack", (s & 252) | 12))
+              if (emit(row, "+deliver and ack", (s & 252) | 12))
                 return -1;
             }
           } else {

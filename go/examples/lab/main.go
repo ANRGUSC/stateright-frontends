@@ -219,7 +219,7 @@ func run(lesson string, backend gr.Backend, n int, bug bool, mode gr.Mode) {
 							if (s & 2) != 0 {
 								emit("+deliver corrupt", (s&252)|44)
 							} else {
-								emit("+deliver && ack", (s&252)|12)
+								emit("+deliver and ack", (s&252)|12)
 							}
 						} else {
 							emit("+reject CRC", s&252)

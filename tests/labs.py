@@ -4,6 +4,7 @@ import argparse, os, subprocess, tempfile, json
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from oracle import build, require, replay
+from inspect_trace import validate
 
 PROGRAMS = {
     "go": ["bin/lab"],
@@ -69,6 +70,7 @@ def verify(line, i, mode, expected):
 
 def check_language(pair):
     lang, cmd = pair
+    recordings = {}
     with tempfile.TemporaryDirectory() as folder:
         for lesson, versions in LESSONS.items():
             for flag, expected in enumerate(versions):
@@ -78,11 +80,8 @@ def check_language(pair):
                 line = subprocess.check_output(args, env=env, text=True, timeout=30)
                 verify(line, flag, "Terminal", expected)
                 data = json.loads(file.read_text())
-                for b in ("tl", "upstream"):
-                    for q, x in zip(
-                        data["request"]["queries"], data[b]["results"], strict=True
-                    ):
-                        replay(data["request"], data["rows"], q, x)
+                validate(data)
+                recordings[lesson, flag] = data
                 if lesson == "commit" and flag:
                     env = dict(os.environ, SR_REPLAY=str(file), SR_CACHE_ROWS="1")
                     verify(
@@ -100,6 +99,56 @@ def check_language(pair):
                 verify(line, *case)
             print(lang, count * 10, "graph verdict pairs passed", flush=True)
 
+    return lang, recordings
+
+
+def observable_graph(data):
+    # Formula IDs differ because host libraries share expression nodes differently.
+    q = data["request"]["queries"]
+    predicates = [q[0]["root"], q[1]["root"]]
+    predicates += [data["request"]["nodes"][x["root"]]["left"] for x in q[2:]]
+    classes = [x["fair"][0]["id"] for x in q[3:]]
+    return [
+        (
+            [k in row["truth"] for k in predicates],
+            [
+                (a["name"], a["to"], [k in a["truth"] for k in classes])
+                for a in row["actions"]
+            ],
+        )
+        for row in data["rows"]
+    ]
+
+
+def compare_recordings(all_models):
+    # Check the entire observed graph, including parallel edges and slot order.
+    total = 0
+    baseline = next(iter(all_models.values()))
+    for variant, ref in baseline.items():
+        graph = observable_graph(ref)
+        for lang, cases in all_models.items():
+            d = cases[variant]
+            require(
+                observable_graph(d) == graph, (variant, lang, "observation mismatch")
+            )
+            for other, targets in all_models.items():
+                if lang == other:
+                    continue
+                target = targets[variant]
+                for key in ("tl", "upstream"):
+                    for q, x in zip(
+                        target["request"]["queries"], d[key]["results"], strict=True
+                    ):
+                        if "trace" in x:
+                            replay(target["request"], target["rows"], q, x)
+                            total += 1
+    print(
+        len(baseline) * len(all_models),
+        "matching graphs,",
+        total,
+        "cross-language trace validations passed",
+    )
+
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -109,4 +158,4 @@ if __name__ == "__main__":
     count = args.graphs
     expected_graphs = list(graphs(count))
     with ThreadPoolExecutor(args.jobs) as pool:
-        list(pool.map(check_language, PROGRAMS.items()))
+        compare_recordings(dict(pool.map(check_language, PROGRAMS.items())))

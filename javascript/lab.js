@@ -219,7 +219,7 @@ async function run(lesson, backend, n, bug, mode) {
                 if ((s & 2) !== 0) {
                   emit("+deliver corrupt", (s & 252) | 44);
                 } else {
-                  emit("+deliver && ack", (s & 252) | 12);
+                  emit("+deliver and ack", (s & 252) | 12);
                 }
               } else {
                 emit("+reject CRC", s & 252);

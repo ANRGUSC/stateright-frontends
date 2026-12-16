@@ -216,7 +216,7 @@ public record Lab(String lesson, int n, boolean bug) {
                 if ((s & 2) != 0) {
                   emit.accept("+deliver corrupt", (s & 252) | 44);
                 } else {
-                  emit.accept("+deliver && ack", (s & 252) | 12);
+                  emit.accept("+deliver and ack", (s & 252) | 12);
                 }
               } else {
                 emit.accept("+reject CRC", s & 252);

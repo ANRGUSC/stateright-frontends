@@ -217,7 +217,7 @@ void run(int lesson, int n, bool bug, sr_options opts) {
               if ((s & 2) != 0) {
                 emit("+deliver corrupt", (s & 252) | 44);
               } else {
-                emit("+deliver && ack", (s & 252) | 12);
+                emit("+deliver and ack", (s & 252) | 12);
               }
             } else {
               emit("+reject CRC", s & 252);
