@@ -1,0 +1,35 @@
+# C11 on Linux
+
+Install a [checker](../README.md#start-with-one-library) and json-c development files (`libjson-c-dev` on Debian and Ubuntu). The static library uses POSIX process APIs and Linux sockets. Build and run with only the C toolchain and the installed checker.
+
+```sh
+make -C c install PREFIX="$HOME/.local"
+cc -std=c11 -I"$HOME/.local/include" c/channel.c -L"$HOME/.local/lib" -lstateright -ljson-c -o /tmp/channel
+/tmp/channel stateright Terminal 4
+```
+
+The [header](stateright.h) is the public interface. [channel.c](channel.c) is a complete harness. Its state is a canonical decimal string. In a larger harness, encode all logical fields of the snapshot or use a table mapping exact keys to immutable objects. Avoid serializing raw structs containing padding or pointers.
+
+1. Call `sr_new(next, context)` and add initial keys with `sr_initial`. Context pointers remain yours and must stay valid through checks and replay.
+2. In `next`, emit each transition with `sr_emit(row, action, target)` in a stable order. Use nonempty actions. The row is valid only during that callback. The library copies all strings as needed. Use NUL-terminated UTF-8 without embedded NULs. Return zero on success and a nonzero error code to abort. Zero transitions means a dead end.
+3. Create state and transition predicates with `sr_atom` and `sr_step`. Return 0 or 1 for false or true, −1 on failure. `sr_apply` takes an operator enum and two formula IDs. Pass 0 for the unused right operand of a unary operation. IDs are local to the model.
+4. Use `sr_query` for SR_INVARIANT, SR_REACH and SR_RECOVER on state atoms, or SR_LTL on a formula. Pass an array of `sr_fair` pairs with a step ID and 0 for weak or 1 for strong. The array is copied. Use NULL and 0 for no assumptions. A failed builder call invalidates the model. Free it and construct a new one.
+5. Zero-initialize `sr_options`. Defaults select TL, Terminal and unrestricted search. Set `backend=SR_UPSTREAM` or `mode=SR_TLC` to change them. `engine` overrides the executable. Limits use the [wire names](../PROTOCOL.md#wire-contract). Check `sr_check` for NULL and read `sr_error` on failure.
+6. The report and all nested pointers belong to the model until the next check or `sr_free`. Copy any strings and arrays needed later. A zero `complete` flag means no final graph statistics. Inspect each verdict and reason. The library validates returned traces before handing them out.
+
+```c
+const sr_report *r = sr_check(m, (sr_options){.backend=SR_TL, .states=10000});
+if (!r) {
+    fprintf(stderr, "%s\n", sr_error(m));
+} else {
+    for (size_t i = 0; i < r->count; ++i) {
+        const sr_result *x = &r->results[i];
+        printf("%s %s %s\n", x->name, x->verdict, x->reason);
+        if (x->trace && sr_replay(m, r->mode, x->trace))
+            fprintf(stderr, "%s\n", sr_error(m));
+    }
+}
+sr_free(m);
+```
+
+Each model is single-threaded. Use independent instances in parallel and synchronize any shared application data. The native transport avoids a shell and does not change the host's SIGPIPE handler.

@@ -76,13 +76,51 @@ pub fn send(msg: Value) -> Result<()> {
     Ok(())
 }
 
-pub fn expand(id: usize) -> Result<Row> {
-    send(json!({"version":VERSION,"expand":id}))?;
-    let row: Row = receive()?;
-    if row.actions.iter().any(|a| a.name.is_empty()) {
-        return Err("empty action reserved for synthetic stutters".into());
+// A client bug that sends a step label on a state (or vice versa) can
+// silently change a verdict. Reject it at the shared protocol boundary.
+#[derive(PartialEq)]
+enum Label {
+    State,
+    Step,
+    Compound,
+}
+
+pub struct Schema(Vec<Label>);
+
+impl Schema {
+    pub fn new(nodes: &[Node]) -> Self {
+        Self(
+            nodes
+                .iter()
+                .map(|n| match n.op.as_str() {
+                    "state" => Label::State,
+                    "step" => Label::Step,
+                    _ => Label::Compound,
+                })
+                .collect(),
+        )
     }
-    Ok(row)
+
+    pub fn expand(&self, id: usize) -> Result<Row> {
+        send(json!({"version":VERSION,"expand":id}))?;
+        let row: Row = receive()?;
+        if row.actions.iter().any(|a| a.name.is_empty()) {
+            return Err("empty action reserved for synthetic stutters".into());
+        }
+        if row
+            .truth
+            .iter()
+            .any(|&i| self.0.get(i) != Some(&Label::State))
+            || row
+                .actions
+                .iter()
+                .flat_map(|a| &a.truth)
+                .any(|&i| self.0.get(i) != Some(&Label::Step))
+        {
+            return Err("invalid proposition ID or kind".into());
+        }
+        Ok(row)
+    }
 }
 
 // Reject invalid requests before either backend indexes the expression table.

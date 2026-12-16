@@ -350,8 +350,11 @@ public final class Stateright {
             || results.size() != props.size())
           throw new IOException("wrong backend or result count");
         Stats g = JSON.fromJson(msg.get("complete"), Stats.class);
-        if (g != null && (g.states < 1 || g.edges < g.states || g.depth < 0))
-          throw new IOException("invalid stats");
+        if (g != null
+            && (g.states != states.size()
+                || g.edges < g.states
+                || g.depth < 0
+                || g.depth >= g.states)) throw new IOException("invalid stats");
         var values = new ArrayList<Result<S>>();
         for (int i = 0; i < props.size(); i++) {
           var p = props.get(i);

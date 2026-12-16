@@ -58,7 +58,7 @@ def validate(stdout, backend, mode, n, limit):
             assert fields[2].startswith("States" if limited else "Unsupported"), line
         else:
             assert len(fields) == 2, line
-    return tuple(expected)
+    return tuple(line.split()[1] for line in lines)
 
 
 def matrix():
@@ -99,6 +99,7 @@ msg=dict(version="goright/1",backend="stateright-tl",
 if mode=="version":msg["version"]="unknown"
 if mode=="backend":msg["backend"]="stateright"
 if mode=="expand":msg["expand"]=999
+if mode=="stats":msg["complete"]["states"]=77
 if mode=="count":msg["results"].pop()
 if mode=="verdict":msg["results"][0]={"verdict":"Violated"}
 if mode=="trace":msg["results"][0]=dict(verdict="Violated",trace=dict(start=0,prefix=[dict(slot=-1,action="",to=0)],cycle=[]))
@@ -112,6 +113,7 @@ if mode=="late-exit":sys.exit(5)
                 "version",
                 "backend",
                 "expand",
+                "stats",
                 "count",
                 "verdict",
                 "trace",
@@ -122,7 +124,7 @@ if mode=="late-exit":sys.exit(5)
                 )
                 p = subprocess.run(cmd, env=env, capture_output=True, timeout=10)
                 assert p.returncode > 0, (name, fault, p)
-    print("48 invalid engine responses rejected")
+    print("54 invalid engine responses rejected")
 
 
 def malformed_requests():
@@ -151,6 +153,27 @@ def malformed_requests():
             timeout=5,
         )
         assert p.returncode > 0 and "empty action" in p.stderr, p
+        for row in [
+            dict(truth=[1], actions=[]),
+            dict(truth=[], actions=[dict(name="real", to=0, truth=[0])]),
+        ]:
+            p = subprocess.run(
+                [exe],
+                input=json.dumps(q) + "\n" + json.dumps(row) + "\n",
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            assert p.returncode > 0 and "invalid proposition" in p.stderr, p
+        with subprocess.Popen(
+            [exe],
+            env=dict(os.environ, SR_TIMEOUT_MS="100"),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ) as proc:
+            assert proc.wait(timeout=5) == 124
+            assert b"deadline" in proc.stderr.read()
 
 
 if __name__ == "__main__":

@@ -168,7 +168,7 @@ impl Check {
         let mut hops = vec![];
         for &(id, action) in &steps {
             let row = self.graph.rows.get(id).ok_or("private state in trace")?;
-            if seen.insert(id) && completed(id, mode)? != *row {
+            if seen.insert(id) && completed(&self.graph.schema, id, mode)? != *row {
                 return Err("Client model changed during replay".into());
             }
             if let Some(e) = action {

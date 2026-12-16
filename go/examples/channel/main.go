@@ -4,10 +4,11 @@ package main
 import (
 	"context"
 	"fmt"
-	gr "github.com/ANRGUSC/stateright-frontends/go"
 	"log"
 	"os"
 	"strconv"
+
+	gr "github.com/ANRGUSC/stateright-frontends/go"
 )
 
 func arg(i int, fallback string) string {
@@ -16,6 +17,7 @@ func arg(i int, fallback string) string {
 	}
 	return fallback
 }
+
 func main() {
 	n, err := strconv.Atoi(arg(3, "1"))
 	if err != nil || n < 1 {
@@ -42,10 +44,14 @@ func main() {
 		gr.Invariant("safe", func(i int) bool { return -n <= i && i <= n }),
 		gr.Reachable("backoff", func(i int) bool { return i < 0 }),
 		gr.Invariant("lossless", func(i int) bool { return i >= 0 }),
-		gr.LTL("live", done.Eventually()), gr.LTL("weak", done.Eventually(), gr.Weak("send", send)),
+		gr.LTL("live", done.Eventually()),
+		gr.LTL("weak", done.Eventually(), gr.Weak("send", send)),
 		gr.LTL("strong", done.Eventually(), gr.Strong("send", send)),
-		gr.LTL("response", done.Not().LeadsTo(done)), gr.LTL("stable", done.Always().Eventually()), gr.LTL("recurs", done.Eventually().Always()),
-		gr.LTL("first", gr.Step("send", send).Next()), gr.LTL("until", done.Not().Until(done)),
+		gr.LTL("response", done.Not().LeadsTo(done)),
+		gr.LTL("stable", done.Always().Eventually()),
+		gr.LTL("recurs", done.Eventually().Always()),
+		gr.LTL("first", gr.Step("send", send).Next()),
+		gr.LTL("until", done.Not().Until(done)),
 		gr.LTL("operators", either.WeakUntil(done).And(done.Release(either)).Implies(either).Always()),
 		gr.AlwaysReachable("recover", func(i int) bool { return i == n }))
 	if err != nil {

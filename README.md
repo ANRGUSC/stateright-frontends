@@ -1,5 +1,7 @@
 # Stateright Frontends
 
+[![Frontend verification](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml)
+
 Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/0dd29efec94915701699186725b6426235737f91) for exploration and verification. Both return concrete, replayable paths and cycles.
 
 This project builds on [GoRight's upstream-stateright branch at 3713ca8](https://github.com/ANRGUSC/goright/tree/3713ca85320ff63ff7ecd7e4b6dd786876cd8db8). It preserves the Go API, both pinned Rust dependencies, the wire version and the [mixed-version Raft experiment](go/examples/raft/). The Go module path has changed. No language needs to modify or link either checker.
@@ -92,7 +94,7 @@ Use Linux with Rust 1.90 (Clippy and rustfmt), Go 1.23+, GCC and G++, libjson-c-
 | `make compare` | 512 three-vertex graphs × two completion modes × ten common properties and 18 paired Raft verdicts |
 | `make conformance` | All six clients × both checkers, two modes, exact and exhausted bounds, invalid peer tests |
 | `make unit`, `make sanitize` | Client regressions, TypeScript compilation, ASan and UBSan on C and C++ |
-| `make ci` | All of the above checks, vet, formatting and Clippy |
+| `make ci` | Go and Raft tests, comparisons, client suites, sanitizers, vet, formatting and Clippy |
 | `make benchmark` | Cold-process wall time and sampled memory for all 12 combinations |
 
 The channel example encodes a batch of N packets. State i ≥ 0 counts successful deliveries. A loss enters −i−1, where a retry returns to i. Delivery is enabled on alternate steps of this cycle. Under Terminal completion, weak fairness still permits perpetual loss while strong fairness forces completion. Under Tlc completion, a run can stutter forever in backoff. This distinction is tested independently in every language. See [validation and extending the suite](tests/README.md) and [benchmark methodology](benchmarks/README.md).

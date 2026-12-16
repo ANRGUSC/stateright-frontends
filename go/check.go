@@ -305,6 +305,9 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 	if (msg.Backend != string(Upstream) && msg.Backend != string(TL)) || (opt.Backend != "" && Backend(msg.Backend) != opt.Backend) {
 		return nil, fmt.Errorf("goright: unexpected backend %q", msg.Backend)
 	}
+	if g := msg.Complete; g != nil && (g.States != len(s.states) || g.Edges < g.States || g.Depth < 0 || g.Depth >= g.States) {
+		return nil, errors.New("goright: inconsistent complete graph statistics")
+	}
 	if len(msg.Results) != len(props) {
 		return nil, errors.New("goright: missing results")
 	}

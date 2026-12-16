@@ -337,7 +337,8 @@ class Model(Generic[S]):
                 any(
                     type(v) is not int for v in (stats.states, stats.edges, stats.depth)
                 )
-                or stats.states < 1
+                or stats.states != len(states)
+                or stats.depth >= stats.states
                 or stats.edges < stats.states
                 or stats.depth < 0
             ):

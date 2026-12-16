@@ -12,12 +12,13 @@ type Table = HashMap<usize, Vec<usize>>;
 type Expr = Formula<usize, Action>;
 type Class = Fairness<usize, Action>;
 struct Remote {
+    schema: Schema,
     initial: Vec<usize>,
     labels: RefCell<Rc<Table>>,
 }
 impl Remote {
     fn expand(&self, id: usize) -> Result<Vec<Action>> {
-        let row = protocol::expand(id)?;
+        let row = self.schema.expand(id)?;
         let mut labels = self.labels.borrow_mut();
         if let Some(old) = labels.get(&id) {
             if *old != row.truth {
@@ -150,6 +151,7 @@ fn main() -> Result<()> {
         ..Limits::default()
     };
     let model = Remote {
+        schema: Schema::new(&req.nodes),
         initial: req.initial,
         labels: RefCell::default(),
     };

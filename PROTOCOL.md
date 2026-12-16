@@ -70,3 +70,24 @@ with subprocess.Popen([sys.argv[1]], text=True, stdin=subprocess.PIPE,
 For Python, immutable tuples or frozen dataclasses with immutable fields make practical state keys. For C, copy or serialize the logical fields of each snapshot explicitly. Heap addresses, padding bytes and process-local handles rarely describe logical identity. A protocol with private mutable state can instead restart from a checkpoint and replay the input history, as in [the Raft worker](go/examples/raft/worker/main.go). Include all relevant queues, timers, fault choices and durable state. Control time and randomness through model inputs.
 
 A reusable client also needs operator validation, process cleanup, resource bounds, typed error handling and trace replay. The small example above only exercises the transport and two queries.
+
+## Implementing a client
+
+The [shared Rust definitions](common/protocol.rs) are authoritative. State and step predicates share a single namespace. Compile each distinct expression object once by identity. Duplicate readable names are valid. Parent indices follow child indices. A direct query must have a state atom as its root and no fairness. The wire vocabulary is fixed for version 1.
+
+| Arity | Operators | Interpretation |
+|---|---|---|
+| Atom | state, step | Set the corresponding truth index on its source state or on a real action |
+| Unary | not, next, always, eventually | ¬, X, G, F |
+| Binary | and, or, implies | ∧, ∨, → |
+| Binary | until, weak_until, release, leads_to | U, W, R, G(left → F right) |
+
+A weak class requires infinitely many matching steps if eventually continuously enabled. A strong class requires them if enabled infinitely often. Use a separate step atom per class and attach assumptions only to their intended query. Actions satisfying several classes include all their indices. Keep the order of truth arrays and actions stable when rows are requested again.
+
+### Response checks
+
+1. Verify every version and every expansion ID. A missing action must never be inferred from an exception. Close the channel, stop the child and wait for it on failure. Reserve stdout for protocol objects.
+2. Check the final backend ID, successful exit and exact query count. A complete graph supplies `states`, `edges` and `depth`. Additional statistics may be present. Unknown verdicts are errors. A graph limit yields no complete statistics. A TL product limit affects only the relevant temporal query.
+3. Require a nonempty reason and no trace for Inconclusive. Require complete graph statistics for other verdicts. Reach queries allow Witness with a trace or Unreachable without one. Other queries allow Violated with a trace or Verified without one. Only temporal violations have a nonempty cycle.
+4. Map state IDs back to concrete snapshots before returning to the caller. Check the initial key, re-expand each state, check slot, label and exact successor, and verify cycle closure. For slot −1, verify the empty label, an unchanged state and either Tlc mode or a real dead end. Replay checks an execution. It does not establish nonexistence of a path or re-prove a temporal property.
+5. Implement [the shared tests](tests/README.md) and keep package builds independent. See the [Python frontend](python/stateright/__init__.py) for a small self-contained implementation.

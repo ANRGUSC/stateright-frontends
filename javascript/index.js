@@ -263,12 +263,19 @@ export class Model {
         "engine failed or returned invalid report",
       );
       const complete = msg.complete ?? null;
-      if (complete)
+      if (complete) {
+        requireValue(
+          complete.states === states.length &&
+            complete.edges >= complete.states &&
+            complete.depth < complete.states,
+          "inconsistent graph stats",
+        );
         for (const k of ["states", "edges", "depth"])
           requireValue(
             Number.isSafeInteger(complete[k]) && complete[k] >= 0,
             "invalid stats",
           );
+      }
       const hops = (path) => path.map((h) => ({ ...h, to: state(h.to) }));
       const results = msg.results.map(
         ({ verdict, reason = "", trace: t }, i) => {

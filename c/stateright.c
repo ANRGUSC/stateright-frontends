@@ -320,7 +320,8 @@ static int decode(sr_model *m, sr_options o) {
   if (g) {
     int s, e, d;
     if (integer(field(g, "states"), &s) || integer(field(g, "edges"), &e) ||
-        integer(field(g, "depth"), &d) || s <= 0 || e < s || d < 0)
+        integer(field(g, "depth"), &d) || s <= 0 ||
+        (size_t)s != len(m->states) || e < s || d < 0 || d >= s)
       return fail(m, "invalid graph stats");
     r->complete = 1;
     r->states = s;

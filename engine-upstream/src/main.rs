@@ -16,6 +16,7 @@ enum Mode {
 }
 
 struct Graph {
+    schema: Schema,
     initial: Vec<usize>,
     rows: Vec<Row>,
     // Source predicates include Boolean combinations of state atoms.
@@ -40,6 +41,7 @@ fn load(req: &Request<Mode>) -> Result<std::result::Result<Graph, &'static str>>
         return Err("empty initial set".into());
     }
     let limits = &req.limits;
+    let schema = Schema::new(&req.nodes);
     let mut depth = vec![0; initial.len()];
     if limits.states.is_some_and(|n| initial.len() > n) {
         return Ok(Err("States"));
@@ -49,7 +51,7 @@ fn load(req: &Request<Mode>) -> Result<std::result::Result<Graph, &'static str>>
     let mut edges = 0;
     while rows.len() < depth.len() {
         let id = rows.len();
-        let row = completed(id, req.mode)?;
+        let row = completed(&schema, id, req.mode)?;
         for a in &row.actions {
             if a.to > depth.len() {
                 return Err("non-dense successor ID".into());
@@ -84,6 +86,7 @@ fn load(req: &Request<Mode>) -> Result<std::result::Result<Graph, &'static str>>
     }
     let stats = json!({"states":rows.len(),"edges":edges,"depth":depth.last()});
     Ok(Ok(Graph {
+        schema,
         initial,
         rows,
         labels,
@@ -91,8 +94,8 @@ fn load(req: &Request<Mode>) -> Result<std::result::Result<Graph, &'static str>>
     }))
 }
 
-fn completed(id: usize, mode: Mode) -> Result<Row> {
-    let mut row = expand(id)?;
+fn completed(schema: &Schema, id: usize, mode: Mode) -> Result<Row> {
+    let mut row = schema.expand(id)?;
     // The client reserves the empty action name for synthetic stutters.
     if row.actions.is_empty() || matches!(mode, Mode::Tlc) {
         row.actions.push(Action {

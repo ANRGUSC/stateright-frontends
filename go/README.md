@@ -2,6 +2,16 @@
 
 Write distributed models, failure scenarios and properties entirely in Go. This module runs the same Go code against [upstream Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/0dd29efec94915701699186725b6426235737f91). Both return concrete Go traces for replay. The upstream binary builds independently of the fork.
 
+## Install in a Go module
+
+Install the [Rust executable](../README.md#start-with-one-library) you want to use. From an existing Go module with authenticated Git access, fetch the private module directly.
+
+```sh
+GOPRIVATE=github.com/ANRGUSC/stateright-frontends go get github.com/ANRGUSC/stateright-frontends/go@main
+```
+
+For a local checkout, add `go mod edit -replace github.com/ANRGUSC/stateright-frontends/go=/absolute/path/to/stateright-frontends/go`, import the package as `gr` and run `go mod tidy`. Only the Raft example uses etcd dependencies. Existing GoRight users can change their import path and keep the same models.
+
 ## Try upstream Stateright
 
 Use Go 1.23 or newer, Rust with Cargo, Git and Make. Tested on Linux with Go 1.24.6 and Rust 1.90.0. The first build downloads locked dependencies.
@@ -28,7 +38,7 @@ Upstream also checks whether **some route to completion remains from every reach
 | `make compare` | Compare both binaries on 512 small graphs and three Raft scenarios |
 | `make check` | Run both test suites, comparisons, Go vet, formatting checks and Clippy |
 
-Select `gr.Options{Backend: gr.Upstream}` or `gr.Options{Backend: gr.TL}` to invoke the corresponding executable on PATH. To override discovery, set `gr.Options{Engine: "/path/to/binary"}` or export `GORIGHT_ENGINE`. The make targets set the appropriate binary automatically. Otherwise GoRight looks for `goright-engine` on PATH. `Report.Backend` identifies which checker answered. To install either executable from this checkout, run `cargo install --locked --path engine-upstream` or `cargo install --locked --path engine`. The [shared protocol](../PROTOCOL.md) uses ordinary pipes and needs no cgo.
+Select `gr.Options{Backend: gr.Upstream}` or `gr.Options{Backend: gr.TL}` to invoke the corresponding executable on PATH. An explicit `Engine` path takes precedence. If `Backend` is omitted, `GORIGHT_ENGINE` can select the executable. The make targets set the appropriate binary automatically. Otherwise GoRight looks for `goright-engine` on PATH. `Report.Backend` identifies which checker answered. To install either executable from this checkout, run `cargo install --locked --path engine-upstream` or `cargo install --locked --path engine`. The [shared protocol](../PROTOCOL.md) uses ordinary pipes and needs no cgo.
 
 ## A first model
 
