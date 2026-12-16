@@ -14,6 +14,7 @@ public final class Stateright {
   private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
 
   public enum Backend {
+    BOTH("both", "goright-both"),
     UPSTREAM("stateright", "goright-upstream"),
     TL("stateright-tl", "goright-engine");
     public final String id, executable;
@@ -55,6 +56,10 @@ public final class Stateright {
       }
       limits = Map.copyOf(copy);
       if (engine == null) engine = backend.executable;
+    }
+
+    public Options() {
+      this(Backend.TL);
     }
 
     public Options(Backend backend) {

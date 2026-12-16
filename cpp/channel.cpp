@@ -4,7 +4,9 @@ using namespace stateright;
 int main(int argc, char **argv) try {
   sr_options o{};
   if (argc > 1) {
-    if (string(argv[1]) == "stateright")
+    if (string(argv[1]) == "both")
+      o.backend = SR_BOTH;
+    else if (string(argv[1]) == "stateright")
       o.backend = SR_UPSTREAM;
     else if (string(argv[1]) != "stateright-tl")
       return 2;

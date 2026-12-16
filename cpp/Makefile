@@ -8,6 +8,6 @@ channel: channel.cpp stateright.hpp native
 	$(CXX) -std=c++17 $(CPPFLAGS) -I../c $(CXXFLAGS) $< ../c/libstateright.a $(LDFLAGS) -ljson-c -o $@
 install:
 	$(MAKE) -C ../c install PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)"
-	install -Dm644 stateright.hpp $(DESTDIR)$(PREFIX)/include/stateright.hpp
+	install -m644 stateright.hpp $(DESTDIR)$(PREFIX)/include/stateright.hpp
 clean:
 	rm -f channel

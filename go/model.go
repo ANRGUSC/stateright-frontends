@@ -43,6 +43,7 @@ type Limits struct {
 type Backend string
 
 const (
+	Both     Backend = "both"
 	Upstream Backend = "stateright"
 	TL       Backend = "stateright-tl"
 )

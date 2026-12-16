@@ -1,10 +1,10 @@
 # Java 17+
 
-Install a [checker](../README.md#start-with-one-library). Use Maven to install the library in your local repository, then declare `org.anrgusc:stateright:0.1.0` as a dependency. Gson 2.13.2 is transitive.
+Install a [checker](../README.md#start-with-one-library). Use Maven to install the library in your local repository, then declare `org.anrgusc:stateright:0.2.0` as a dependency. Gson 2.13.2 is transitive.
 
 ```sh
 mvn -f java/pom.xml install
-CP="java/target/stateright-0.1.0.jar:$HOME/.m2/repository/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar"
+CP="java/target/stateright-0.2.0.jar:$HOME/.m2/repository/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar"
 java -cp "$CP" java/Channel.java stateright Terminal 4
 ```
 

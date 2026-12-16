@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
 const engines = new Map([
+  ["both", "goright-both"],
   ["stateright", "goright-upstream"],
   ["stateright-tl", "goright-engine"],
 ]);

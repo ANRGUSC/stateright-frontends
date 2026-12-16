@@ -9,7 +9,8 @@ stateright.o: stateright.c stateright.h
 channel: channel.c libstateright.a
 	$(CC) -std=c11 $(CPPFLAGS) $(CFLAGS) $^ $(LDFLAGS) -ljson-c -o $@
 install: all
-	install -Dm644 stateright.h $(DESTDIR)$(PREFIX)/include/stateright.h
-	install -Dm644 libstateright.a $(DESTDIR)$(PREFIX)/lib/libstateright.a
+	mkdir -p $(DESTDIR)$(PREFIX)/include $(DESTDIR)$(PREFIX)/lib
+	install -m644 stateright.h $(DESTDIR)$(PREFIX)/include/stateright.h
+	install -m644 libstateright.a $(DESTDIR)$(PREFIX)/lib/libstateright.a
 clean:
 	rm -f stateright.o libstateright.a channel

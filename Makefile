@@ -97,3 +97,34 @@ benchmark: examples
 	python3 benchmarks/run.py
 
 ci: check unit conformance sanitize
+
+.PHONY: labs lessons exhaustive randomized tlc
+labs: engines $(GSON)
+	mkdir -p bin
+	$(MAKE) -C c
+	$(CC) -O2 -std=c11 -Wall -Wextra -Werror c/lab.c c/libstateright.a -ljson-c -lz -o bin/lab-c
+	$(CXX) -O2 -std=c++17 -Wall -Wextra -Werror -Ic cpp/lab.cpp c/libstateright.a -ljson-c -lz -o bin/lab-cpp
+	go -C go build -o ../bin/lab ./examples/lab
+	$(JAVAC) --release 17 -encoding UTF-8 -cp "$(GSON)" -d bin java/src/main/java/org/anrgusc/Stateright.java java/Lab.java
+
+lessons: labs
+	python3 tests/labs.py
+exhaustive: labs
+	python3 tests/labs.py --graphs 512
+randomized: engines
+	python3 tests/oracle.py --count 10000
+TLC_JAR ?= bin/tla2tools.jar
+bin/tla2tools.jar:
+	mkdir -p bin
+	curl -fsSL https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o $@.tmp
+	echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $@.tmp" | sha256sum -c -
+	mv $@.tmp $@
+tlc: engines $(TLC_JAR)
+	python3 tests/tlc.py "$(TLC_JAR)"
+
+.PHONY: controls scale
+controls: labs
+	cargo build --locked --release --manifest-path engine/Cargo.toml --example tree
+	cargo build --locked --release --manifest-path engine-upstream/Cargo.toml --example tree
+scale: controls
+	python3 benchmarks/scale.py

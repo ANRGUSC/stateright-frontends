@@ -4,7 +4,7 @@
 
 Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/0dd29efec94915701699186725b6426235737f91) for exploration and verification. Both return concrete, replayable paths and cycles.
 
-This project builds on [GoRight's upstream-stateright branch at 3713ca8](https://github.com/ANRGUSC/goright/tree/3713ca85320ff63ff7ecd7e4b6dd786876cd8db8). It preserves the Go API, both pinned Rust dependencies, the wire version and the [mixed-version Raft experiment](go/examples/raft/). The Go module path has changed. No language needs to modify or link either checker.
+**This is the maintained home of GoRight.** Both original branches have been consolidated here through upstream-stateright commit `3713ca8`. Report issues and contribute changes here. The merged project preserves the Go API, both pinned Rust dependencies, the wire version and the [mixed-version Raft experiment](go/examples/raft/). The Go module path has changed. No language needs to modify or link either checker.
 
 ## Start with one library
 

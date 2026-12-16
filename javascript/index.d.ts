@@ -1,5 +1,5 @@
 export type Mode = "Terminal" | "Tlc";
-export type Backend = "stateright" | "stateright-tl";
+export type Backend = "both" | "stateright" | "stateright-tl";
 export type Verdict =
   | "Verified"
   | "Violated"

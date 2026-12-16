@@ -4,13 +4,23 @@
 #include <json-c/json.h>
 #include <limits.h>
 #include <signal.h>
-#include <spawn.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <windows.h>
+typedef HANDLE Channel;
+#else
+#include <fcntl.h>
+#include <spawn.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
+typedef int Channel;
+#endif
 
 typedef struct json_object J;
 #define put json_object_object_add
@@ -310,7 +320,9 @@ static int decode(sr_model *m, sr_options o) {
   J *msg = m->response, *results = field(msg, "results"),
     *g = field(msg, "complete");
   const char *backend = text(field(msg, "backend"));
-  if (!eq(backend, o.backend == SR_TL ? "stateright-tl" : "stateright") ||
+  if (!eq(backend, o.backend == SR_BOTH ? "both"
+                   : o.backend == SR_TL ? "stateright-tl"
+                                        : "stateright") ||
       !json_object_is_type(results, json_type_array) ||
       len(results) != len(m->queries))
     return fail(m, "wrong backend or result count");
@@ -369,6 +381,47 @@ static int decode(sr_model *m, sr_options o) {
 }
 // A full-duplex socket gives each check a private channel. MSG_NOSIGNAL
 // avoids changing the host program's process-wide SIGPIPE disposition.
+#ifdef _WIN32
+static int send_json(Channel fd, J *msg) {
+  const char *p = json_object_to_json_string_ext(msg, JSON_C_TO_STRING_PLAIN);
+  size_t left = strlen(p);
+  DWORD sent;
+  while (left) {
+    if (!WriteFile(fd, p, (DWORD)(left > 65536 ? 65536 : left), &sent, NULL) ||
+        !sent)
+      return -1;
+    p += sent;
+    left -= sent;
+  }
+  return WriteFile(fd, "\n", 1, &sent, NULL) && sent == 1 ? 0 : -1;
+}
+static int line_read(char **line, size_t *cap, FILE *stream) {
+  size_t n = 0;
+  int ch;
+  while ((ch = getc(stream)) != EOF) {
+    if (n + 2 > *cap) {
+      size_t size = *cap ? 2 * (*cap) : 512;
+      char *tmp = realloc(*line, size);
+      if (!tmp)
+        return -1;
+      *line = tmp;
+      *cap = size;
+    }
+    (*line)[n++] = (char)ch;
+    if (ch == '\n') {
+      (*line)[n] = 0;
+      return 1;
+    }
+  }
+  return -1;
+}
+#else
+#define line_read getline
+#ifdef __APPLE__
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
+#endif
 static int send_json(int fd, J *msg) {
   const char *p = json_object_to_json_string_ext(msg, JSON_C_TO_STRING_PLAIN);
   size_t left = strlen(p);
@@ -383,6 +436,7 @@ static int send_json(int fd, J *msg) {
   }
   return send(fd, "\n", 1, MSG_NOSIGNAL) == 1 ? 0 : -1;
 }
+#endif
 static J *request(sr_model *m, sr_options o) {
   J *j = obj(), *initial = array(), *bounds = obj();
   put(j, "initial", initial);
@@ -402,8 +456,7 @@ static J *request(sr_model *m, sr_options o) {
   put(j, "queries", json_object_get(m->queries));
   return j;
 }
-static int exchange(sr_model *m, sr_options o, FILE *stream) {
-  int fd = fileno(stream);
+static int exchange(sr_model *m, sr_options o, FILE *stream, Channel fd) {
   J *req = request(m, o);
   int rc = send_json(fd, req);
   drop(req);
@@ -411,7 +464,7 @@ static int exchange(sr_model *m, sr_options o, FILE *stream) {
     return fail(m, "could not write request");
   char *line = NULL;
   size_t cap = 0;
-  while (getline(&line, &cap, stream) > 0) {
+  while (line_read(&line, &cap, stream) > 0) {
     J *msg = json_tokener_parse(line);
     if (!eq(text(field(msg, "version")), VERSION)) {
       drop(msg);
@@ -448,27 +501,127 @@ static int exchange(sr_model *m, sr_options o, FILE *stream) {
   free(line);
   return fail(m, "engine closed without a report");
 }
-extern char **environ;
-const sr_report *sr_check(sr_model *m, sr_options o) {
-  if (!m || m->invalid)
-    return NULL;
-  reset(m);
-  m->error[0] = 0;
-  if (!len(m->initial) || !len(m->queries) ||
-      (unsigned)o.backend > SR_UPSTREAM || (unsigned)o.mode > SR_TLC) {
-    fail(m, "invalid model or options");
+#ifdef _WIN32
+// Windows uses separate anonymous pipes. Restrict inheritance to the three
+// standard streams so a checker cannot keep unrelated host handles alive.
+static const sr_report *run_native(sr_model *m, sr_options o, const char *exe) {
+  SECURITY_ATTRIBUTES sa = {sizeof(sa), NULL, TRUE};
+  HANDLE rd = NULL, wr = NULL, child_in = NULL, child_out = NULL, err = NULL;
+  STARTUPINFOEXW si = {0};
+  PROCESS_INFORMATION pi = {0};
+  FILE *f = NULL;
+  int rc = -1;
+  DWORD status = 1;
+  SIZE_T bytes = 0;
+  int length =
+      MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, exe, -1, NULL, 0);
+  wchar_t *cmd = calloc((size_t)length + 2, sizeof(wchar_t));
+  if (length <= 1 || !cmd || strchr(exe, '"'))
+    goto finish;
+  cmd[0] = L'"';
+  MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, exe, -1, cmd + 1, length);
+  cmd[length] = L'"';
+  if (!CreatePipe(&child_in, &wr, &sa, 0) ||
+      !CreatePipe(&rd, &child_out, &sa, 0) ||
+      !SetHandleInformation(wr, HANDLE_FLAG_INHERIT, 0) ||
+      !SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0))
+    goto finish;
+  if (!DuplicateHandle(GetCurrentProcess(), GetStdHandle(STD_ERROR_HANDLE),
+                       GetCurrentProcess(), &err, 0, TRUE,
+                       DUPLICATE_SAME_ACCESS))
+    goto finish;
+  HANDLE pass[] = {child_in, child_out, err};
+  InitializeProcThreadAttributeList(NULL, 1, 0, &bytes);
+  si.lpAttributeList = malloc(bytes);
+  if (!si.lpAttributeList)
+    goto finish;
+  if (!InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &bytes)) {
+    free(si.lpAttributeList);
+    si.lpAttributeList = NULL;
+    goto finish;
+  }
+  if (!UpdateProcThreadAttribute(si.lpAttributeList, 0,
+                                 PROC_THREAD_ATTRIBUTE_HANDLE_LIST, pass,
+                                 sizeof(pass), NULL, NULL))
+    goto finish;
+  si.StartupInfo.cb = sizeof(si);
+  si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+  si.StartupInfo.hStdInput = child_in;
+  si.StartupInfo.hStdOutput = child_out;
+  si.StartupInfo.hStdError = err;
+  if (!CreateProcessW(NULL, cmd, NULL, NULL, TRUE, EXTENDED_STARTUPINFO_PRESENT,
+                      NULL, NULL, &si.StartupInfo, &pi))
+    goto finish;
+  CloseHandle(pi.hThread);
+  CloseHandle(child_in);
+  child_in = NULL;
+  CloseHandle(child_out);
+  child_out = NULL;
+  int fd = _open_osfhandle((intptr_t)rd, _O_RDONLY | _O_BINARY);
+  if (fd < 0)
+    goto finish;
+  rd = NULL;
+  f = _fdopen(fd, "rb");
+  if (!f) {
+    _close(fd);
+    goto finish;
+  }
+  rc = exchange(m, o, f, wr);
+finish:
+  if (si.lpAttributeList) {
+    DeleteProcThreadAttributeList(si.lpAttributeList);
+    free(si.lpAttributeList);
+  }
+  free(cmd);
+  if (f)
+    fclose(f);
+  if (rd)
+    CloseHandle(rd);
+  if (wr)
+    CloseHandle(wr);
+  if (child_in)
+    CloseHandle(child_in);
+  if (child_out)
+    CloseHandle(child_out);
+  if (err)
+    CloseHandle(err);
+  if (pi.hProcess) {
+    if (rc)
+      TerminateProcess(pi.hProcess, 1);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    GetExitCodeProcess(pi.hProcess, &status);
+    CloseHandle(pi.hProcess);
+  }
+  if (rc || status) {
+    if (!m->error[0])
+      fail(m, "unable to start or run Windows checker");
     return NULL;
   }
-  m->keys = obj();
-  m->states = array();
-  const char *exe =
-      o.engine ? o.engine
-               : (o.backend == SR_TL ? "goright-engine" : "goright-upstream");
+  return decode(m, o) ? NULL : &m->report;
+}
+#else
+extern char **environ;
+static const sr_report *run_native(sr_model *m, sr_options o, const char *exe) {
   int fd[2];
+#ifdef __APPLE__
+  int one = 1;
+  if (socketpair(AF_UNIX, SOCK_STREAM, 0, fd)) {
+    fail(m, strerror(errno));
+    return NULL;
+  }
+  if (fcntl(fd[0], F_SETFD, FD_CLOEXEC) || fcntl(fd[1], F_SETFD, FD_CLOEXEC) ||
+      setsockopt(fd[0], SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one)) {
+    close(fd[0]);
+    close(fd[1]);
+    fail(m, "socket setup failed");
+    return NULL;
+  }
+#else
   if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fd)) {
     fail(m, strerror(errno));
     return NULL;
   }
+#endif
   posix_spawn_file_actions_t actions;
   int err = posix_spawn_file_actions_init(&actions);
   pid_t pid;
@@ -488,7 +641,7 @@ const sr_report *sr_check(sr_model *m, sr_options o) {
     return NULL;
   }
   FILE *f = fdopen(fd[0], "r");
-  int rc = f ? exchange(m, o, f) : fail(m, strerror(errno));
+  int rc = f ? exchange(m, o, f, fd[0]) : fail(m, strerror(errno));
   if (f)
     fclose(f);
   else
@@ -507,4 +660,23 @@ const sr_report *sr_check(sr_model *m, sr_options o) {
     return NULL;
   }
   return decode(m, o) ? NULL : &m->report;
+}
+#endif
+const sr_report *sr_check(sr_model *m, sr_options o) {
+  if (!m || m->invalid)
+    return NULL;
+  reset(m);
+  m->error[0] = 0;
+  if (!len(m->initial) || !len(m->queries) || (unsigned)o.backend > SR_BOTH ||
+      (unsigned)o.mode > SR_TLC) {
+    fail(m, "invalid model or options");
+    return NULL;
+  }
+  m->keys = obj();
+  m->states = array();
+  const char *exe = o.engine ? o.engine
+                             : (o.backend == SR_BOTH ? "goright-both"
+                                : o.backend == SR_TL ? "goright-engine"
+                                                     : "goright-upstream");
+  return run_native(m, o, exe);
 }

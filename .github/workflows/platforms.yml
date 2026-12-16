@@ -1,0 +1,75 @@
+name: Native distributions
+on:
+  push:
+    branches: [main]
+    paths: ["engine/**", "engine-upstream/**", "common/**", "c/**", "cpp/**", "go/**", "java/**", "javascript/**", "python/**", "tools/distribute.py", ".github/workflows/platforms.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engines:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.6"
+          cache-dependency-path: go/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile locked engines
+        shell: bash
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          cargo +1.90.0 build --locked --release --manifest-path engine/Cargo.toml
+          cargo +1.90.0 build --locked --release --manifest-path engine-upstream/Cargo.toml
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libjson-c-dev
+      - if: runner.os == 'macOS'
+        run: brew list json-c || brew install json-c
+      - if: runner.os != 'Windows'
+        name: Compile C and C++ harnesses
+        shell: bash
+        run: |
+          mkdir -p bin
+          cc -std=c11 -O2 $(pkg-config --cflags json-c) -c c/stateright.c -o bin/client.o
+          cc -std=c11 c/lab.c bin/client.o $(pkg-config --libs json-c) -lz -o bin/lab-c
+          c++ -std=c++17 -Ic cpp/lab.cpp bin/client.o $(pkg-config --libs json-c) -lz -o bin/lab-cpp
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-json-c mingw-w64-ucrt-x86_64-zlib
+      - if: runner.os == 'Windows'
+        name: Compile Windows clients
+        shell: msys2 {0}
+        run: |
+          set -e
+          mkdir -p bin
+          gcc -std=c11 -O2 -c c/stateright.c -o bin/client.o
+          gcc -std=c11 -static c/lab.c bin/client.o -ljson-c -lz -o bin/lab-c.exe
+          g++ -std=c++17 -static -Ic cpp/lab.cpp bin/client.o -ljson-c -lz -o bin/lab-cpp.exe
+      - name: Check all six frontends and bundle engines
+        shell: bash
+        run: |
+          go -C go build -o ../bin/ ./examples/lab
+          mvn --batch-mode -f java/pom.xml install
+          python tools/distribute.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engines-${{ matrix.os }}
+          path: dist/*.zip
+          if-no-files-found: error

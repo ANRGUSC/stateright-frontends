@@ -8,7 +8,11 @@ from threading import Timer
 from typing import Callable, Generic, Iterable, Hashable, TypeVar
 
 S = TypeVar("S")
-ENGINES = {"stateright": "goright-upstream", "stateright-tl": "goright-engine"}
+ENGINES = {
+    "both": "goright-both",
+    "stateright": "goright-upstream",
+    "stateright-tl": "goright-engine",
+}
 VERSION = "goright/1"
 
 

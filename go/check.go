@@ -221,11 +221,14 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 	}
 	path := opt.Engine
 	if opt.Backend != "" {
-		if opt.Backend != TL && opt.Backend != Upstream {
+		if opt.Backend != Both && opt.Backend != TL && opt.Backend != Upstream {
 			return nil, fmt.Errorf("unknown backend %q", opt.Backend)
 		}
 		if path == "" {
 			path = "goright-engine"
+			if opt.Backend == Both {
+				path = "goright-both"
+			}
 			if opt.Backend == Upstream {
 				path = "goright-upstream"
 			}
@@ -302,7 +305,7 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 	if err != nil {
 		return nil, fmt.Errorf("goright: engine: %w (%s)", err, stderr.String())
 	}
-	if (msg.Backend != string(Upstream) && msg.Backend != string(TL)) || (opt.Backend != "" && Backend(msg.Backend) != opt.Backend) {
+	if (msg.Backend != string(Both) && msg.Backend != string(Upstream) && msg.Backend != string(TL)) || (opt.Backend != "" && Backend(msg.Backend) != opt.Backend) {
 		return nil, fmt.Errorf("goright: unexpected backend %q", msg.Backend)
 	}
 	if g := msg.Complete; g != nil && (g.States != len(s.states) || g.Edges < g.States || g.Depth < 0 || g.Depth >= g.States) {
