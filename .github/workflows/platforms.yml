@@ -35,7 +35,7 @@ jobs:
           cargo +1.90.0 build --locked --release --manifest-path engine/Cargo.toml
           cargo +1.90.0 build --locked --release --manifest-path engine-upstream/Cargo.toml
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libjson-c-dev
+        run: bash tools/ubuntu-deps.sh libjson-c-dev
       - if: runner.os == 'macOS'
         run: brew list json-c || brew install json-c
       - if: runner.os != 'Windows'

@@ -28,8 +28,7 @@ jobs:
         run: |
           rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
           rustup default 1.90.0
-          sudo apt-get update
-          sudo apt-get install -y libjson-c-dev zlib1g-dev graphviz
+          bash tools/ubuntu-deps.sh libjson-c-dev zlib1g-dev graphviz
           npm install -g typescript@5.9.3
       - name: Test adapters, clients, comparisons, Raft and sanitizers
         run: make ci
