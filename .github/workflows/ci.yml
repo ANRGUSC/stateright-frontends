@@ -54,3 +54,68 @@ jobs:
         with:
           name: regression-cases
           path: tests/corpus/
+      - name: Build the searchable offline documentation and run browser checks
+        run: |
+          python3 -m pip install -r docs/requirements.txt playwright
+          make docs
+          python3 tests/site.py
+      - name: Bundle independently installable packages
+        run: bash tools/packages.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libraries
+          path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+        with:
+          path: site
+  native:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/platforms.yml
+  release:
+    needs: [check, native]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: libraries
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: engines-*
+          path: dist
+          merge-multiple: true
+      - name: Publish the tested binaries, packages and offline manual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          for os in linux macos windows; do
+            unzip -tq dist/stateright-"$os"-*.zip
+          done
+          (cd dist && sha256sum * > ../SHA256SUMS)
+          mv SHA256SUMS dist/
+          gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "Stateright Frontends v$version" --notes-file RELEASE.md
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/go/v$version" -f sha="$GITHUB_SHA"
+  pages:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

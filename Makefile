@@ -133,3 +133,7 @@ scale: controls
 faults: engines
 	python3 tests/faults.py
 verify: ci exhaustive randomized faults tlc
+
+.PHONY: docs
+docs: engines
+	python3 docs/build.py

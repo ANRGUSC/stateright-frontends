@@ -51,3 +51,7 @@ The expected results are Witness, Verified and Verified. Changing restart to dis
 - Direct queries are `invariant`, `reachable` and `always_reachable`. Supply predicates returning a Python bool. Formulas use `atom`, `step`, `~`, `&`, `|`, `implies`, `next`, `always`, `eventually`, `until`, `weak_until`, `release` and `leads_to`. Parenthesize Boolean operations. Python's short-circuit operators cannot construct formulas.
 - `check(*properties, backend=..., mode=..., limits=..., engine=..., timeout=...)` uses seconds for the optional process timeout. A custom executable must match the selected backend. The [common limits](../PROTOCOL.md#wire-contract) are dictionary keys. A missing `complete` value means the graph could not be closed.
 - `Trace` and `Hop` are frozen dataclasses. Replay raises on an invalid path. A failing callback aborts the check. Protocol and process failures raise exceptions. Run `python3 -m unittest discover -s python` with both executables on PATH.
+
+## Compare the engines
+
+The library defaults to Stateright-TL. Set `backend="both"` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).

@@ -1,4 +1,4 @@
-# C++17 on Linux
+# C++17
 
 Install a [checker](../README.md#start-with-one-library), C11 and C++17 compilers and json-c development headers. One install command builds and installs the shared C implementation alongside the C++ header. It needs no other frontend installed.
 
@@ -36,3 +36,7 @@ int main() {
 The [batch channel](channel.cpp) uses `invariant`, `reachable`, `always_reachable` and `ltl`. Expressions support `!`, `&`, `|`, `implies`, `next`, `always`, `eventually`, `until`, `weak_until`, `release` and `leads_to`. Pass a vector of `weak` and `strong` step assumptions to each LTL query.
 
 Use the [C options](../c/README.md) for bounds, engine and mode. Always zero-initialize options. Failures throw exceptions, including exceptions rethrown from callbacks after native cleanup. Replaying a saved trace requires the same canonical key function, initial states, mode and transition ordering.
+
+## Compare the engines
+
+The library defaults to Stateright-TL. Set `options.backend = SR_BOTH` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).

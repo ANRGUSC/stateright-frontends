@@ -1,8 +1,6 @@
 name: Native distributions
 on:
-  push:
-    branches: [main]
-    paths: ["engine/**", "engine-upstream/**", "common/**", "c/**", "cpp/**", "go/**", "java/**", "javascript/**", "python/**", "tools/distribute.py", ".github/workflows/platforms.yml"]
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read

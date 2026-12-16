@@ -39,3 +39,7 @@ for (const r of report.results) {
 Direct properties are `invariant`, `reachable` and `alwaysReachable`. Build LTL with `not`, `and`, `or`, `implies`, `next`, `always`, `eventually`, `until`, `weakUntil`, `release` and `leadsTo`. Add any number of `weak(step)` or `strong(step)` arguments to `ltl`, subject to the selected backend's limits.
 
 Options include `backend`, `mode`, `engine`, a [limits object](../PROTOCOL.md#wire-contract), an AbortSignal in `signal` and a process `timeout` in milliseconds. Callbacks must terminate independently. Failed checks reject the Promise. Check `reason` on Inconclusive results. Traces contain concrete snapshots, so use JSON serialization only for states that round-trip through JSON.
+
+## Compare the engines
+
+The library defaults to Stateright-TL. Set `{backend: "both"}` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).

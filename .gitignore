@@ -16,3 +16,5 @@ node_modules/
 /cpp/channel
 /dist/
 /site/
+/lab-c
+/lab-cpp

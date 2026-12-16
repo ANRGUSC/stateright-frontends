@@ -1,0 +1,12 @@
+<svg viewBox="0 0 390 185" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pending has a self-loop for packet loss and a delivery step to Done">
+ <defs><marker id="head" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 1L7 4 0 7" fill="#208177"/></marker><marker id="red" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 1L7 4 0 7" fill="#b64c34"/></marker></defs>
+ <g font-family="system-ui,sans-serif" font-size="16" text-anchor="middle" fill="#113449">
+  <path d="M126 111H266" stroke="#208177" stroke-width="2.5" marker-end="url(#head)"/>
+  <circle cx="80" cy="111" r="46" fill="#fff" stroke="#12364b" stroke-width="2"/>
+  <circle cx="315" cy="111" r="46" fill="#d7f1e5" stroke="#208177" stroke-width="2"/>
+  <circle cx="315" cy="111" r="40" stroke="#208177" fill="none"/>
+  <path d="M49 77C-12 4 169 4 110 77" fill="none" stroke="#b64c34" stroke-width="2.5" marker-end="url(#red)"/>
+  <text x="80" y="117" font-weight="650">Pending</text><text x="315" y="117" font-weight="650">Done</text>
+  <text x="80" y="18" fill="#a54027">drop</text><text x="197" y="98" fill="#076659">deliver</text>
+ </g>
+</svg>

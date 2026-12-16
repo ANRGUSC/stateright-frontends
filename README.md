@@ -6,6 +6,8 @@ Write a finite-state verification harness in your own language. Keep the impleme
 
 **This is the maintained home of GoRight.** Both original branches have been consolidated here through upstream-stateright commit `3713ca8`. Report issues and contribute changes here. The merged project preserves the Go API, both pinned Rust dependencies, the wire version and the [mixed-version Raft experiment](go/examples/raft/). The Go module path has changed. No language needs to modify or link either checker.
 
+**[Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Eight labs in six languages](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
+
 ## Start with one library
 
 From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. The executable names retain GoRight compatibility. These commands install locally into Cargo's bin directory.
@@ -13,7 +15,7 @@ From a checkout, install either or both checker executables with Rust 1.90, Carg
 ```sh
 git clone https://github.com/ANRGUSC/stateright-frontends.git
 cd stateright-frontends
-cargo install --locked --path engine             # goright-engine (TL)
+cargo install --locked --path engine             # goright-engine (TL) and goright-both
 cargo install --locked --path engine-upstream    # goright-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
@@ -23,8 +25,8 @@ Alternatively, run `make engines` and put `$PWD/engine/target/release` and `$PWD
 | Library | Requirements | Installation or use | Lossy channel example |
 |---|---|---|---|
 | [Go](go/) | Go 1.23+ | Import `github.com/ANRGUSC/stateright-frontends/go` as `gr` | [Go](go/examples/channel/main.go) |
-| [C](c/) | Linux, C11, json-c | `make -C c install PREFIX="$HOME/.local"` | [C](c/channel.c) |
-| [C++](cpp/) | Linux, C++17, C11, json-c | `make -C cpp install PREFIX="$HOME/.local"` includes native library | [C++](cpp/channel.cpp) |
+| [C](c/) | C11, json-c | `make -C c install PREFIX="$HOME/.local"` | [C](c/channel.c) |
+| [C++](cpp/) | C++17, C11, json-c | `make -C cpp install PREFIX="$HOME/.local"` includes native library | [C++](cpp/channel.cpp) |
 | [Java](java/) | JDK 17+, Maven | `mvn -f java/pom.xml install` | [Java](java/Channel.java) |
 | [Python](python/) | Python 3.10+ | `python3 -m pip install ./python` in a virtual environment | [Python](python/channel.py) |
 | [JavaScript and TypeScript](javascript/) | Node 18+, ESM | `npm install ./javascript` | [JavaScript](javascript/channel.js) and [typed retry](javascript/retry.ts) |
@@ -53,6 +55,28 @@ for result in report.results:
 ```
 
 The three verdicts are **Verified**, **Violated** (repeat `lose`) and **Verified**. Change the backend to `stateright` to run the same queries upstream.
+
+## Select a backend
+
+**Stateright-TL is the library default.** Change one option to use original Stateright or run both on the same model. The lab drivers explicitly default to comparison mode. For Go, an executable override or GORIGHT_ENGINE can override automatic selection when no backend is specified.
+
+| Language | TL | Upstream | Compare |
+|---|---|---|---|
+| Go | `gr.TL` | `gr.Upstream` | `gr.Both` in `gr.Options.Backend` |
+| C and C++ | `SR_TL` | `SR_UPSTREAM` | `SR_BOTH` in `sr_options.backend` |
+| Java | `Backend.TL` | `Backend.UPSTREAM` | `new Options(Backend.BOTH)` |
+| Python | `backend="stateright-tl"` | `backend="stateright"` | `backend="both"` |
+| JavaScript and TypeScript | `{backend: "stateright-tl"}` | `{backend: "stateright"}` | `{backend: "both"}` |
+
+Install all three executables for comparison. A disagreement between decisive verdicts, different graph statistics or a changed successor row fails the run. A query unsupported by one backend yields Inconclusive with both answers. The dual report uses TL traces for agreed results. The separate reports are available by recording a comparison.
+
+```sh
+python3 python/lab.py delivery stateright-tl 0
+python3 python/lab.py delivery stateright 0
+SR_RECORD=commit.json python3 python/lab.py commit both 1
+python3 tools/inspect_trace.py commit.json --html replay.html --dot model.dot
+SR_REPLAY=commit.json python3 python/lab.py commit both 1
+```
 
 ## What each backend can establish
 
@@ -85,7 +109,7 @@ Use small bounds first. The client retains snapshots and the checker retains its
 
 ## Reproduce the tests
 
-Use Linux with Rust 1.90 (Clippy and rustfmt), Go 1.23+, GCC and G++, libjson-c-dev, Java 17+, Python 3.10+, Node 18+, TypeScript 5.9, curl and Make. The full install check also uses Maven, npm and pip. The [workflow](.github/workflows/ci.yml) records a complete setup. Make downloads a checksum-pinned Gson jar or accepts `GSON=/absolute/path/to/gson.jar`.
+Use Linux with Rust 1.90 (Clippy and rustfmt), Go 1.23+, GCC and G++, libjson-c-dev, Java 17+, Python 3.10+, Node 22.2+, zlib headers, TypeScript 5.9, curl and Make. The full install check also uses Maven, npm and pip. The [workflow](.github/workflows/ci.yml) records a complete setup. Make downloads a checksum-pinned Gson jar or accepts `GSON=/absolute/path/to/gson.jar`.
 
 | Command | Evidence |
 |---|---|
@@ -95,6 +119,9 @@ Use Linux with Rust 1.90 (Clippy and rustfmt), Go 1.23+, GCC and G++, libjson-c-
 | `make conformance` | All six clients × both checkers, two modes, exact and exhausted bounds, invalid peer tests |
 | `make unit`, `make sanitize` | Client regressions, TypeScript compilation, ASan and UBSan on C and C++ |
 | `make ci` | Go and Raft tests, comparisons, client suites, sanitizers, vet, formatting and Clippy |
+| `make verify` | Full Linux gate including CI, 30,720 cross-language graph pairs, 10,000 seeded graphs, 64 TLC cases and malformed inputs |
+| `make lessons` | Eight protocols and eight injected faults per frontend |
+| `make scale` | Both engines on trees of 1,000 to 1,000,000 states with native Rust controls |
 | `make benchmark` | Cold-process wall time and sampled memory for all 12 combinations |
 
 The channel example encodes a batch of N packets. State i ≥ 0 counts successful deliveries. A loss enters −i−1, where a retry returns to i. Delivery is enabled on alternate steps of this cycle. Under Terminal completion, weak fairness still permits perpetual loss while strong fairness forces completion. Under Tlc completion, a run can stutter forever in backoff. This distinction is tested independently in every language. See [validation and extending the suite](tests/README.md) and [benchmark methodology](benchmarks/README.md).

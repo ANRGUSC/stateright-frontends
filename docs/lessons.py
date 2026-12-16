@@ -1,0 +1,112 @@
+"""The eight experiments. Counts come from tests/labs.py and snippets from the actual harnesses."""
+
+LESSONS = {
+    "counter": (
+        "Bound a counter",
+        "A counter starts at zero. What keeps a fourth increment from slipping through?",
+        "The state is the number of completed increments. An empty successor list at three ends the work. Terminal completion gives that state a synthetic self-loop, so the infinite execution stays at three. Safety asks for a count at most three. The progress goal is to visit three.",
+        "Allow one extra increment. Safety fails after four real steps, but all paths still visit three. Eventual success says nothing about staying successful.",
+        "Replace eventual success with eventual permanent success, F G goal. The faulty version can no longer satisfy it.",
+    ),
+    "mutex": (
+        "Check mutual exclusion",
+        "Two clients compete for a critical section. Can a safe lock starve one of them?",
+        "The low two bits record ownership by A and B. Zero means the lock is free. Both clients may enter from zero. Ownership by both, value three, violates exclusion. The goal asks for a visit by B.",
+        "Let a second client enter while the first is inside. Even a correct lock allows A to enter and leave forever. Leaving A counts as work, so the aggregate fairness class permits starvation of B.",
+        "Give entry by B its own class. On the cycle where A repeatedly enters and leaves, this action is intermittently enabled. Compare strong fairness with weak fairness on that class.",
+    ),
+    "delivery": (
+        "Deliver over a lossy link",
+        "A packet may disappear any number of times. When can the sender promise delivery?",
+        "Zero means pending and one means delivered. Dropping the packet returns to zero. Delivery stays enabled there. The safety predicate excludes state two, a sender that accepted an unrelated acknowledgement.",
+        "Accept a stale acknowledgement. The resulting terminal state has no path to delivery. Neither fairness strength requires an action that is permanently disabled.",
+        "Remove the stale acknowledgement and insert a retry state after a drop. Delivery becomes intermittently enabled. Compare the weak and strong answers with the channel example.",
+    ),
+    "election": (
+        "Elect one leader",
+        "Three voters choose between two candidates in one term. Can both obtain majorities?",
+        "Bits zero through two are votes for A. The next three are votes for B. A corresponding pair of bits belongs to one voter. Safety forbids two simultaneous majorities. Either majority achieves the goal. With one vote per voter, any two majorities intersect and a split 1–1 can still be resolved.",
+        "Allow a voter to choose both candidates. Two majorities now coexist. A single winner somewhere on the path is enough to satisfy the progress formula even when safety fails.",
+        "Model abstention as a real transition that consumes a vote. Check whether the third voter can leave the election undecided. This harness covers one term only.",
+    ),
+    "commit": (
+        "Recover a two-phase commit",
+        "A coordinator crashes after one participant commits. Can the other participant safely abort?",
+        "Two prepare bits record readiness. The coordinator logs commit (4) only after both prepare, or logs abort (8). Each participant records commit (16 or 32) or abort (64 or 128). A crash (256) followed by recovery (512) exhausts the one-crash budget. A decision message may be lost repeatedly. Safety requires agreement and both votes before commitment. The goal is a common decision at both participants.",
+        "Forget a logged commit during recovery and send an abort instead. In the trace, locate the first committed participant and the later abort. A split decision can never reach the goal. For the intact log, fairness excludes perpetual message loss once useful work remains enabled.",
+        "Move the crash point to just before the decision becomes durable. Make the durable record explicit and ask whether any participant can observe a decision before the log is written.",
+    ),
+    "consensus": (
+        "Preserve a quorum decision",
+        "A second ballot can choose a new value. What must it learn from the first ballot?",
+        "Three acceptors vote in at most two ballots. The first proposes zero. The next proposer reads a two-member quorum, inherits any observed zero and otherwise proposes one. Starting the second ballot closes the first to new accepts. Low vote masks hold the two ballots. Bits 64 and 128 remember learned values. Bits 256 and 512 select the second proposal. Safety forbids learning both values. The goal is to learn at least one.",
+        "Ignore the first quorum's accepted value. Once two acceptors accepted zero, any second quorum intersects them. Ignoring that intersection allows learning both values. This bounded abstraction omits message reordering and concurrent prepares.",
+        "Add a third ballot and track the highest accepted ballot per acceptor. Make sure the learned-value history survives proposal changes.",
+    ),
+    "framing": (
+        "Call a real CRC implementation",
+        "A stop-and-wait sender transmits the bytes of commit. Can the receiver deliver a damaged frame?",
+        "A frame can be lost or have its last bit flipped, changing commit to commiu. The receiver invokes the host CRC32 library. Bits 1, 2, 4, 8 and 16 track the frame, corruption, receipt, acknowledgement and completion. Bit 32 records corrupt delivery. Bits 64 and 128 permit one partition and one repair. Safety excludes corrupt delivery. The goal asks for acknowledgement.",
+        "Bypass CRC validation. A damaged frame now reaches the receiver. With validation restored, repeated rejection still counts as work. Even strong fairness on the combined class permits infinite corruption. The check covers exactly the modeled bit flip and these two payloads.",
+        "Add separate fairness classes for clean delivery and acknowledgement receipt. Check the resulting assumptions against a real link budget before relying on the progress result.",
+    ),
+    "repair": (
+        "Find and fix a duplicate write",
+        "The server has applied a write, but the client retries before it receives an acknowledgement. Is the operation idempotent?",
+        "Zero is a new request. The first application reaches one. A completed acknowledgement reaches two. The forbidden state three means the server applied the same write twice. A duplicate should leave the durable result unchanged and reissue the acknowledgement.",
+        "Run with the fault enabled and inspect the two-step prefix. Replace duplicate application with a resend. The repaired server excludes the bad state. Without fairness there is still a cycle of resends. Under weak fairness the enabled acknowledgement must eventually arrive.",
+        "Replace the single applied bit with a bounded set of request IDs. Add a restart and a volatile cache eviction. Decide which state needs to be durable to keep the safety property.",
+    ),
+}
+
+# Display name, source path, local build, command, batch start and end markers.
+LANGUAGES = {
+    "python": (
+        "Python",
+        "python/lab.py",
+        "",
+        "python3 python/lab.py",
+        "model = sr.Model",
+        "    print(",
+    ),
+    "go": (
+        "Go",
+        "go/examples/lab/main.go",
+        "",
+        "go -C go run ./examples/lab",
+        "m := gr.Model",
+        "func main()",
+    ),
+    "c": (
+        "C",
+        "c/lab.c",
+        "make -C c\ncc -std=c11 c/lab.c c/libstateright.a -ljson-c -lz -o ./lab-c",
+        "./lab-c",
+        "sr_model *m =",
+        "int main(",
+    ),
+    "cpp": (
+        "C++",
+        "cpp/lab.cpp",
+        "make -C c\nc++ -std=c++17 -Ic cpp/lab.cpp c/libstateright.a -ljson-c -lz -o ./lab-cpp",
+        "./lab-cpp",
+        "Model<int> model",
+        "int main(",
+    ),
+    "java": (
+        "Java",
+        "java/Lab.java",
+        'mvn -f java/pom.xml install\nCP="java/target/stateright-0.2.0.jar:$HOME/.m2/repository/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar"',
+        'java -cp "$CP" java/Lab.java',
+        "var m = new Model",
+        "  public static void main",
+    ),
+    "javascript": (
+        "JavaScript / TypeScript",
+        "javascript/lab.js",
+        "",
+        "node javascript/lab.js",
+        "const m = new Model",
+        "  console.log(",
+    ),
+}

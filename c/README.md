@@ -1,6 +1,6 @@
-# C11 on Linux
+# C11
 
-Install a [checker](../README.md#start-with-one-library) and json-c development files (`libjson-c-dev` on Debian and Ubuntu). The static library uses POSIX process APIs and Linux sockets. Build and run with only the C toolchain and the installed checker.
+Install a [checker](../README.md#start-with-one-library) and json-c development files (`libjson-c-dev` on Debian and Ubuntu). The static library uses a POSIX transport on Linux and macOS and Windows process handles on Windows. Build and run with only the C toolchain and the installed checker.
 
 ```sh
 make -C c install PREFIX="$HOME/.local"
@@ -33,3 +33,7 @@ sr_free(m);
 ```
 
 Each model is single-threaded. Use independent instances in parallel and synchronize any shared application data. The native transport avoids a shell and does not change the host's SIGPIPE handler.
+
+## Compare the engines
+
+The library defaults to Stateright-TL. Set `.backend = SR_BOTH` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).

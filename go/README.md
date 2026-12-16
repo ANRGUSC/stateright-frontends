@@ -4,10 +4,10 @@ Write distributed models, failure scenarios and properties entirely in Go. This 
 
 ## Install in a Go module
 
-Install the [Rust executable](../README.md#start-with-one-library) you want to use. From an existing Go module with authenticated Git access, fetch the private module directly.
+Install the [Rust executable](../README.md#start-with-one-library) you want to use. From an existing Go module, fetch the library. For a private checkout configure authenticated Git access and set `GOPRIVATE=github.com/ANRGUSC/stateright-frontends`.
 
 ```sh
-GOPRIVATE=github.com/ANRGUSC/stateright-frontends go get github.com/ANRGUSC/stateright-frontends/go@main
+go get github.com/ANRGUSC/stateright-frontends/go@main
 ```
 
 For a local checkout, add `go mod edit -replace github.com/ANRGUSC/stateright-frontends/go=/absolute/path/to/stateright-frontends/go`, import the package as `gr` and run `go mod tidy`. Only the Raft example uses etcd dependencies. Existing GoRight users can change their import path and keep the same models.
@@ -131,3 +131,7 @@ This is an in-memory, single-process-per-check frontend. Its cost includes one r
 ## Validation
 
 [Frontend tests](check_test.go) cover every directed graph on two vertices for a fixed initial state and target, both stutter modes, weak versus strong fairness, formula operators, limits, rejected models and replay. [Raft regression tests](examples/raft/model_test.go) check graph sizes, expected verdicts, reachable mixed-version writes and fresh-worker replay. See the [experiment design and reproduction instructions](examples/raft/README.md) for the exact assumptions and remaining work.
+
+## Compare the engines
+
+The library defaults to Stateright-TL. Set `gr.Options{Backend: gr.Both}` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).

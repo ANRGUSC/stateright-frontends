@@ -34,3 +34,7 @@ class Retry {
 See [Channel.java](Channel.java) for `Backend.UPSTREAM`, `Mode.Tlc`, bounds and per-query fairness. `Options(backend, mode, limits, engine)` accepts a map from [limit names](../PROTOCOL.md#wire-contract) to positive longs, or zero to disable a bound. A null engine selects the backend executable on PATH.
 
 Use `invariant`, `reachable` or `alwaysReachable` with a state predicate. Compose `atom` and `step` using `not`, `and`, `or`, `implies`, `next`, `always`, `eventually`, `until`, `weakUntil`, `release` and `leadsTo`. Pass the result to `ltl` followed by optional `weak` or `strong` step assumptions. A null `complete()` indicates partial exploration. Check each verdict. On execution failure the process is destroyed and the exception propagates.
+
+## Compare the engines
+
+The library defaults to Stateright-TL. Set `new Options(Backend.BOTH)` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).
