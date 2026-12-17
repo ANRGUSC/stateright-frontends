@@ -86,6 +86,9 @@ conformance: examples
 	python3 tests/conformance.py
 
 unit: examples
+	python3 tests/ctlstar.py
+	python3 tests/test_histories.py
+	bash examples/prepare-vote/test.sh
 	python3 -m unittest discover -s python
 	node --test javascript/test.js
 	java -cp "bin:$(GSON)" Checks

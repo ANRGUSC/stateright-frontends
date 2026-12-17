@@ -8,12 +8,49 @@ public class Checks {
   static void expectFailure(Runnable f) {
     try {
       f.run();
-      throw new AssertionError("bad replay accepted");
+      throw new AssertionError("invalid input accepted");
     } catch (IllegalArgumentException expected) {
     }
   }
 
+  static void branching() throws Exception {
+    var m =
+        new Model<Integer>(
+            List.of(1, 0),
+            s ->
+                s == 0
+                    ? List.of(new Transition<>("wait", 0), new Transition<>("ack", 1))
+                    : List.of());
+    var done = atom("done", (Integer s) -> s == 1);
+    var recovery = done.eventually().exists().always().forAll();
+    var props =
+        List.of(
+            ctlStar("AG EF done", recovery),
+            ctlStar("AF done", done.eventually().forAll()),
+            ctlStar("E GF done", done.eventually().always().exists()),
+            alwaysReachable("direct", (Integer s) -> s == 1));
+    for (var b : Backend.values()) {
+      var r = m.check(new Options(b), props);
+      var expected =
+          b == Backend.TL
+              ? List.of(Verdict.Verified, Verdict.Violated, Verdict.Verified, Verdict.Verified)
+              : List.of(
+                  Verdict.Inconclusive, Verdict.Inconclusive, Verdict.Inconclusive, Verdict.Verified);
+      if (!r.results().stream().map(Result::verdict).toList().equals(expected))
+        throw new AssertionError(r);
+      if (b == Backend.TL
+          && !new Trace<>(0, List.of(), List.of()).equals(r.results().get(1).trace()))
+        throw new AssertionError("expected the failing initial state");
+    }
+    var wait = step("wait", (Integer s, String a, Integer t) -> a.equals("wait"));
+    expectFailure(() -> ctlStar("unbound", recovery.and(done.eventually())));
+    expectFailure(() -> ctlStar("step", wait.next().exists()));
+    expectFailure(() -> new Property<>("ctlstar", "fair", recovery, List.of(weak(wait))));
+    expectFailure(() -> ltl("quantified", recovery));
+  }
+
   public static void main(String[] args) throws Exception {
+    branching();
     var m =
         new Model<State>(
             List.of(new State(0), new State(0), new State(1)),

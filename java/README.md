@@ -38,3 +38,18 @@ Use `invariant`, `reachable` or `alwaysReachable` with a state predicate. Compos
 ## Compare the engines
 
 The library defaults to Stateright-TL. Set `new Options(Backend.BOTH)` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).
+
+## Branching-time checks
+
+For the retry model above, the client can always reach an acknowledgement, but one path drops every attempt. The following checks distinguish those claims.
+
+```java
+var result = m.check(new Options(Backend.TL), List.of(
+    ctlStar("AG EF done", done.eventually().exists().always().forAll()),
+    ctlStar("AF done", done.eventually().forAll()),
+    ctlStar("E GF done", done.eventually().always().exists())));
+```
+
+The results are `Verified`, `Violated` and `Verified`. Each `exists()` or `forAll()` binds the whole path formula to its left. Use only state atoms and omit fairness for CTL*. The checker tests every initial state. A violation identifies a failing initial state in `trace().start()`. The prefix and cycle are empty because a branching claim can depend on several continuations.
+
+Use `alwaysReachable("recover", (Boolean s) -> s)` for a direct AG EF check on both engines. General `ctlStar` queries return `Inconclusive` on the upstream and comparison backends.

@@ -1,6 +1,6 @@
 # Stateright for Go
 
-Write distributed models, failure scenarios and properties entirely in Go. This module runs the same Go code against [upstream Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/0dd29efec94915701699186725b6426235737f91). Both return concrete Go traces for replay. The upstream binary builds independently of the fork.
+Write distributed models, failure scenarios and properties entirely in Go. This module runs the same Go code against [upstream Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/4542ae35e7bb785c661d6b23a88b645dae63da11). Both return concrete Go traces for replay. The upstream binary builds independently of the fork.
 
 ## Install in a Go module
 
@@ -26,7 +26,7 @@ make test-upstream    # tests without building Stateright-TL
 
 The [Raft case study](examples/raft/) drives **two unmodified releases of etcd Raft** from Go. Both checkers verified committed-prefix agreement and eventual write progress in the 494-state one-at-a-time upgrade from v3.5.20 to v3.6.0. Both found the injected overlapping-stop and storage migration failures. These results apply to the bounded harness. They provide no evidence of an upstream Raft defect.
 
-Upstream also checks whether **some route to completion remains from every reachable state**. `sr.AlwaysReachable("can still finish", complete)` finds the second early stop that makes recovery impossible under this controller, before the blocked write is even proposed. See [the upstream integration and results](../engine-upstream/README.md).
+Both engines also check whether **some route to completion remains from every reachable state**. `sr.AlwaysReachable("can still finish", complete)` finds the second early stop that makes recovery impossible under this controller, before the blocked write is even proposed. See [the upstream integration and results](../engine-upstream/README.md).
 
 ## Select the checker
 
@@ -100,7 +100,7 @@ Each call to `Check` evaluates properties in order on the same reachable graph. 
 |---|---|
 | Does every reachable state satisfy a predicate? | `sr.Invariant("agreement", agree)` |
 | Can a specific state occur? | `sr.Reachable("mixed quorum", mixed)` |
-| Can recovery always be reached (upstream)? | `sr.AlwaysReachable("recovery", recovered)` |
+| Can recovery always be reached? | `sr.AlwaysReachable("recovery", recovered)` |
 | Does every request eventually get a response? | `request.LeadsTo(response)` |
 | Does progress recur infinitely often? | `progress.Eventually().Always()` |
 | Does the cluster eventually stay healthy? | `healthy.Always().Eventually()` |
@@ -135,3 +135,7 @@ This is an in-memory, single-process-per-check frontend. Its cost includes one r
 ## Compare the engines
 
 The library defaults to Stateright-TL. Set `sr.Options{Backend: sr.Both}` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).
+
+## Branching paths
+
+Using the sender above, check `sr.CTLStar("recoverable", done.Eventually().Exists().Always().ForAll())` with Stateright-TL. The sender can always recover, even when a path loses packets forever. To require infinitely many visits to a state on one path, use `done.Eventually().Always().Exists()`. CTL* accepts state atoms and explicit path quantifiers without fairness. Upstream reports `Inconclusive` for these general queries. Use `AlwaysReachable` for AG EF with both engines.

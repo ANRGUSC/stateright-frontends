@@ -31,9 +31,9 @@ Here `p` and `q` are state atoms or Boolean combinations of them. Temporal expre
 
 ## Reference experiment
 
-`make compare` invokes both executables. [The small graph test](../go/compare_test.go) enumerates all 512 directed graphs on three labeled vertices with initial vertex 0, including self-loops. It runs ten queries under both stuttering modes. All **10,240 paired verdicts** agreed. The test rejects inconclusive results, mismatched graph statistics and traces that fail to replay. The comparison covers a finite set of inputs and formulas. It is not a proof of equivalence.
+`make compare` invokes both executables. [The small graph test](../go/compare_test.go) enumerates all 512 directed graphs on three labeled vertices with initial vertex 0, including self-loops. It runs eleven queries under both stuttering modes. All **11,264 paired verdicts** agreed. The test rejects inconclusive results, mismatched graph statistics and traces that fail to replay. The comparison covers a finite set of inputs and formulas. It is not a proof of equivalence.
 
-[The Raft test](../go/examples/raft/model_test.go) compares six shared queries for each scenario, including a witness that a mixed-version quorum can commit B. All **18 paired verdicts** agreed. Upstream also answered a separate question about recovery.
+[The Raft test](../go/examples/raft/model_test.go) compares seven shared queries for each scenario, including a witness that a mixed-version quorum can commit B. All **21 paired verdicts** agreed, including recovery.
 
 | Scenario | States | Edges | Every fair run stabilizes | Some route to completion remains from every state |
 |---|---:|---:|---|---|

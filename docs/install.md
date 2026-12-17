@@ -31,6 +31,8 @@ cargo install --locked --path engine-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
+Build the current source for CTL* and the companion `stateright-history` executable. Older releases may lack these features. Keep all comparison executables at the same revision.
+
 ## Pick your language
 
 | Library | Quick start from the checkout | What the examples need |

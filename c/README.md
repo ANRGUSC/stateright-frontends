@@ -37,3 +37,22 @@ Each model is single-threaded. Use independent instances in parallel and synchro
 ## Compare the engines
 
 The library defaults to Stateright-TL. Set `.backend = SR_BOTH` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).
+
+## Branching time
+
+For recovery of a single state atom on either backend, use `SR_RECOVER`.
+For CTL* on Stateright-TL, pass a state formula to `SR_CTLSTAR`. Bind path
+operators with `SR_EXISTS` or `SR_FORALL`. This example spells out
+`AG EF ready`, which asks whether recovery stays possible at every reachable
+state. A failing CTL* trace identifies a failing initial state. Use the
+specialized recovery query for a path to a trapped state.
+
+```c
+sr_formula ef = sr_apply(m, SR_EXISTS, sr_apply(m, SR_EVENTUALLY, ready, 0), 0);
+sr_formula agef = sr_apply(m, SR_FORALL, sr_apply(m, SR_ALWAYS, ef, 0), 0);
+if (sr_query(m, "can recover", SR_CTLSTAR, agef, NULL, 0))
+    fprintf(stderr, "%s\n", sr_error(m));
+```
+
+CTL* accepts state atoms without fairness assumptions. The upstream backend
+returns `Inconclusive` for CTL* queries.

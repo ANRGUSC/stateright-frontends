@@ -48,10 +48,12 @@ static int integer(J *j, int *v) {
   return 0;
 }
 static int eq(const char *a, const char *b) { return a && b && !strcmp(a, b); }
+enum { HAS_STEP = 1, HAS_QUANTIFIER = 2, NEEDS_PATH = 4 };
 struct predicate {
   sr_pred state;
   sr_transition step;
   void *ctx;
+  unsigned flags;
 };
 struct sr_model {
   sr_next next;
@@ -158,12 +160,12 @@ static int node(sr_model *m, const char *op, const char *name, int l, int r,
 sr_formula sr_atom(sr_model *m, const char *name, sr_pred f, void *ctx) {
   if (m && !f)
     return invalid(m, "missing predicate");
-  return node(m, "state", name, 0, 0, (struct predicate){f, NULL, ctx});
+  return node(m, "state", name, 0, 0, (struct predicate){f, NULL, ctx, 0});
 }
 sr_formula sr_step(sr_model *m, const char *name, sr_transition f, void *ctx) {
   if (m && !f)
     return invalid(m, "missing step predicate");
-  return node(m, "step", name, 0, 0, (struct predicate){NULL, f, ctx});
+  return node(m, "step", name, 0, 0, (struct predicate){NULL, f, ctx, HAS_STEP});
 }
 static int valid(sr_model *m, int i) {
   return i >= 0 && (size_t)i < len(m->nodes);
@@ -171,21 +173,33 @@ static int valid(sr_model *m, int i) {
 sr_formula sr_apply(sr_model *m, sr_op op, int l, int r) {
   static const char *const ops[] = {
       "not",     "next",  "always",     "eventually", "and",     "or",
-      "implies", "until", "weak_until", "release",    "leads_to"};
+      "implies", "until", "weak_until", "release",    "leads_to",
+      "exists",  "forall"};
   if (!m)
     return -1;
-  if ((unsigned)op > SR_LEADS_TO || !valid(m, l) ||
-      (op >= SR_AND && !valid(m, r)))
+  int binary = op >= SR_AND && op <= SR_LEADS_TO;
+  if ((unsigned)op > SR_FORALL || !valid(m, l) || (binary && !valid(m, r)))
     return invalid(m, "invalid formula");
-  return node(m, ops[op], "", l, op >= SR_AND ? r : 0, (struct predicate){0});
+  unsigned flags = m->preds[l].flags;
+  if (binary)
+    flags |= m->preds[r].flags;
+  if (op == SR_EXISTS || op == SR_FORALL)
+    flags = (flags & ~NEEDS_PATH) | HAS_QUANTIFIER;
+  else if (op != SR_NOT && op != SR_AND && op != SR_OR && op != SR_IMPLIES)
+    flags |= NEEDS_PATH;
+  return node(m, ops[op], "", l, binary ? r : 0,
+              (struct predicate){.flags = flags});
 }
 int sr_query(sr_model *m, const char *name, sr_kind k, int root,
              const sr_fair *fs, size_t n) {
-  static const char *const kinds[] = {"invariant", "reach", "recover", "ltl"};
+  static const char *const kinds[] = {"invariant", "reach", "recover", "ltl",
+                                      "ctlstar"};
   if (!m)
     return -1;
-  if (!name || !*name || (unsigned)k > SR_LTL || !valid(m, root) ||
-      (k != SR_LTL && (!m->preds[root].state || n)) || (n && !fs))
+  if (!name || !*name || (unsigned)k > SR_CTLSTAR || !valid(m, root) ||
+      (k < SR_LTL && !m->preds[root].state) || (n && (!fs || k != SR_LTL)) ||
+      (k == SR_LTL && (m->preds[root].flags & HAS_QUANTIFIER)) ||
+      (k == SR_CTLSTAR && (m->preds[root].flags & (HAS_STEP | NEEDS_PATH))))
     return invalid(m, "invalid query");
   for (size_t i = 0; i < len(m->names); i++)
     if (eq(text(at(m->names, i)), name))

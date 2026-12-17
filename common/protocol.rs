@@ -35,6 +35,7 @@ pub enum Kind {
     Reach,
     Recover,
     Ltl,
+    CtlStar,
 }
 #[derive(Deserialize)]
 pub struct Query {
@@ -139,10 +140,15 @@ impl<M> Request<M> {
                 count += 1;
             }
         }
+        // A batch can share subexpressions across query kinds. Track the
+        // admissible languages bottom-up, including unused operands safely.
+        let mut linear = Vec::<bool>::new();
+        let mut path = Vec::<bool>::new();
+        let mut state = Vec::<bool>::new();
         for (i, n) in self.nodes.iter().enumerate() {
             let ok = match n.op.as_str() {
                 "state" | "step" => !n.name.is_empty(),
-                "not" | "next" | "always" | "eventually" => n.left < i,
+                "not" | "next" | "always" | "eventually" | "exists" | "forall" => n.left < i,
                 "and" | "or" | "implies" | "until" | "weak_until" | "release" | "leads_to" => {
                     n.left < i && n.right < i
                 }
@@ -151,11 +157,37 @@ impl<M> Request<M> {
             if !ok {
                 return Err(format!("bad operator or operands at node {i}").into());
             }
+            let (a, b) = (n.left, n.right);
+            let flags = match n.op.as_str() {
+                "state" => (true, true, true),
+                "step" => (true, false, false),
+                "exists" | "forall" => (false, path[a], path[a]),
+                "not" => (linear[a], path[a], state[a]),
+                "next" | "always" | "eventually" => (linear[a], path[a], false),
+                _ => (
+                    linear[a] && linear[b],
+                    path[a] && path[b],
+                    matches!(n.op.as_str(), "and" | "or" | "implies") && state[a] && state[b],
+                ),
+            };
+            linear.push(flags.0);
+            path.push(flags.1);
+            state.push(flags.2);
         }
         for q in &self.queries {
             let n = self.nodes.get(q.root).ok_or("invalid query root")?;
-            if !matches!(q.kind, Kind::Ltl) && (n.op != "state" || !q.fair.is_empty()) {
-                return Err("direct queries require a state atom without fairness".into());
+            match q.kind {
+                Kind::Ltl if !linear[q.root] => return Err("path quantifier inside LTL".into()),
+                Kind::CtlStar if !state[q.root] || !q.fair.is_empty() => {
+                    return Err(
+                        "CTL* requires a state formula without step atoms or fairness".into(),
+                    )
+                }
+                Kind::Ltl | Kind::CtlStar => (),
+                _ if n.op != "state" || !q.fair.is_empty() => {
+                    return Err("direct queries require a state atom without fairness".into())
+                }
+                _ => (),
             }
             if q.fair
                 .iter()

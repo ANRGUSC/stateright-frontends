@@ -109,12 +109,12 @@ func TestCompareRaft(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ps := properties()
+		ps := append(properties(), sr.AlwaysReachable("recoverable", complete))
 		a, err := sr.Check(ctx, m, sr.Options{}, ps...)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := sr.Check(ctx, m, sr.Options{Engine: upstream}, append(ps, sr.AlwaysReachable("recoverable", complete))...)
+		b, err := sr.Check(ctx, m, sr.Options{Engine: upstream}, ps...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +126,7 @@ func TestCompareRaft(t *testing.T) {
 				t.Fatalf("%s / %s: TL %s, upstream %s", sc, x.Name, x.Verdict, b.Results[i].Verdict)
 			}
 		}
-		rec := b.Results[len(ps)]
+		rec := b.Results[len(ps)-1]
 		want := sr.Verified
 		if sc == overlap {
 			want = sr.Violated

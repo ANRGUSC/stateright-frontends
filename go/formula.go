@@ -1,6 +1,6 @@
 package stateright
 
-// Formula is an immutable LTL expression. Reusing a subexpression shares its
+// Formula is an immutable LTL or CTL* expression. Reusing a subexpression shares its
 // evaluation. Two independently constructed atoms may have the same label.
 type Formula[S any] struct{ root *expr[S] }
 
@@ -42,6 +42,13 @@ func (f Formula[S]) Release(b Formula[S]) Formula[S]   { return f.binary("releas
 // LeadsTo expresses G(f -> F b). The response may already hold.
 func (f Formula[S]) LeadsTo(b Formula[S]) Formula[S] { return f.binary("leads_to", b) }
 
+// Exists lifts a path formula into a CTL* state formula by asking whether
+// some path from the current state satisfies it.
+func (f Formula[S]) Exists() Formula[S] { return f.unary("exists") }
+
+// ForAll asks whether every path from the current state satisfies f.
+func (f Formula[S]) ForAll() Formula[S] { return f.unary("forall") }
+
 // Fairness applies only to the LTL property it accompanies. Enabledness is
 // derived from the real outgoing transitions matching the predicate.
 type Fairness[S any] struct {
@@ -81,9 +88,14 @@ func LTL[S any](name string, f Formula[S], fair ...Fairness[S]) Property[S] {
 	return Property[S]{kind: "ltl", name: name, formula: f, fair: fair}
 }
 
+// CTLStar checks a state formula at all initial states. Quantify paths with
+// Exists or ForAll. Use state atoms only and no fairness assumptions.
+func CTLStar[S any](name string, f Formula[S]) Property[S] {
+	return Property[S]{kind: "ctlstar", name: name, formula: f}
+}
+
 // AlwaysReachable asks whether every reachable state has some path to p
-// (CTL AG EF p). The upstream backend reports a finite path to a trap on
-// violation. The Stateright-TL adapter returns Inconclusive for this query.
+// (CTL AG EF p). Both engines report a finite prefix to a trap on violation.
 func AlwaysReachable[S any](name string, p func(S) bool) Property[S] {
 	return Property[S]{kind: "recover", name: name, formula: Atom(name, p)}
 }

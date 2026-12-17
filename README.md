@@ -2,7 +2,7 @@
 
 [![Frontend verification](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml)
 
-Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/0dd29efec94915701699186725b6426235737f91) for exploration and verification. Both return concrete, replayable paths and cycles.
+Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/4542ae35e7bb785c661d6b23a88b645dae63da11) for exploration and verification. Both return concrete, replayable paths and cycles.
 
 **[Documentation and interactive tutorials](https://anrgusc.github.io/stateright-frontends/) · [Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Eight labs in six languages](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
 
@@ -15,7 +15,7 @@ From a checkout, install either or both checker executables with Rust 1.90, Carg
 ```sh
 git clone https://github.com/ANRGUSC/stateright-frontends.git
 cd stateright-frontends
-cargo install --locked --path engine             # stateright-engine (TL) and stateright-both
+cargo install --locked --path engine             # stateright-engine (TL), stateright-both, stateright-history
 cargo install --locked --path engine-upstream    # stateright-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
@@ -56,6 +56,15 @@ for result in report.results:
 
 The three verdicts are **Verified**, **Violated** (repeat `lose`) and **Verified**. Change the backend to `stateright` to run the same queries upstream.
 
+## Faults, histories and branching time
+
+All six clients can ask whether one execution visits two checkpoints infinitely often while a route to recovery remains open at every step. In CTL* this is `E (GF a ∧ GF b ∧ G EF recovered)`. The two progress requirements share a path. Each recovery check can choose its own future. Use the TL backend and build matching engines from this revision.
+
+- [Choose a contract, faults and observations](docs/discovery.md) and [inject bounded failures](docs/faults.md).
+- [Run competing Raft elections and reads](go/examples/raftfaults/README.md) or [crash and retry prepare/vote](examples/prepare-vote/README.md).
+- [Export histories](docs/histories.md) from recordings or Property Scout graphs and check register, session and isolation guarantees.
+- [Audit symmetry and write CTL* queries in Python](python/README.md). Use the direct recovery query for a replayable path into a trap. General CTL* failures identify a failing initial state.
+
 ## Select a backend
 
 **Stateright-TL is the library default.** Change one option to use original Stateright or run both on the same model. The lab drivers explicitly default to comparison mode. For Go, an executable override or SR_ENGINE can override automatic selection when no backend is specified.
@@ -83,12 +92,13 @@ SR_REPLAY=commit.json python3 python/lab.py commit both 1
 | Property | Upstream | TL |
 |---|---|---|
 | State invariant, existential reachability | Yes | Yes |
-| Recovery from every state, CTL AG EF p | Yes | Inconclusive |
+| Recovery from every state, CTL AG EF p | Yes | Yes |
+| Nested CTL and CTL* through the ctlstar query, state predicates only | Inconclusive | Yes |
 | F p, G p, GF p, FG p, G(p → F q) for Boolean state predicates | Yes | Yes |
 | General LTL including X, U, W, R and transition atoms | Inconclusive outside the supported fragment | Yes |
 | Weak and strong fairness on classes of real transitions | Up to 16 classes per LTL query | Yes |
 | State, completed-edge and depth bounds | Yes | Yes |
-| LTL product node and edge bounds | No product is built | Yes |
+| LTL and CTL* product node and edge bounds | No product is built | Yes |
 
 There is no automatic fallback. An unsupported query returns **Inconclusive** with a reason. A graph bound stops exploration and makes every query inconclusive. A product bound can affect one TL formula while leaving other results intact. Zero disables a bound in the public APIs. `complete` is absent on incomplete exploration. Inspect each result even when the graph is complete. The [upstream notes](engine-upstream/README.md) detail the reductions and coverage check.
 
@@ -115,7 +125,7 @@ Use Linux with Rust 1.90 (Clippy and rustfmt), Go 1.23+, GCC and G++, libjson-c-
 |---|---|
 | `make retry`, `make retry-upstream` | Minimal loss cycle and weak fairness in Go |
 | `make demo`, `make demo-upstream` | Three real etcd Raft voters, two worker versions, three upgrade scenarios |
-| `make compare` | 512 three-vertex graphs × two completion modes × ten common properties and 18 paired Raft verdicts |
+| `make compare` | 512 three-vertex graphs × two completion modes × eleven common properties and 21 paired Raft verdicts |
 | `make conformance` | All six clients × both checkers, two modes, exact and exhausted bounds, invalid peer tests |
 | `make unit`, `make sanitize` | Client regressions, TypeScript compilation, ASan and UBSan on C and C++ |
 | `make ci` | Go and Raft tests, comparisons, client suites, sanitizers, vet, formatting and Clippy |

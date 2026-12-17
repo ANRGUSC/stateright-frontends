@@ -11,7 +11,7 @@ stage = root / "bin" / "stage"
 stage.mkdir(exist_ok=True, parents=True)
 Path("dist").mkdir(exist_ok=True)
 suffix = ".exe" if os.name == "nt" else ""
-for name in ["stateright-engine", "stateright-upstream", "stateright-both"]:
+for name in ["stateright-engine", "stateright-upstream", "stateright-both", "stateright-history"]:
     package = "engine-upstream" if name == "stateright-upstream" else "engine"
     shutil.copy2(root / package / "target" / "release" / (name + suffix), stage)
 os.environ["PATH"] = str(stage) + os.pathsep + os.environ["PATH"]
