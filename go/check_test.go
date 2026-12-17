@@ -235,3 +235,22 @@ func TestTwoStateGraphs(t *testing.T) {
 		expect(t, r, live, reach)
 	}
 }
+
+func TestCTLStar(t *testing.T) {
+	// The initial choice commits to a single outcome. Each outcome is
+	// possible, but no execution can reach both of them.
+	m := machine([]edge{{Action: "left", To: 1}, {Action: "right", To: 2}}, nil, nil)
+	left := sr.Atom("left", func(s int) bool { return s == 1 }).Eventually()
+	right := sr.Atom("right", func(s int) bool { return s == 2 }).Eventually()
+	r := check(t, m, sr.Options{},
+		sr.CTLStar("both options", left.Exists().And(right.Exists())),
+		sr.CTLStar("both on one path", left.And(right).Exists()),
+		sr.CTLStar("at least one", left.Or(right).ForAll()),
+		sr.CTLStar("always possible", left.Exists().Always().ForAll()),
+		sr.Reachable("left reachable", func(s int) bool { return s == 1 }))
+	if r.Backend == "stateright" {
+		expect(t, r, sr.Inconclusive, sr.Inconclusive, sr.Inconclusive, sr.Inconclusive, sr.Witness)
+	} else {
+		expect(t, r, sr.Verified, sr.Violated, sr.Verified, sr.Violated, sr.Witness)
+	}
+}

@@ -40,3 +40,19 @@ Use the [C options](../c/README.md) for bounds, engine and mode. Always zero-ini
 ## Compare the engines
 
 The library defaults to Stateright-TL. Set `options.backend = SR_BOTH` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).
+
+## Branching time
+
+Use `always_reachable` on either backend for recovery of one state atom.
+For CTL* expressions on Stateright-TL, compose path quantifiers with the
+existing temporal operators. With the channel above, every reachable state
+can reach completion, but the channel can also drop indefinitely.
+
+```cpp
+m.ctlstar("recovery stays possible", done.eventually().exists().always().forall());
+m.ctlstar("some path drops forever", (!done).always().exists());
+```
+
+Supply a state formula built from state atoms. CTL* queries cannot use step
+atoms or fairness. A violation identifies a failing initial state. The
+upstream backend returns `Inconclusive` for CTL* queries.

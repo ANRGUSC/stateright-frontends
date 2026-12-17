@@ -148,6 +148,9 @@ def build(c):
         all(t in q for s in reachable for t, k in g[s] if k & 1),
     )
     query(add("always", add("or", P, add("not", Q))), reachable & q <= p)
+    # Forward search independently from each vertex, ignoring fairness.
+    goals = {s for s in reachable if (c["q"] >> s) & 1}
+    query(1, all(closure(g, [s], reachable) & goals for s in reachable), "recover", False)
     req = dict(
         version="stateright/1",
         initial=initial,
@@ -199,7 +202,7 @@ def run(c):
             path = Path(__file__).parent / "corpus" / ("seed-%s.json" % c["seed"])
             path.write_text(json.dumps(c, indent=2) + "\n")
             raise RuntimeError((exe, path, str(e))) from e
-    return len(want) + 9
+    return len(want) + 10
 
 
 if __name__ == "__main__":

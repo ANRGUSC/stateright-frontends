@@ -14,14 +14,12 @@ func TestRecoverability(t *testing.T) {
 	p := func(i int) bool { return i == 1 }
 	r := check(t, m, sr.Options{}, sr.Reachable("can commit", p), sr.AlwaysReachable("can still commit", p))
 	switch r.Backend {
-	case "stateright":
+	case "stateright", "stateright-tl":
 		expect(t, r, sr.Witness, sr.Violated)
 		path := r.Results[1].Trace
 		if len(path.Prefix) != 1 || path.Prefix[0].Action != "trap" || len(path.Cycle) != 0 {
 			t.Fatal(path)
 		}
-	case "stateright-tl":
-		expect(t, r, sr.Witness, sr.Inconclusive)
 	default:
 		t.Fatalf("unknown backend %q", r.Backend)
 	}
@@ -41,6 +39,7 @@ func TestCompareGraphs(t *testing.T) {
 	ps := []sr.Property[int]{
 		sr.Invariant("exclude two", func(i int) bool { return i != 2 }),
 		sr.Reachable("reach one", func(i int) bool { return i == 1 }),
+		sr.AlwaysReachable("recover", func(i int) bool { return i == 1 }),
 		sr.LTL("F", q.Eventually()),
 		sr.LTL("G", p.Not().Always()),
 		sr.LTL("GF", p.Eventually().Always()),

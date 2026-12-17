@@ -3,7 +3,7 @@
 | Symptom | What to inspect |
 |---|---|
 | Executable missing | Run `command -v stateright-engine stateright-upstream stateright-both` in the same shell. On Windows use `where.exe` for each file. Restart the IDE after changing PATH. |
-| Comparison returns Inconclusive | Read both reasons. A TL-only formula or an upstream-only recovery check cannot get agreement. Run the supporting backend explicitly. |
+| Comparison returns Inconclusive | Read both reasons. A TL-only formula cannot get agreement. Run the supporting backend explicitly. |
 | States, Edges or Depth exceeded | Lower the protocol size first. Check for an unbounded sequence number or a queue in which duplicates accumulate. Then raise the corresponding limit deliberately. |
 | Product limit reached | The base graph may be complete. Split the temporal formula into independently meaningful queries and examine product node and edge limits. |
 | Unexpected dead end | Inspect the final state's enabled actions. A swallowed callback exception or omitted restart can accidentally terminate the protocol. |

@@ -72,6 +72,41 @@ fn compile(nodes: &[Node], labels: &Rc<Table>) -> Result<Vec<Expr>> {
             "step" => Expr::step(&n.name, move |_, a, _| {
                 a.is_some_and(|a| a.truth.contains(&i))
             }),
+            // validate() excludes quantified nodes from every LTL root.
+            "exists" | "forall" => Expr::constant(false),
+            "not" => !left()?,
+            "next" => left()?.next(),
+            "always" => left()?.always(),
+            "eventually" => left()?.eventually(),
+            "and" => left()?.and(right()?),
+            "or" => left()?.or(right()?),
+            "implies" => left()?.implies(right()?),
+            "until" => left()?.until(right()?),
+            "weak_until" => left()?.weak_until(right()?),
+            "release" => left()?.release(right()?),
+            "leads_to" => left()?.leads_to(right()?),
+            _ => return Err(format!("unknown operator {}", n.op).into()),
+        };
+        exprs.push(f);
+    }
+    Ok(exprs)
+}
+
+fn compile_star(nodes: &[Node], labels: &Rc<Table>) -> Result<Vec<CtlStar<usize>>> {
+    let mut exprs: Vec<CtlStar<usize>> = Vec::with_capacity(nodes.len());
+    for (i, n) in nodes.iter().enumerate() {
+        let left = || exprs.get(n.left).cloned().ok_or("bad left operand");
+        let right = || exprs.get(n.right).cloned().ok_or("bad right operand");
+        let f = match n.op.as_str() {
+            "state" => {
+                let t = Rc::clone(labels);
+                CtlStar::state(&n.name, move |s| t[s].contains(&i))
+            }
+            // A different query in the batch may use action predicates.
+            // validate() excludes them from any CTL* formula.
+            "step" => CtlStar::constant(false),
+            "exists" => left()?.exists(),
+            "forall" => left()?.forall(),
             "not" => !left()?,
             "next" => left()?.next(),
             "always" => left()?.always(),
@@ -165,21 +200,22 @@ fn main() -> Result<()> {
     };
     let labels = Rc::clone(&model.labels.borrow());
     let exprs = compile(&req.nodes, &labels)?;
+    let stars = if req.queries.iter().any(|q| matches!(q.kind, Kind::CtlStar)) {
+        compile_star(&req.nodes, &labels)?
+    } else {
+        Vec::new()
+    };
     let mut results = Vec::new();
     for q in &req.queries {
         let f = exprs.get(q.root).ok_or("missing formula")?;
         let fs = fairness(&req.nodes, &q.fair)?;
-        if !matches!(q.kind, Kind::Ltl) && (!fs.is_empty() || req.nodes[q.root].op != "state") {
-            return Err("direct queries require a state predicate without fairness".into());
-        }
         let p = |s: &usize| labels[s].contains(&q.root);
         let v = match q.kind {
             Kind::Invariant => g.invariant(p),
             Kind::Reach => g.reach(p),
-            Kind::Recover => Verdict::Inconclusive(Reason::Unsupported(
-                "AlwaysReachable requires stateright-upstream".into(),
-            )),
+            Kind::Recover => g.always_reachable(p),
             Kind::Ltl => g.check(f, &fs),
+            Kind::CtlStar => g.check_ctl_star(&stars[q.root]),
         };
         results.push(match v {
             Verdict::Verified => json!({"verdict":"Verified"}),

@@ -73,6 +73,7 @@ impl Check {
             Kind::Invariant => Test::Invariant(pred(q.root)?),
             Kind::Reach => Test::Reach(pred(q.root)?),
             Kind::Recover => Test::Recover(pred(q.root)?),
+            Kind::CtlStar => return Err("Unsupported: use Stateright-TL for CTL*"),
             Kind::Ltl => {
                 let a = nodes.get(n.left).ok_or("Invalid operand")?;
                 match (n.op.as_str(), a.op.as_str()) {

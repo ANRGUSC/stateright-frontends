@@ -35,6 +35,12 @@ export class Formula {
   eventually() {
     return new Formula("eventually", [this]);
   }
+  exists() {
+    return new Formula("exists", [this]);
+  }
+  forAll() {
+    return new Formula("forall", [this]);
+  }
   and(b) {
     return new Formula("and", [this, b]);
   }
@@ -76,6 +82,10 @@ export const alwaysReachable = (name, p) => ({
   kind: "recover",
   formula: atom(name, p),
 });
+export const ctlStar = (name, formula, ...extra) => {
+  requireValue(!extra.length, "CTL* does not accept fairness assumptions");
+  return { name, kind: "ctlstar", formula };
+};
 export const ltl = (name, formula, ...fair) => ({
   name,
   kind: "ltl",

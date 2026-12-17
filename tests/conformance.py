@@ -46,7 +46,7 @@ def validate(stdout, backend, mode, n, limit):
     expected += (
         ["Inconclusive"] * 3 + ["Verified"]
         if backend == "stateright"
-        else ["Violated", "Violated", "Verified", "Inconclusive"]
+        else ["Violated", "Violated", "Verified", "Verified"]
     )
     if limited:
         expected = ["Inconclusive"] * len(NAMES)

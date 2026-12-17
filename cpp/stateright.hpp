@@ -66,6 +66,8 @@ public:
 
   public:
     Formula operator!() const { return unary(SR_NOT); }
+    Formula exists() const { return unary(SR_EXISTS); }
+    Formula forall() const { return unary(SR_FORALL); }
     Formula next() const { return unary(SR_NEXT); }
     Formula always() const { return unary(SR_ALWAYS); }
     Formula eventually() const { return unary(SR_EVENTUALLY); }
@@ -188,6 +190,7 @@ public:
   void always_reachable(const string &name, Pred f) {
     add(name, SR_RECOVER, atom(name, std::move(f)));
   }
+  void ctlstar(const string &name, Formula f) { add(name, SR_CTLSTAR, f); }
   void ltl(const string &name, Formula f, const vector<Fairness> &fair = {}) {
     add(name, SR_LTL, f, fair);
   }

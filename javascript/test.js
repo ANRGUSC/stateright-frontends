@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Model, invariant, reachable } from "@anrgusc/stateright";
+import { Model, atom, ctlStar, invariant, reachable } from "@anrgusc/stateright";
 
 for (const backend of ["stateright", "stateright-tl"])
   test(backend + " parallel edges and structural keys", async () => {
@@ -41,3 +41,29 @@ test("abort and reject callback and transport failures", async () => {
   await assert.rejects(m.check([p], { engine: "missing-checker-7fd1" }));
   await assert.rejects(m.check([p], { signal: AbortSignal.abort() }));
 });
+
+for (const backend of ["stateright", "stateright-tl"])
+  test(backend + " shared and independent CTL* path choices", async () => {
+    const m = new Model([0], (s) =>
+      s ? [] : [1, 2].map((to) => ({ action: "commit", to })),
+    );
+    const a = atom("left", (s) => s === 1).eventually();
+    const b = atom("right", (s) => s === 2).eventually();
+    const r = await m.check(
+      [
+        ctlStar("both options", a.exists().and(b.exists())),
+        ctlStar("one path", a.and(b).exists()),
+        ctlStar("some outcome", a.or(b).forAll()),
+        ctlStar("can still go left", a.exists().always().forAll()),
+        reachable("left", (s) => s === 1),
+      ],
+      { backend },
+    );
+    assert.deepEqual(
+      r.results.map((x) => x.verdict),
+      backend === "stateright"
+        ? [...Array(4).fill("Inconclusive"), "Witness"]
+        : ["Verified", "Violated", "Verified", "Violated", "Witness"],
+    );
+    assert.throws(() => ctlStar("bad", a.exists(), []), /fairness/);
+  });

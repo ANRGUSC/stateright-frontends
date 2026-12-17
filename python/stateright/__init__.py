@@ -45,6 +45,14 @@ class Formula:
     def eventually(self):
         return Formula("eventually", (self,))
 
+    def exists(self):
+        """A path exists from the current state satisfying this formula."""
+        return Formula("exists", (self,))
+
+    def forall(self):
+        """All paths from the current state satisfy this formula."""
+        return Formula("forall", (self,))
+
     def implies(self, b):
         return Formula("implies", (self, b))
 
@@ -110,6 +118,11 @@ def ltl(name, f, *fair):
     return Property("ltl", name, f, fair)
 
 
+def ctlstar(name, f):
+    """Check a CTL* state formula at every initial state."""
+    return Property("ctlstar", name, f)
+
+
 @dataclass(frozen=True)
 class Hop(Generic[S]):
     slot: int
@@ -155,6 +168,7 @@ def _name(s):
 
 def _plan(props):
     nodes, ids, queries = [], {}, []
+    paths, quantified, with_steps = set(), set(), set()
 
     def visit(f):
         if f in ids:
@@ -164,6 +178,16 @@ def _plan(props):
                 raise ValueError("missing predicate")
             _name(f.name)
         args = [visit(a) for a in f.args] + [0, 0]
+        if f.op == "step" or any(a in with_steps for a in f.args):
+            with_steps.add(f)
+        if f.op in ("exists", "forall") or any(a in quantified for a in f.args):
+            quantified.add(f)
+        # A quantifier turns its whole path operand into a state formula.
+        if f.op in ("not", "and", "or", "implies"):
+            if any(a in paths for a in f.args):
+                paths.add(f)
+        elif f.op not in ("state", "step", "exists", "forall"):
+            paths.add(f)
         ids[f] = len(nodes)
         nodes.append(dict(op=f.op, name=f.name, left=args[0], right=args[1]))
         return ids[f]
@@ -171,10 +195,18 @@ def _plan(props):
     if not props or len({_name(p.name) for p in props}) != len(props):
         raise ValueError("supply distinct named properties")
     for p in props:
+        root = visit(p.formula)
+        if p.kind == "ctlstar":
+            if p.formula in with_steps or p.fair:
+                raise ValueError("CTL* requires state atoms and no fairness")
+            if p.formula in paths:
+                raise ValueError("CTL* paths require exists() or forall()")
+        elif p.formula in quantified:
+            raise ValueError("path quantifiers require ctlstar()")
         queries.append(
             dict(
                 kind=p.kind,
-                root=visit(p.formula),
+                root=root,
                 fair=[dict(id=visit(a.taken), strong=a.strong) for a in p.fair],
             )
         )

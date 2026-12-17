@@ -43,3 +43,7 @@ Options include `backend`, `mode`, `engine`, a [limits object](../PROTOCOL.md#wi
 ## Compare the engines
 
 The library defaults to Stateright-TL. Set `{backend: "both"}` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).
+
+## Branching paths
+
+Import `ctlStar` and check `ctlStar("recoverable", done.eventually().exists().always().forAll())` with Stateright-TL. This asks whether a path to delivery exists from every reachable state. To require infinitely many visits to a state on one path, use `done.eventually().always().exists()`. CTL* accepts state atoms and explicit path quantifiers without fairness. Upstream reports `Inconclusive` for general CTL* queries. Use `alwaysReachable` for AG EF with both engines.

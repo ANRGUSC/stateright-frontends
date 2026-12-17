@@ -55,3 +55,78 @@ The expected results are Witness, Verified and Verified. Changing restart to dis
 ## Compare the engines
 
 The library defaults to Stateright-TL. Set `backend="both"` to compare TL and original Stateright. Install all three executables for this mode. See the [capability table](../README.md#select-a-backend), the [eight example protocols](../docs/) and [recording and replay](../docs/replay.md).
+
+## Interchangeable replicas
+
+`Symmetry` canonicalizes initial states and targets before either checker sees
+them. Four independent one-way writes have sixteen labelled configurations
+and just five distinct counts of completed writes.
+
+```python
+import stateright as sr
+from stateright.symmetry import Symmetry
+
+def writes(s):
+    for i, bit in enumerate(s):
+        if not bit:
+            yield f"write {i}", s[:i] + (True,) + s[i + 1:]
+
+model = sr.Model([(False,) * 4], writes)
+quotient = Symmetry(model, lambda s: tuple(sorted(s)))
+result = quotient.check(sr.reachable("all written", all))
+assert result.complete.states == 5
+quotient.replay(result.results[0].trace)
+```
+
+The default audit examines the concrete model before each check. It requires
+each reachable state to match its representative on all query atoms and on
+the set of successor classes paired with step observations, including fairness
+classes. Sorting while ignoring references to specific clients, pending messages
+or named-replica predicates can violate this condition. Canonicalization must
+be deterministic and idempotent. Trace slots refer to the quotient, where
+replica identities can change meaning between steps.
+
+The audit has its own `audit_states=10_000` and `audit_edges=100_000` budgets
+and runs before the engine's process timeout. A mismatch or exhausted audit
+budget raises `ValueError`. Use `assume_equivariant=True` to skip full
+enumeration **only** after establishing these conditions independently for
+the instance and properties being checked.
+
+For [fault campaigns](../docs/faults.md), `canonical_world(world, (1, 2, 3))`
+from `stateright.symmetry` enumerates permutations of the selected peers
+(up to six), keeping other IDs fixed. It renames queued endpoints, cuts,
+ownership, migration and lease references together. The helper treats
+payloads and application state as opaque. Use it only if those fields have
+no references to the permuted peers and all stage choices respect the
+symmetry. See [test_symmetry.py](test_symmetry.py) for an audited campaign.
+
+## Branching paths with CTL*
+
+`exists()` and `forall()` quantify a path formula from the current state.
+The result is a state formula and can occur inside another path formula.
+Here the service can always recover, but the scheduler can also wait forever.
+
+```python
+import stateright as sr
+
+def successors(done):
+    if not done:
+        yield "wait", False
+        yield "recover", True
+
+model = sr.Model([False], successors)
+done = sr.atom("done", bool)
+report = model.check(
+    sr.ctlstar("AG EF done", done.eventually().exists().always().forall()),
+    sr.ctlstar("AF done", done.eventually().forall()),
+    sr.ctlstar("E GF done", done.eventually().always().exists()),
+)
+assert [r.verdict for r in report.results] == ["Verified", "Violated", "Verified"]
+```
+
+`ctlstar` checks the state formula at every initial state. A violation identifies
+a failing initial state. A single path generally cannot explain all branching
+choices. Use `always_reachable` for a shortest path to an unrecoverable state.
+CTL* uses state atoms without fairness assumptions. Use a current
+Stateright-TL engine for these queries. The upstream and comparison backends
+report unsupported CTL* queries as Inconclusive.

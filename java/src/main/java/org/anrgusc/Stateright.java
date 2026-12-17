@@ -99,6 +99,7 @@ public final class Stateright {
     private final Formula<S> left, right;
     private final Predicate<S> state;
     private final Step<S> step;
+    private final boolean hasStep, quantified, path;
 
     private Formula(
         String op,
@@ -113,6 +114,20 @@ public final class Stateright {
       this.right = right;
       this.state = state;
       this.step = step;
+      hasStep = step != null || (left != null && left.hasStep) || (right != null && right.hasStep);
+      quantified =
+          op.equals("exists")
+              || op.equals("forall")
+              || (left != null && left.quantified)
+              || (right != null && right.quantified);
+      // Boolean combinations propagate unbound path operators. A quantifier binds its operand.
+      path =
+          switch (op) {
+            case "state", "step", "exists", "forall" -> false;
+            case "not" -> left.path;
+            case "and", "or", "implies" -> left.path || right.path;
+            default -> true;
+          };
     }
 
     private Formula<S> unary(String op) {
@@ -125,6 +140,16 @@ public final class Stateright {
 
     public Formula<S> not() {
       return unary("not");
+    }
+
+    /** Some path from the current state satisfies this formula. */
+    public Formula<S> exists() {
+      return unary("exists");
+    }
+
+    /** Every path from the current state satisfies this formula. */
+    public Formula<S> forAll() {
+      return unary("forall");
     }
 
     public Formula<S> next() {
@@ -195,6 +220,14 @@ public final class Stateright {
       label(name);
       Objects.requireNonNull(formula);
       fair = List.copyOf(fair);
+      if ("ctlstar".equals(kind)) {
+        if (formula.hasStep || !fair.isEmpty())
+          throw new IllegalArgumentException("CTL* requires state atoms and no fairness");
+        if (formula.path)
+          throw new IllegalArgumentException("CTL* paths require exists() or forAll()");
+      } else if (formula.quantified) {
+        throw new IllegalArgumentException("path quantifiers require ctlStar()");
+      }
     }
   }
 
@@ -208,6 +241,11 @@ public final class Stateright {
 
   public static <S> Property<S> alwaysReachable(String name, Predicate<S> p) {
     return new Property<>("recover", name, atom(name, p), List.of());
+  }
+
+  /** Check a CTL* state formula at every initial state. */
+  public static <S> Property<S> ctlStar(String name, Formula<S> f) {
+    return new Property<>("ctlstar", name, f, List.of());
   }
 
   @SafeVarargs

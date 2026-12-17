@@ -50,6 +50,8 @@ export class Formula<S> {
   next(): Formula<S>;
   always(): Formula<S>;
   eventually(): Formula<S>;
+  exists(): Formula<S>;
+  forAll(): Formula<S>;
   and(f: Formula<S>): Formula<S>;
   or(f: Formula<S>): Formula<S>;
   implies(f: Formula<S>): Formula<S>;
@@ -67,7 +69,7 @@ export interface Fairness<S> {
 }
 export interface Property<S> {
   name: string;
-  kind: "invariant" | "reach" | "recover" | "ltl";
+  kind: "invariant" | "reach" | "recover" | "ltl" | "ctlstar";
   formula: Formula<S>;
   fair?: Fairness<S>[];
 }
@@ -84,6 +86,7 @@ export function alwaysReachable<S>(
   name: string,
   p: (s: S) => boolean,
 ): Property<S>;
+export function ctlStar<S>(name: string, f: Formula<S>): Property<S>;
 export function ltl<S>(
   name: string,
   f: Formula<S>,

@@ -262,6 +262,7 @@ def home():
 nav = [
     ("Learn", ["install", "guide", "backends", "replay", "raft"]),
     ("Languages", list(LANGUAGES)),
+    ("Faults and contracts", ["discovery", "faults", "histories", "raftfaults", "prepare-vote"]),
     ("Reference", ["testing", "performance", "wire", "troubleshooting"]),
 ]
 
@@ -350,6 +351,11 @@ if __name__ == "__main__":
     )
     for slug, title, file in [
         ("raft", "Raft rolling upgrade", "go/examples/raft/README.md"),
+        ("discovery", "Choosing properties", "docs/discovery.md"),
+        ("faults", "Fault campaigns", "docs/faults.md"),
+        ("histories", "Client histories", "docs/histories.md"),
+        ("raftfaults", "Raft partitions", "go/examples/raftfaults/README.md"),
+        ("prepare-vote", "Prepare and vote", "examples/prepare-vote/README.md"),
         ("testing", "Validation and CI", "tests/README.md"),
         ("performance", "Time and memory", "benchmarks/README.md"),
         ("wire", "Wire protocol", "PROTOCOL.md"),

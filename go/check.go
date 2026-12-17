@@ -111,7 +111,7 @@ func (s *session[S]) prepare(opt Options, props []Property[S]) (request, error) 
 			if e.name == "" || (e.state == nil && e.step == nil) {
 				return 0, errors.New("stateright: atom requires a name and predicate")
 			}
-		case "not", "next", "always", "eventually":
+		case "not", "next", "always", "eventually", "exists", "forall":
 			n.Left, err = visit(e.left)
 		default:
 			n.Left, err = visit(e.left)

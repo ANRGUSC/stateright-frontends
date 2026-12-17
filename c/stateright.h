@@ -16,7 +16,7 @@ typedef int (*sr_transition)(void *, const char *, const char *, const char *);
 typedef int sr_formula;
 typedef enum { SR_TL, SR_UPSTREAM, SR_BOTH } sr_backend;
 typedef enum { SR_TERMINAL, SR_TLC } sr_mode;
-typedef enum { SR_INVARIANT, SR_REACH, SR_RECOVER, SR_LTL } sr_kind;
+typedef enum { SR_INVARIANT, SR_REACH, SR_RECOVER, SR_LTL, SR_CTLSTAR } sr_kind;
 typedef enum {
   SR_NOT,
   SR_NEXT,
@@ -28,7 +28,9 @@ typedef enum {
   SR_UNTIL,
   SR_WEAK_UNTIL,
   SR_RELEASE,
-  SR_LEADS_TO
+  SR_LEADS_TO,
+  SR_EXISTS,
+  SR_FORALL
 } sr_op;
 typedef struct {
   sr_formula step;
@@ -69,6 +71,8 @@ sr_formula sr_atom(sr_model *, const char *, sr_pred, void *);
 sr_formula sr_step(sr_model *, const char *, sr_transition, void *);
 /* For unary operators, pass 0 as the last argument. */
 sr_formula sr_apply(sr_model *, sr_op, sr_formula, sr_formula);
+/* SR_CTLSTAR takes a state formula. Quantify temporal subexpressions
+ * with SR_EXISTS or SR_FORALL. Step atoms and fairness are LTL-only. */
 int sr_query(sr_model *, const char *, sr_kind, sr_formula, const sr_fair *,
              size_t);
 /* Reports belong to the model and last until the next check or sr_free.
