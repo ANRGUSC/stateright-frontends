@@ -145,3 +145,7 @@ Follow [the protocol guide](PROTOCOL.md), implement the channel and replay tests
 ## License
 
 Stateright Frontends is available under the [BSD 3-Clause License](LICENSE). Third-party dependencies retain their own licenses.
+
+## Contributing
+
+We welcome contributions, including AI-assisted work. See [CONTRIBUTING.md](CONTRIBUTING.md) for project-specific starting points and review guidelines.
