@@ -70,7 +70,7 @@ jobs:
         with:
           path: site
   native:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     uses: ./.github/workflows/platforms.yml
   release:
     needs: [check, native]
