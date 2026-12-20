@@ -1,12 +1,13 @@
 """Check nested path quantifiers independently using finite graph reachability."""
 
+import argparse
 import subprocess
 import json
-from oracle import build, case, check, closure, require
+from oracle import build, case, check, closure, require, run
 
 
-def verify(seed):
-    c = case(seed)
+def verify(seed, model=None):
+    c = case(seed) if model is None else model
     req, rows, _ = build(c)
     g = c["graph"]
     all_states = set(range(len(g)))
@@ -75,7 +76,19 @@ def malformed():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--smoke", action="store_true")
+    args = parser.parse_args()
     malformed()
+    if args.smoke:
+        # From 0, stay at 0 or move irreversibly to 1. Both have self-loops.
+        # AG EF p holds; E(GF p & GF q) fails because p/q never recur together.
+        model = dict(seed=0, graph=[[(0, 0), (1, 1)], [(1, 0)]],
+                     mode="Terminal", initial=[0], p=2, q=1, fair=[], neg=0)
+        verify(0, model)
+        run(model)  # independent invariant/LTL controls on both backends
+        print("Packaged engines passed nested CTL*, invariant and LTL controls.")
+        raise SystemExit(0)
     for i in range(1000):
         verify(i)
     print("4,000 CTL* verdicts matched the graph oracle. 8 malformed requests rejected.")
