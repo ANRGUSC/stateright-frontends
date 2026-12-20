@@ -9,4 +9,4 @@ publish = false
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-stateright = { git = "https://github.com/ANRGUSC/stateright-tl", rev = "4542ae35e7bb785c661d6b23a88b645dae63da11", features = ["temporal"] }
+stateright = { git = "https://github.com/ANRGUSC/stateright-tl", rev = "15a1d9b36decf867338e4113f81462b2a5670391", features = ["temporal"] }
