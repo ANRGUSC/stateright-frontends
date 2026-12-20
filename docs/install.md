@@ -31,7 +31,7 @@ cargo install --locked --path engine-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
-Build the current source for CTL* and the companion `stateright-history` executable. Older releases may lack these features. Keep all comparison executables at the same revision.
+The public v0.3.0 bundle does not support nested CTL*. For nested CTL* or the companion `stateright-history` executable, build the current source or use a newer bundle that explicitly advertises support. The source engine pins Stateright-TL v0.4. Keep all comparison executables at the same Frontends revision.
 
 ## Pick your language
 
