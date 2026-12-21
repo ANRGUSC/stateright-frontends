@@ -1,5 +1,6 @@
 // Counted rows: number of successors, then one action and target per row.
 // Argument order: start N, or step N CURRENT.
+#[unconfined]
 fn main() {
     let mut args = std::env::args().skip(1);
     let command = args.next().unwrap();

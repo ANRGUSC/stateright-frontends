@@ -30,4 +30,6 @@ jobs:
           cargo build --locked --manifest-path engine/Cargo.toml --bin stateright-engine
           cargo build --locked --manifest-path engine-upstream/Cargo.toml
           export PATH="$PWD/engine/target/debug:$PWD/engine-upstream/target/debug:$PATH"
-          PYTHONPATH="$PWD/python" python3 rattle/check.py
+          export PYTHONPATH="$PWD/python"
+          python3 rattle/check.py
+          python3 rattle/mailbox.py
