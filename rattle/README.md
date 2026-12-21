@@ -83,3 +83,8 @@ process with a five-second default timeout. This favors repeatability on
 small examples and can be slow on large graphs. Keep every persistent value
 in the state tuple and use deterministic action ordering. This interface
 does not extract interleavings from arbitrary Rattle code.
+
+## Case studies
+
+* [rattle-raft](case-studies/rattle-raft/README.md) checks a third-party Raft library and
+  replays two liveness failures and a log fork after a restart. Results are bounded.
