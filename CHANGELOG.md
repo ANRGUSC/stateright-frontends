@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `stateright.aio` to check unmodified asyncio programs under every completion order, including liveness of programs that never terminate. Common properties need no engine. See [the guide](docs/asyncio.md).
+
 ## 0.4.0
 
 - Bundle the released Stateright-TL v0.4 backend with nested CTL and CTL* through the `ctlstar` engine query (state predicates only; no query-level fairness). Keep original Stateright as a separate backend.

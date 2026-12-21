@@ -378,6 +378,7 @@ if __name__ == "__main__":
     for slug, title, file in [
         ("raft", "Raft rolling upgrade", "go/examples/raft/README.md"),
         ("discovery", "Choosing properties", "docs/discovery.md"),
+        ("asyncio", "Real asyncio code", "docs/asyncio.md"),
         ("faults", "Fault campaigns", "docs/faults.md"),
         ("histories", "Client histories", "docs/histories.md"),
         ("raftfaults", "Raft partitions", "go/examples/raftfaults/README.md"),
