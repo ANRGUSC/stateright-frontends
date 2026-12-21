@@ -2,19 +2,19 @@
 
 Start with **one engine installation and one language package**. Both engines run locally, and the host library owns the protocol callbacks. Use the latest [GitHub release](https://github.com/ANRGUSC/stateright-frontends/releases/latest) for prebuilt engines and language packages or build a checkout.
 
-Install the library and engine bundle from the same release. Version 0.3.0 uses `stateright/1`. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
+Install the library and engine bundle from the same release. Version 0.4.0 uses `stateright/1`. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
 
 ## Install checker executables
 
-Extract the engine ZIP for your operating system and CPU into a single directory. The archive includes stateright-engine (TL), stateright-upstream (original Stateright) and stateright-both (comparison). Keep them together. Compare the archive's SHA-256 digest with SHA256SUMS from the release. On Unix, mark all three files executable and add the directory to PATH. For example, after extracting into $HOME/.local/bin run the following commands.
+Extract the engine ZIP for your operating system and CPU into a single directory. The archive includes stateright-engine (TL), stateright-upstream (original Stateright), stateright-both (comparison), and stateright-history (history checking). Keep them together. Compare the archive's SHA-256 digest with SHA256SUMS from the release. On Unix, mark all four files executable and add the directory to PATH. For example, after extracting into $HOME/.local/bin run the following commands.
 
 ```sh
-chmod +x "$HOME/.local/bin/stateright-engine" "$HOME/.local/bin/stateright-upstream" "$HOME/.local/bin/stateright-both"
+chmod +x "$HOME/.local/bin/stateright-engine" "$HOME/.local/bin/stateright-upstream" "$HOME/.local/bin/stateright-both" "$HOME/.local/bin/stateright-history"
 export PATH="$HOME/.local/bin:$PATH"
-command -v stateright-engine stateright-upstream stateright-both
+command -v stateright-engine stateright-upstream stateright-both stateright-history
 ```
 
-In Windows PowerShell, extract into a dedicated directory, then use `$env:Path = "$HOME\stateright;$env:Path"` if the executables are in that folder. Run `Get-Command stateright-engine,stateright-upstream,stateright-both` to confirm.
+In Windows PowerShell, extract into a dedicated directory, then use `$env:Path = "$HOME\stateright;$env:Path"` if the executables are in that folder. Run `Get-Command stateright-engine,stateright-upstream,stateright-both,stateright-history` to confirm.
 
 ## Get the examples
 
@@ -31,7 +31,7 @@ cargo install --locked --path engine-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
-The public v0.3.0 bundle does not support nested CTL*. For nested CTL* or the companion `stateright-history` executable, build the current source or use a newer bundle that explicitly advertises support. The source engine pins Stateright-TL v0.4. Keep all comparison executables at the same Frontends revision.
+The v0.4.0 bundle includes Stateright-TL v0.4 and nested CTL* support through its `ctlstar` query. It accepts state predicates, without fairness on the CTL* query; original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
 
 ## Pick your language
 
@@ -58,4 +58,4 @@ The sender can keep losing its packet. The witness shows that delivery can happe
 
 ## Install from release files
 
-Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.3.0.jar -DpomFile=stateright-0.3.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.3.0` from a consumer module.
+Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.4.0.jar -DpomFile=stateright-0.4.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.4.0` from a consumer module.
