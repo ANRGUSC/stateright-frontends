@@ -8,6 +8,8 @@ Write a finite-state verification harness in your own language. Keep the impleme
 
 Read the [Go](https://anrgusc.github.io/stateright-frontends/go.html), [C](https://anrgusc.github.io/stateright-frontends/c.html), [C++](https://anrgusc.github.io/stateright-frontends/cpp.html), [Java](https://anrgusc.github.io/stateright-frontends/java.html), [Python](https://anrgusc.github.io/stateright-frontends/python.html) or [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html) guide. Explore the [mixed-version Raft case study](https://anrgusc.github.io/stateright-frontends/raft.html) or [step through a counterexample](https://anrgusc.github.io/stateright-frontends/explorer.html).
 
+[Experimental Rattle frontend](rattle/README.md) · Run the lossy channel and replay a mailbox ordering failure with both engines.
+
 ## Start with one library
 
 From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. These commands install locally into Cargo's bin directory.
