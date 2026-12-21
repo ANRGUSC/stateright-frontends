@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: ANRGUSC/rattlec
-          ref: 62f67bf402c0b71d0a179f10e79082ab59daa78b
+          ref: 94e1d9476ae4896a72cad2aee9425feb05a25826
           path: preview-compiler
           persist-credentials: false
       - name: Repeat with guarded workers and exercise a violated precondition
