@@ -1,10 +1,11 @@
-# Experimental Rattle frontend
+# Rattle frontend (experimental)
 
 Write explicit transitions in Rattle and reuse the Python frontend for
 predicates, exploration, fairness and replay. Both Stateright and Stateright-TL
 can drive the worker. The default compiler is the official `build --unproved`
-command. It needs no rattlec installation. This setup runs trusted native
-code on x86-64 Linux. Upstream provides no memory safety guarantee in this
+command. It needs no rattlec installation. The optional [rattlec](https://github.com/ANRGUSC/rattlec) path adds runtime
+checks for supported contracts. This setup runs trusted native code on x86-64
+Linux. Upstream provides no memory safety guarantee in this
 mode. Neither compiler option here produces a proof.
 
 ## Quick start
@@ -34,7 +35,7 @@ To reproduce the guarded half, keep the checker PATH and Python settings above
 and run in an activated virtual environment.
 
 ```sh
-python3 -m pip install git+https://github.com/ANRGUSC/rattlec.git@62f67bf402c0b71d0a179f10e79082ab59daa78b
+python3 -m pip install git+https://github.com/ANRGUSC/rattlec.git@94e1d9476ae4896a72cad2aee9425feb05a25826
 export RATTLE_COMPILER=guarded
 python3 rattle/check.py
 python3 rattle/mailbox.py
@@ -53,12 +54,19 @@ because accepting an invalid successor can change the graph and its verdicts.
   retry can alternate forever under weak fairness. Strong fairness for delivery
   forces progress there. The [matrix](check.py) uses the shared validator for
   13 properties × two engines × two completion modes × three bounds and sizes.
-  Unsupported upstream properties and cutoff cases must be inconclusive.
+  Unsupported upstream properties and cutoff cases must be inconclusive. There
+  are 156 verdict checks per compiler, 312 across both compiler paths.
 * [Mailbox](mailbox.rt) sends three numbered messages through two slots.
   Taking the newest message first can deliver 2 before 1 after two sends.
   The [harness](mailbox.py) checks both implementations, replays each
   counterexample and requires witnesses for filling and draining the queue.
   The FIFO variant must satisfy ordering in this finite model.
+
+## Choose a checker
+
+The Python driver uses `stateright-tl` by default. Choose `stateright` for the original engine, or use `backend="both"` on `model.check` for a comparison with both installed. See the [backend support table](../README.md#what-each-backend-can-establish) for temporal properties and limitations.
+
+The two compiler choices are independent of the chosen checker. `unproved` is the default and requires the prepared upstream workspace. `guarded` requires a separately installed rattlec and enables its strict subset and runtime checks. A guard violation is a worker error that stops the check. It is different from a checker verdict of `Violated`, which has a replayable trace over the modeled transitions. The separate official proof build remains available outside the frontend.
 
 ## Bring a model
 

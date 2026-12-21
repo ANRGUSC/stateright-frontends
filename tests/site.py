@@ -37,7 +37,24 @@ with sync_playwright() as p:
                 for i in range(end + 1):
                     tab.locator("#next").click()
                 assert "repeats" in tab.locator("#position").inner_text()
+            elif f.name == "rattle.html":
+                guide = tab.locator("main")
+                assert "RATTLE_COMPILER=guarded" in guide.inner_text()
+                assert "mailbox" in guide.inner_text()
+                assert guide.locator('a[href$="/rattle/channel.rt"]').count() >= 1
+                assert guide.locator('a[href$="/rattle/mailbox.py"]').count() >= 1
+                assert guide.locator('.switch a[aria-current="page"]').inner_text() == "Rattle"
             elif f.name == "index.html":
+                card = tab.locator('main .cards a[href="rattle.html"]')
+                assert card.count() == 1
+                card.click()
+                tab.wait_for_url("**/rattle.html", timeout=5000)
+                assert "Rattle frontend" in tab.locator("h1").inner_text()
+                tab.goto(f.as_uri())
+                tab.fill("#q", "rattle frontend")
+                tab.press("#q", "Enter")
+                tab.wait_for_url("**/rattle.html", timeout=5000)
+                tab.goto(f.as_uri())
                 if viewport["width"] < 800:
                     tab.locator("#toggle").click()
                     assert tab.locator("aside").is_visible()

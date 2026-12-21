@@ -43,8 +43,13 @@ The v0.4.0 bundle includes Stateright-TL v0.4 and nested CTL* support through it
 | [C++](cpp.html) | `make -C cpp install PREFIX="$HOME/.local"` | C++17, C11, json-c and zlib for the lab |
 | [Java](java.html) | `mvn -f java/pom.xml install` | JDK 17+, Maven |
 | [JavaScript or TypeScript](javascript.html) | `npm install ./javascript` in the consuming project | Node 22.2+ for the lab, TypeScript for typed examples |
+| [Rattle (experimental)](rattle.html) | Follow the Rattle worker setup from the current checkout | Linux x86-64, Python 3.11+, prepared official Rattle or optional rattlec |
 
 The shell examples use a Unix-like terminal. On macOS install json-c through Homebrew. On Windows the native clients are tested under MSYS2 UCRT64 with GCC, json-c and zlib. Use a semicolon between Windows Java classpath entries.
+
+## Install the Rattle worker adapter
+
+The experimental Rattle frontend is in the current source checkout. The v0.4.0 release predates it. Use the [Rattle guide](rattle.html) for the exact upstream compiler revision, required interfaces, engine commands and the optional guarded preview. The adapter compiles a Rattle model once and invokes it via Python for each successor request. It needs the Python client on `PYTHONPATH` or installed in your environment.
 
 ## First comparison
 

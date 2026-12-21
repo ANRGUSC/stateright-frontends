@@ -57,4 +57,4 @@ By submitting a contribution, you agree that it may be distributed under the rep
 
 ## Where to start
 
-Port a conformance example to another supported language. Check that the reachable states agree and that a counterexample replays in the original implementation.
+Port a conformance example to another supported language. Check that the reachable states agree and that a counterexample replays in the original implementation. For Rattle, extend the [explicit worker examples](rattle/README.md) and compare both compiler modes against the same finite-model oracle.

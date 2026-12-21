@@ -28,6 +28,10 @@ Let d mean i=N and a denote a real deliver step. Let e be d or its negation.
 
 The suite runs N=1 unrestricted and N=4 with limits 9 and 8. At 8, exploration must stop with a States reason on every query. The independent expectations catch common-mode errors that mere agreement between backends would miss. This yields 936 checks of individual verdicts including 216 direct pairs on shared supported queries with complete graphs. The harnesses need not choose identical counterexamples.
 
+## Rattle conformance
+
+The [experimental Rattle adapter](../rattle/README.md) reuses the same channel oracle with the Rattle worker as the transition provider. Its [dedicated workflow](../.github/workflows/rattle.yml) prepares the official unproved compiler and the pinned guarded rattlec compiler. Each compiler runs the 156 channel verdict checks across both engines, completion modes and graph bounds. Both run the mailbox ordering counterexample and FIFO control, and the guard comparison requires a rejected invalid send in guarded mode. These checks are separate from the six-client matrices, installation smoke tests and benchmark counts below.
+
 ## Additional coverage
 
 - `make compare` runs [the Go graph comparison](../go/compare_test.go) on 512 directed graphs under both completions and [the Raft comparison](../go/examples/raft/model_test.go) on three scenarios. It checks 11,264 and 21 paired verdicts, respectively, graph statistics and concrete replay. The Go suite separately checks the two-vertex graph oracle, cancellation, stuttering, property and key errors, graph limits and TL product limits.

@@ -1,14 +1,14 @@
 # Stateright Frontends
 
-[![Frontend verification](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml)
+[![Frontend verification](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml) [![Rattle conformance](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml)
 
 Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/4542ae35e7bb785c661d6b23a88b645dae63da11) for exploration and verification. Both return concrete, replayable paths and cycles.
 
-**[Documentation and interactive tutorials](https://anrgusc.github.io/stateright-frontends/) · [Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Eight labs in six languages](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
+**[Documentation and interactive tutorials](https://anrgusc.github.io/stateright-frontends/) · [Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Labs and Rattle examples](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
 
-Read the [Go](https://anrgusc.github.io/stateright-frontends/go.html), [C](https://anrgusc.github.io/stateright-frontends/c.html), [C++](https://anrgusc.github.io/stateright-frontends/cpp.html), [Java](https://anrgusc.github.io/stateright-frontends/java.html), [Python](https://anrgusc.github.io/stateright-frontends/python.html) or [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html) guide. Explore the [mixed-version Raft case study](https://anrgusc.github.io/stateright-frontends/raft.html) or [step through a counterexample](https://anrgusc.github.io/stateright-frontends/explorer.html).
+Read the [Go](https://anrgusc.github.io/stateright-frontends/go.html), [C](https://anrgusc.github.io/stateright-frontends/c.html), [C++](https://anrgusc.github.io/stateright-frontends/cpp.html), [Java](https://anrgusc.github.io/stateright-frontends/java.html), [Python](https://anrgusc.github.io/stateright-frontends/python.html), [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html), or [Rattle](https://anrgusc.github.io/stateright-frontends/rattle.html) guide. Explore the [mixed-version Raft case study](https://anrgusc.github.io/stateright-frontends/raft.html) or [step through a counterexample](https://anrgusc.github.io/stateright-frontends/explorer.html).
 
-[Experimental Rattle frontend](rattle/README.md) · Run the lossy channel and replay a mailbox ordering failure with both engines.
+The six general-purpose client libraries include Go, C, C++, Java, Python and JavaScript/TypeScript. The [experimental Rattle frontend](rattle/README.md) runs explicit Rattle transition functions as native workers through the Python client and supports both checkers. Use the official `rattle build --unproved` compiler or the optional [rattlec](https://github.com/ANRGUSC/rattlec) guarded preview. Neither mode produces a Rattle proof.
 
 ## Start with one library
 
@@ -32,6 +32,7 @@ Alternatively, run `make engines` and put `$PWD/engine/target/release` and `$PWD
 | [Java](java/) | JDK 17+, Maven | `mvn -f java/pom.xml install` | [Java](java/Channel.java) |
 | [Python](python/) | Python 3.10+ | `python3 -m pip install ./python` in a virtual environment | [Python](python/channel.py) |
 | [JavaScript and TypeScript](javascript/) | Node 18+, ESM | `npm install ./javascript` | [JavaScript](javascript/channel.js) and [typed retry](javascript/retry.ts) |
+| [Rattle (experimental)](rattle/) | Linux x86-64, Python 3.11+, official Rattle or rattlec | [Prepare the compiler and set up the worker](rattle/README.md) | [Rattle](rattle/channel.rt) and [driver](rattle/channel.py) |
 
 For example, with the Python package and TL executable installed, a sender can drop the same packet forever. Weak fairness rules this out if delivery stays enabled.
 
@@ -58,9 +59,24 @@ for result in report.results:
 
 The three verdicts are **Verified**, **Violated** (repeat `lose`) and **Verified**. Change the backend to `stateright` to run the same queries upstream.
 
+## Model checking a Rattle program
+
+Follow the [Rattle quick start](rattle/README.md) to prepare the official compiler and both engines. From the repository root, with the engines on `PATH`:
+
+```sh
+export PYTHONPATH="$PWD/python"
+python3 rattle/channel.py stateright-tl Terminal 4 0
+python3 rattle/channel.py stateright Terminal 4 0
+python3 rattle/mailbox.py
+```
+
+The lossy channel exposes nine reachable states and thirteen completed edges in Terminal mode. Strong fairness forces eventual delivery in that finite model. The mailbox deliberately takes the newest queued message first, allowing message 2 to arrive before message 1. Both engines replay the ordering violation and check the FIFO variant.
+
+To exercise contracts during exploration, install [rattlec](https://github.com/ANRGUSC/rattlec) and select `RATTLE_COMPILER=guarded`. A supported precondition failure stops exploration before the invalid successor is accepted. Use `python3 rattle/compare_guards.py` with both compilers prepared for a comparison. The worker must explicitly describe its finite states and successor choices. The frontend does not extract arbitrary Rattle programs or prove their contracts.
+
 ## Faults, histories and branching time
 
-All six clients can ask whether one execution visits two checkpoints infinitely often while a route to recovery remains open at every step. In CTL* this is `E (GF a ∧ GF b ∧ G EF recovered)`. The two progress requirements share a path. Each recovery check can choose its own future. Use the TL backend and build matching engines from this revision.
+All six general-purpose clients (and the Python client used by the Rattle adapter) can ask whether one execution visits two checkpoints infinitely often while a route to recovery remains open at every step. In CTL* this is `E (GF a ∧ GF b ∧ G EF recovered)`. The two progress requirements share a path. Each recovery check can choose its own future. Use the TL backend and build matching engines from this revision.
 
 - [Choose a contract, faults and observations](docs/discovery.md) and [inject bounded failures](docs/faults.md).
 - [Run competing Raft elections and reads](go/examples/raftfaults/README.md) or [crash and retry prepare/vote](examples/prepare-vote/README.md).
@@ -78,6 +94,7 @@ All six clients can ask whether one execution visits two checkpoints infinitely 
 | Java | `Backend.TL` | `Backend.UPSTREAM` | `new Options(Backend.BOTH)` |
 | Python | `backend="stateright-tl"` | `backend="stateright"` | `backend="both"` |
 | JavaScript and TypeScript | `{backend: "stateright-tl"}` | `{backend: "stateright"}` | `{backend: "both"}` |
+| Rattle | Python `model.check(..., backend="stateright-tl")` | `backend="stateright"` | `backend="both"` through the Python API |
 
 Install all three executables for comparison. A disagreement between decisive verdicts, different graph statistics or a changed successor row fails the run. A query unsupported by one backend yields Inconclusive with both answers. The dual report uses TL traces for agreed results. The separate reports are available by recording a comparison.
 
@@ -134,9 +151,11 @@ Use Linux with Rust 1.90 (Clippy and rustfmt), Go 1.23+, GCC and G++, libjson-c-
 | `make verify` | Full Linux gate including CI, 30,720 cross-language graph pairs, 10,000 seeded graphs, 64 TLC cases and malformed inputs |
 | `make lessons` | Eight protocols and eight injected faults per frontend |
 | `make scale` | Both engines on trees of 1,000 to 1,000,000 states with native Rust controls |
-| `make benchmark` | Cold-process wall time and sampled memory for all 12 combinations |
+| `make benchmark` | Cold-process wall time and sampled memory for the 12 general-purpose client/backend combinations |
 
-The channel example encodes a batch of N packets. State i ≥ 0 counts successful deliveries. A loss enters −i−1, where a retry returns to i. Delivery is enabled on alternate steps of this cycle. Under Terminal completion, weak fairness still permits perpetual loss while strong fairness forces completion. Under Tlc completion, a run can stutter forever in backoff. This distinction is tested independently in every language. See [validation and extending the suite](tests/README.md) and [benchmark methodology](benchmarks/README.md).
+The channel example encodes a batch of N packets. State i ≥ 0 counts successful deliveries. A loss enters −i−1, where a retry returns to i. Delivery is enabled on alternate steps of this cycle. Under Terminal completion, weak fairness still permits perpetual loss while strong fairness forces completion. Under Tlc completion, a run can stutter forever in backoff. This distinction is tested independently in each of the six client libraries and in the Rattle channel conformance suite. See [validation and extending the suite](tests/README.md) and [benchmark methodology](benchmarks/README.md).
+
+For Rattle, run `python3 rattle/check.py` and `python3 rattle/mailbox.py` after following the Rattle setup. The dedicated [Rattle CI workflow](.github/workflows/rattle.yml) runs 156 channel verdict checks per compiler (312 in total), exercises both engines, replay, bounds and fairness, and compares the two compilers on a deliberately false precondition. The eight shared labs, randomized graph suite and benchmark counts above refer to the six general-purpose clients.
 
 The Raft model verifies agreement and progress in a bounded 494-state rolling upgrade. Allowing overlapping stops yields a progress counterexample. Corrupting a committed entry during migration yields an agreement counterexample. These failures are injected by the controller and storage harness. They establish no defect in etcd.
 

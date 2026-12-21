@@ -69,6 +69,11 @@ def tabs(lang, suffix=""):
             link(l + suffix, v[0], 'aria-current="page"' if l == lang else "")
             for l, v in LANGUAGES.items()
         )
+        + (
+            link("rattle", "Rattle", 'aria-current="page"' if lang == "rattle" else "")
+            if not suffix
+            else ""
+        )
         + "</nav>"
     )
 
@@ -229,6 +234,26 @@ def language_pages():
         add(lang, name, body, "Language guide", lang)
 
 
+def rattle_page():
+    body = tabs("rattle")
+    body += md(
+        "The Rattle worker adapter uses the same checkers and Python property "
+        "API as the other frontends. It is an experimental source-checkout "
+        "integration with its own examples and conformance tests."
+    )
+    body += local("rattle/README.md")
+    body += md("## Inspect the channel transition function")
+    body += code("rust", read("rattle/channel.rt"))
+    body += md(
+        "The executable provides one initial state or a list of possible "
+        "successors. The Python harness defines properties and replays the "
+        "checker reports. Review the "
+        f"[driver]({source}rattle/channel.py) and "
+        f"[mailbox replay]({source}rattle/mailbox.py)."
+    )
+    add("rattle", "Rattle frontend", body, "Experimental language guide")
+
+
 def home():
     cards = "".join(
         f'<a href="{k}.html"><strong>{v[0]}</strong><small>{req} <span>→</span></small></a>'
@@ -244,6 +269,7 @@ def home():
             ],
         )
     )
+    cards += '<a href="rattle.html"><strong>Rattle</strong><small>Experimental · native worker <span>→</span></small></a>'
     return f"""<section class="hero"><div><small>ANRG USC &nbsp; / &nbsp; MODEL CHECKING</small>
     <h1>Can a packet get<br>lost forever?</h1>
     <p>Write a protocol in your language. Explore every choice in a finite model, compare two checkers and replay the execution that breaks a guarantee.</p>
@@ -251,7 +277,7 @@ def home():
     <div class="figure">{read("docs/link.svg")}<small>EXAMPLE 03 &nbsp; / &nbsp; LOSSY DELIVERY</small>
     <div>Eventually delivered <b class="bad">Violated</b></div>
     <div>With fair delivery <b>Verified</b></div></div></section>
-    <h2>Choose your language</h2><p>Follow eight runnable experiments from a bounded counter to consensus, crash recovery and duplicate writes.</p>
+    <h2>Choose your language</h2><p>Follow eight runnable experiments in the six general-purpose clients, or try the Rattle channel and mailbox examples.</p>
     <section class="cards">{cards}</section>
     <h2>Where to go next</h2><section class="further">
     <div>{link("guide","Design a finite model")}<p>Choose the right state, expose failure scenarios and decide when fairness is justified.</p></div>
@@ -261,7 +287,7 @@ def home():
 
 nav = [
     ("Learn", ["install", "guide", "backends", "replay", "raft"]),
-    ("Languages", list(LANGUAGES)),
+    ("Languages", [*LANGUAGES, "rattle"]),
     ("Faults and contracts", ["discovery", "faults", "histories", "raftfaults", "prepare-vote"]),
     ("Reference", ["testing", "performance", "wire", "troubleshooting"]),
 ]
@@ -362,5 +388,6 @@ if __name__ == "__main__":
     ]:
         add(slug, title, local(file), "Case study" if slug == "raft" else "Reference")
     language_pages()
+    rattle_page()
     examples()
     render()
