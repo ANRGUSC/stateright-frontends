@@ -17,9 +17,22 @@ The request had a 60,000-byte body and the wrong `Host`, so it was refused with 
 
 With a 10 MB upload that should get a 413, Python's `http.client` raised `BrokenPipeError` or `ConnectionResetError` in 30 of 30 attempts per run. curl got the 413 every time. With a lingering close both always got it.
 
-**Is it a bug in the proved code?** No. Every step does what its theorem says, and the project lists socket delivery as not claimed. It is an unstated obligation: the README, HANDOFF ("For integrators"), CLAIMS and the I3 interface never mention draining input before closing, or what a client should do when a write fails.
+**Is it a bug in the proved code?** Not against its spec. Every step does what its theorem says, and the project lists socket delivery as not claimed. The gap is in the spec and the integration docs: `Close` can't distinguish "finish writing, keep reading" from "close everything now". The README, HANDOFF ("For integrators"), CLAIMS and the I3 interface never mention draining input before closing, or what a client should do when a write fails.
 
-**Suggested change:** document it for `Close`. Shut down writing, discard input until EOF or a timeout, then close. On the client, after a failed write, keep feeding input until EOF before calling `eof`.
+## Ways to fix it
+
+**In the docs (smallest change).** On `Close`, shut down writing, discard input until EOF or a timeout, then close. On the client, after a failed write, keep feeding input until EOF before calling `eof`.
+
+**In the engine (integrators can't miss it).**
+
+- **Server:** after the answer is written, return a new action such as `CloseWrite`, keep accepting and discarding input, and return `Close` only at EOF. On a normal shutdown after the handshake, the TLS engine in the same programme already waits for both sides in this way.
+- **Client:** add a "write failed" event that drops the unsent request but keeps reading.
+
+The engine fix would change the spec and some theorems, such as the one saying `Close` comes exactly when the output queue empties. `rattle-cat` would need updating too. The caller would still have to half-close the socket and set a timeout, because the engine has no clock.
+
+The checks here put the draining in the calling code. An engine version has not been built or checked.
+
+Both options were suggested to the author in [rattle-http1 #1](https://github.com/mikekelly/rattle-http1/issues/1).
 
 ## What held
 
