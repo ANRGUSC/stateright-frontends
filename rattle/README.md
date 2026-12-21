@@ -29,7 +29,22 @@ For a guarded preview with a separately installed `rattlec` executable, set
 `RATTLE_COMPILER=guarded` before running these Python commands. This invokes
 `rattlec build --strict` without the upstream workspace. A compiler or worker
 failure aborts the run. There is no fallback. The dedicated
-[workflow](../.github/workflows/rattle.yml) tests the official compiler.
+[workflow](../.github/workflows/rattle.yml) runs the same tests with both compilers.
+To reproduce the guarded half, keep the checker PATH and Python settings above
+and run in an activated virtual environment.
+
+```sh
+python3 -m pip install git+https://github.com/ANRGUSC/rattlec.git@62f67bf402c0b71d0a179f10e79082ab59daa78b
+export RATTLE_COMPILER=guarded
+python3 rattle/check.py
+python3 rattle/mailbox.py
+```
+
+With both compilers prepared, run `python3 rattle/compare_guards.py`.
+It tightens the mailbox precondition so the very first send violates it.
+The unproved executable emits a successor. The guarded executable must stop
+with a precondition diagnostic. This distinction matters during exploration
+because accepting an invalid successor can change the graph and its verdicts.
 
 ## What the checks mean
 

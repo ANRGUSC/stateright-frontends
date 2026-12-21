@@ -33,3 +33,19 @@ jobs:
           export PYTHONPATH="$PWD/python"
           python3 rattle/check.py
           python3 rattle/mailbox.py
+      - uses: actions/checkout@v6
+        with:
+          repository: ANRGUSC/rattlec
+          ref: 62f67bf402c0b71d0a179f10e79082ab59daa78b
+          path: preview-compiler
+          persist-credentials: false
+      - name: Repeat with guarded workers and exercise a violated precondition
+        run: |
+          python3 -m venv "$RUNNER_TEMP/preview"
+          source "$RUNNER_TEMP/preview/bin/activate"
+          python3 -m pip install ./preview-compiler
+          export PATH="$PWD/engine/target/debug:$PWD/engine-upstream/target/debug:$PATH"
+          export PYTHONPATH="$PWD/python" RATTLE_COMPILER=guarded
+          python3 rattle/check.py
+          python3 rattle/mailbox.py
+          python3 rattle/compare_guards.py
