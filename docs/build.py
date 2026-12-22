@@ -241,7 +241,7 @@ def rattle_page():
         "API as the other frontends. It is an experimental source-checkout "
         "integration with its own examples and conformance tests."
     )
-    body += md("[Case study · How a fully written HTTP response disappeared](rattle/case-studies/rattle-http1/index.html)")
+    body += md("[Case study · How a fully written HTTP response disappeared in a Rattle implementation](rattle/case-studies/rattle-http1/index.html)")
     body += local("rattle/README.md")
     body += md("## Inspect the channel transition function")
     body += code("rust", read("rattle/channel.rt"))
