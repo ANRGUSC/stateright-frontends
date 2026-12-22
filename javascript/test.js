@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
 import {
   Model,
   atom,
@@ -131,5 +132,51 @@ test("reject failed and interrupted asynchronous transitions", async () => {
   await assert.rejects(
     new Model([0], () => new Promise(() => {})).check([p], { timeout: 200 }),
     /engine exited during a transition/,
+  );
+});
+test("interrupt an asynchronous transition that hangs during replay", async () => {
+  const rows = (s) => (s < 2 ? [{ action: "add", to: s + 1 }] : []);
+  // Engines may expand a state more than once, so watch for replay itself.
+  const hangsOnReplay = (onHang = () => {}) => {
+    let replaying = false;
+    class Watched extends Model {
+      replayAsync(...args) {
+        replaying = true;
+        return super.replayAsync(...args);
+      }
+    }
+    return new Watched([0], async (s) => {
+      if (!replaying) return rows(s);
+      onHang();
+      return new Promise(() => {});
+    });
+  };
+  const p = reachable("two", (s) => s === 2);
+  const abort = new AbortController();
+  await assert.rejects(
+    hangsOnReplay(() => setTimeout(() => abort.abort(), 20)).check([p], {
+      signal: abort.signal,
+    }),
+    { name: "AbortError", code: "ABORT_ERR" },
+  );
+  await assert.rejects(
+    hangsOnReplay().check([p], { timeout: 1000 }),
+    /replay timed out/,
+  );
+
+  const m = new Model([0], async (s) => rows(s));
+  const { results } = await m.check([p], { timeout: 60000 });
+  const { trace } = results[0];
+  const { signal } = new AbortController();
+  await m.replayAsync(trace, "Terminal", { signal, timeout: 60000 });
+  assert.equal(getEventListeners(signal, "abort").length, 0);
+  await assert.rejects(
+    m.replayAsync(trace, "Terminal", { signal: AbortSignal.abort() }),
+    { name: "AbortError" },
+  );
+  const stuck = new Model([0], () => new Promise(() => {}));
+  await assert.rejects(
+    stuck.replayAsync(trace, "Terminal", { timeout: 20 }),
+    /replay timed out/,
   );
 });
