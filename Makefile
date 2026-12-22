@@ -112,6 +112,10 @@ benchmark: examples
 
 ci: check unit conformance sanitize
 
+.PHONY: react
+react: engines
+	cd examples/react && npm ci --no-audit --no-fund && npm test
+
 .PHONY: labs lessons exhaustive randomized tlc
 labs: engines $(GSON)
 	mkdir -p bin

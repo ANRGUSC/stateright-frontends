@@ -287,7 +287,7 @@ def home():
 
 
 nav = [
-    ("Learn", ["install", "guide", "backends", "replay", "raft"]),
+    ("Learn", ["install", "guide", "backends", "replay", "raft", "react"]),
     ("Languages", [*LANGUAGES, "rattle"]),
     ("Faults and contracts", ["discovery", "faults", "histories", "raftfaults", "prepare-vote"]),
     ("Reference", ["testing", "performance", "wire", "troubleshooting"]),
@@ -381,6 +381,7 @@ if __name__ == "__main__":
     )
     for slug, title, file in [
         ("raft", "Raft rolling upgrade", "go/examples/raft/README.md"),
+        ("react", "React stale response", "examples/react/README.md"),
         ("discovery", "Choosing properties", "docs/discovery.md"),
         ("faults", "Fault campaigns", "docs/faults.md"),
         ("histories", "Client histories", "docs/histories.md"),
@@ -390,7 +391,7 @@ if __name__ == "__main__":
         ("performance", "Time and memory", "benchmarks/README.md"),
         ("wire", "Wire protocol", "PROTOCOL.md"),
     ]:
-        add(slug, title, local(file), "Case study" if slug == "raft" else "Reference")
+        add(slug, title, local(file), "Case study" if slug in ("raft", "react") else "Reference")
     language_pages()
     rattle_page()
     examples()

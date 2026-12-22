@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Model, atom, ctlStar, invariant, reachable } from "@anrgusc/stateright";
+import {
+  Model,
+  atom,
+  ctlStar,
+  invariant,
+  ltl,
+  reachable,
+} from "@anrgusc/stateright";
 
 for (const backend of ["stateright", "stateright-tl"])
   test(backend + " parallel edges and structural keys", async () => {
@@ -67,3 +74,62 @@ for (const backend of ["stateright", "stateright-tl"])
     );
     assert.throws(() => ctlStar("bad", a.exists(), []), /fairness/);
   });
+
+for (const backend of ["stateright", "stateright-tl"])
+  test(backend + " asynchronous transitions match synchronous ones", async () => {
+    const rows = (s) =>
+      s < 3
+        ? [
+            { action: "stay", to: s },
+            { action: "add", to: s + 1 },
+          ]
+        : [];
+    let active = 0,
+      overlapped = false;
+    const slow = new Model([0], async (s) => {
+      overlapped ||= active > 0;
+      active++;
+      await new Promise((done) => setTimeout(done, 1));
+      active--;
+      return rows(s);
+    });
+    const props = [
+      reachable("two", (s) => s === 2),
+      invariant("small", (s) => s < 3),
+      ltl("finishes", atom("done", (s) => s === 3).eventually()),
+    ];
+    const r = await slow.check(props, { backend });
+    assert.deepEqual(r, await new Model([0], rows).check(props, { backend }));
+    assert.deepEqual(
+      r.results.map((x) => x.verdict),
+      ["Witness", "Violated", "Violated"],
+    );
+    assert.equal(overlapped, false);
+    const t = r.results[0].trace;
+    await slow.replayAsync(t, r.mode);
+    assert.throws(() => slow.replay(t, r.mode), /use replayAsync/);
+    t.prefix[0].slot ^= 1;
+    await assert.rejects(slow.replayAsync(t, r.mode), /invalid slot/);
+  });
+test("reject failed and interrupted asynchronous transitions", async () => {
+  const p = invariant("ok", () => true);
+  await assert.rejects(
+    new Model([0], async () => {
+      throw new Error("broken later");
+    }).check([p]),
+    /broken later/,
+  );
+  await assert.rejects(new Model([0], async () => 1).check([p]), TypeError);
+  const abort = new AbortController();
+  const stuck = new Model([0], () => {
+    setTimeout(() => abort.abort(), 20);
+    return new Promise(() => {});
+  });
+  await assert.rejects(stuck.check([p], { signal: abort.signal }), {
+    name: "AbortError",
+  });
+  await assert.rejects(
+    new Model([0], () => new Promise(() => {})).check([p], { timeout: 200 }),
+    /engine exited during a transition/,
+  );
+});
