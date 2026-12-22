@@ -44,6 +44,10 @@ The [Rattle frontend guide](../rattle/README.md) covers the experimental native-
 
 On the searchable site, select Rattle under Languages for the dedicated walkthrough.
 
+## TLA+ specifications
+
+The [TLA+ frontend](../tla/README.md) checks existing `.tla` and `.cfg` files with Stateright-TL and answers CTL* queries about them. It is a standalone command and is not part of the lab suite.
+
 ## Build the offline site
 
 From the root, install `python3 -m pip install -r docs/requirements.txt` into a virtual environment. Run `make docs` and open site/index.html. With Playwright and a Chrome installation, `python3 tests/site.py` tests mobile and desktop layout, search, navigation and replay. The build derives source excerpts from the runnable labs, verifies fresh sample traces against expected verdicts, and checks internal file links. GitHub Actions uploads the offline ZIP. The Pages job publishes only from a public main branch when GitHub Pages is configured for GitHub Actions.
