@@ -23,6 +23,7 @@ export interface Transition<S> {
   action: string;
   to: S;
 }
+export type Transitions<S> = Iterable<Transition<S>>;
 export interface Hop<S> extends Transition<S> {
   slot: number;
 }
@@ -95,9 +96,11 @@ export function ltl<S>(
 export class Model<S> {
   constructor(
     initial: Iterable<S>,
-    next: (s: S) => Iterable<Transition<S>>,
+    next: (s: S) => Transitions<S> | PromiseLike<Transitions<S>>,
     key?: (s: S) => unknown,
   );
+  /** Throws if `next` returns a promise. Use replayAsync for those models. */
   replay(trace: Trace<S>, mode?: Mode): void;
+  replayAsync(trace: Trace<S>, mode?: Mode): Promise<void>;
   check(props: Property<S>[], options?: Options): Promise<Report<S>>;
 }

@@ -32,6 +32,8 @@ jobs:
           npm install -g typescript@5.9.3
       - name: Test adapters, clients, comparisons, Raft and sanitizers
         run: make ci
+      - name: Model-check a mounted React component
+        run: make react
       - name: Exhaustive comparisons, randomized oracle, malformed inputs and TLC
         run: make exhaustive randomized faults tlc
       - name: Smoke test independent installations

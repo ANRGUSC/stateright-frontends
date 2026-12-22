@@ -34,11 +34,32 @@ for (const r of report.results) {
 }
 ```
 
-`check` returns a Promise. Transition and predicate callbacks are synchronous. Each transition has an action string and a target. The optional third `Model` argument maps snapshots to stable keys. Map equality on objects is referential, so supply a canonical primitive key for newly allocated equivalent objects. Never mutate interned states.
+`check` returns a Promise. Predicate callbacks are synchronous. Each transition has an action string and a target. The optional third `Model` argument maps snapshots to stable keys. Map equality on objects is referential, so supply a canonical primitive key for newly allocated equivalent objects. Never mutate interned states.
 
 Direct properties are `invariant`, `reachable` and `alwaysReachable`. Build LTL with `not`, `and`, `or`, `implies`, `next`, `always`, `eventually`, `until`, `weakUntil`, `release` and `leadsTo`. Add any number of `weak(step)` or `strong(step)` arguments to `ltl`, subject to the selected backend's limits.
 
-Options include `backend`, `mode`, `engine`, a [limits object](../PROTOCOL.md#wire-contract), an AbortSignal in `signal` and a process `timeout` in milliseconds. Callbacks must terminate independently. Failed checks reject the Promise. Check `reason` on Inconclusive results. Traces contain concrete snapshots, so use JSON serialization only for states that round-trip through JSON.
+Options include `backend`, `mode`, `engine`, a [limits object](../PROTOCOL.md#wire-contract), an AbortSignal in `signal` and a process `timeout` in milliseconds. Synchronous callbacks must terminate independently. Failed checks reject the Promise. Check `reason` on Inconclusive results. Traces contain concrete snapshots, so use JSON serialization only for states that round-trip through JSON.
+
+## Asynchronous transitions
+
+The v0.4.0 release predates asynchronous transitions and `replayAsync`. Until the next release, install the JavaScript client from the current source checkout.
+
+The transition callback may return a promise for its array. Use this to drive promise-based code. Resolve each response explicitly so that its timing is a choice in the model.
+
+```js
+const m = new Model([start], async s => {
+  const row = []
+  for (const action of enabled(s)) row.push({ action, to: await run(s, action) })
+  return row
+})
+const report = await m.check(properties)
+for (const { trace } of report.results)
+  if (trace) await m.replayAsync(trace, report.mode)
+```
+
+Here `start`, `enabled`, `run` and `properties` come from your harness. The client awaits one transition callback at a time, including during replay. `replay` remains synchronous and throws if the callback returns a promise. A rejected promise rejects the check. During exploration, `signal` and `timeout` also interrupt a pending callback, although the work it started may continue. The final trace replay has no such limit, so each callback must settle.
+
+The [React example](../examples/react/README.md) checks a mounted component this way and finds a stale response that overwrites newer data.
 
 ## Compare the engines
 

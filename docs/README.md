@@ -30,6 +30,10 @@ With the executables on PATH, try `python3 python/lab.py commit both 0`. Change 
 | framing | What does the real CRC implementation reject? |
 | repair | Can retrying a write apply it twice? |
 
+## React components
+
+The [React example](../examples/react/README.md) uses the JavaScript client to check a mounted component. It finds a slow response that overwrites newer data and verifies the fix.
+
 ## Rattle examples
 
 The [Rattle frontend guide](../rattle/README.md) covers the experimental native-worker adapter with the official unproved compiler or optional rattlec. The six-language eight-lab suite above is unchanged. Rattle has its own two examples and compiler-mode comparison:

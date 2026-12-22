@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept promise-returning transitions in the JavaScript and TypeScript client and add `Model.replayAsync`. Synchronous models and `replay` are unchanged.
+- Add a [React example](examples/react/README.md) that finds a stale response in a mounted component and verifies the fix.
 - Add an experimental [TLA+ frontend](tla/README.md) that checks `.tla` specifications with Stateright-TL, including CTL* queries under the specification's own fairness.
 
 ## 0.4.0
