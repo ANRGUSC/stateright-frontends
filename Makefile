@@ -151,3 +151,14 @@ verify: ci exhaustive randomized faults tlc
 .PHONY: docs
 docs: engines
 	python3 docs/build.py
+
+# TLA+ frontend. It builds separately from the engines.
+.PHONY: tla tla-check tla-tlc
+tla:
+	cargo build --locked --release --manifest-path tla/Cargo.toml
+tla-check:
+	cargo fmt --manifest-path tla/Cargo.toml --check
+	cargo clippy --locked --release --all-targets --manifest-path tla/Cargo.toml -- -D warnings
+	cargo test --locked --release --manifest-path tla/Cargo.toml
+tla-tlc: tla $(TLC_JAR)
+	python3 tla/tests/compare_tlc.py tla/target/release/stateright-tla "$(TLC_JAR)" 100

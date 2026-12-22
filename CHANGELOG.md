@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add an experimental [TLA+ frontend](tla/README.md) that checks `.tla` specifications with Stateright-TL, including CTL* queries under the specification's own fairness.
+
 ## 0.4.0
 
 - Bundle the released Stateright-TL v0.4 backend with nested CTL and CTL* through the `ctlstar` engine query (state predicates only; no query-level fairness). Keep original Stateright as a separate backend.

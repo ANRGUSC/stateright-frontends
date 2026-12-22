@@ -10,6 +10,8 @@ Read the [Go](https://anrgusc.github.io/stateright-frontends/go.html), [C](https
 
 The six general-purpose client libraries include Go, C, C++, Java, Python and JavaScript/TypeScript. The [experimental Rattle frontend](rattle/README.md) runs explicit Rattle transition functions as native workers through the Python client and supports both checkers. Use the official `rattle build --unproved` compiler or the optional [rattlec](https://github.com/ANRGUSC/rattlec) guarded preview. Neither mode produces a Rattle proof.
 
+Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.md) checks it with Stateright-TL as it stands. It adds branching-time queries that TLC cannot express, such as whether recovery always remains possible.
+
 ## Start with one library
 
 From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. These commands install locally into Cargo's bin directory.
