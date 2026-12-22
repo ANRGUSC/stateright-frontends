@@ -241,6 +241,7 @@ def rattle_page():
         "API as the other frontends. It is an experimental source-checkout "
         "integration with its own examples and conformance tests."
     )
+    body += md("[Case study · How a fully written HTTP response disappeared](rattle/case-studies/rattle-http1/index.html)")
     body += local("rattle/README.md")
     body += md("## Inspect the channel transition function")
     body += code("rust", read("rattle/channel.rt"))
@@ -341,6 +342,9 @@ def render():
         + "\n"
         + HtmlFormatter(style="friendly").get_style_defs(".codehilite"),
     )
+    story = site / "rattle/case-studies/rattle-http1"
+    story.mkdir(parents=True, exist_ok=True)
+    shutil.copy2("docs/rattle-http1.html", story / "index.html")
     shutil.copy2("docs/ui.js", site)
     shutil.copy2("LICENSE", site / "LICENSE.txt")
     write("search.js", "const entries = " + json.dumps(search))

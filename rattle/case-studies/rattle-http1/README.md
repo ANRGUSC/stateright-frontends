@@ -1,5 +1,7 @@
 # Case study: rattle-http1
 
+[Read the illustrated case study and replay the counterexample](https://anrgusc.github.io/stateright-frontends/rattle/case-studies/rattle-http1/)
+
 **Target:** [mikekelly/rattle-http1](https://github.com/mikekelly/rattle-http1) at `035478dda4948a3703af4dfe3f744a85e7e7af43`: third-party HTTP/1.1 client and server engines that do no I/O, with every public function proved equal to an AnTT model of RFC 9112. MIT licensed. Its source is fetched, not copied here.
 **Method:** the real `Client` and `Server` joined by a model of one TCP connection, checked with the [Rattle frontend](../../README.md) in this repository (Stateright and Stateright-TL agree on every verdict), then run over real loopback sockets.
 

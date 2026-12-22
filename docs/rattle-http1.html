@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How a fully written HTTP response disappeared · ANRG USC</title>
+<meta name="description" content="A Rattle case study in the limits of local proofs. Replay the nine steps that turned an HTTP 400 into a write error.">
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#faf9f5;color:#172e40;font:19px/1.66 Georgia,serif}main,nav{width:min(92%,740px);margin:auto}
+nav,figure,aside,table,small,button,footer,.tag{font:16px/1.5 system-ui,sans-serif}nav{display:flex;justify-content:space-between;border-bottom:1px solid #bbc8c9;padding:20px 0;margin-bottom:52px;flex-wrap:wrap}
+a{color:#006963;text-underline-offset:3px}h1,h2,h3{line-height:1.09;letter-spacing:-.035em}h1{font-size:clamp(40px,7vw,69px);margin:14px 0}h2{font-size:clamp(30px,5vw,40px);margin:55px 0 20px}h3{font:700 21px system-ui;letter-spacing:0}
+.tag{font-size:13px;letter-spacing:.13em;font-weight:750;color:#006963;text-transform:uppercase}
+aside,figure{padding:clamp(14px,3vw,27px);margin:30px 0;background:white;border:1px solid #ced8d6;border-radius:12px}aside{background:#e2f2ed;font-size:18px;border-left:5px solid #00756b}
+code,pre{font: .87em/1.6 monospace;overflow-wrap:anywhere}pre{background:#142f43;color:white;padding:18px;white-space:pre-wrap;border-radius:8px}
+figcaption,footer{margin-top:18px;color:#475c68}footer{border-top:1px solid #bbc8c9;padding:26px 0 65px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}.box,.wide{background:#def2ed;padding:12px 5px;border-radius:6px}.wide{grid-column:1/-1;background:#edf0f4}.dark{background:#18384c;color:white}.bad{color:#a53622}.good{color:#006963}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:10px 5px;text-align:left;border-bottom:1px solid #d6dedc}th{font-weight:650}
+button{background:#16394e;color:white;border:0;border-radius:6px;padding:8px 13px;cursor:pointer}button:disabled{opacity:.45}input{width:100%;accent-color:#006963}#event{min-height:5em}#bar{display:flex;background:#dce2e4;height:28px;border-radius:5px;overflow:hidden;margin:12px 0}#read{background:#007469}#pending{background:#eaa340}
+@media(max-width:540px){table,figure,nav{font-size:14px}body{font-size:18px}#event{min-height:7em}}
+</style></head><body>
+<nav><a href="../../../index.html">ANRG USC / Stateright Frontends</a><a href="../../../rattle.html">Rattle guide ↗</a></nav>
+<main><div class="tag">Field notes &nbsp; / &nbsp; Distributed systems</div>
+<h1>How a fully written HTTP response disappeared</h1>
+<small>Bhaskar Krishnamachari · USC · December 21, 2026</small>
+<aside><b>TL;DR &nbsp; AnTT proofs alone aren’t enough to establish the correctness of a distributed Rattle program.</b> In one loopback experiment the server wrote the complete HTTP error response 300 times. The client got it once. The proofs cover the HTTP engines. What happened next depended on how two socket loops interpreted a close and a failed write. We changed the server’s shutdown sequence, left both engines alone, and got 300 responses in 300 trials.</aside>
+<p>Imagine uploading a file that’s too large. The server can tell from the headers. It sends back <b>413 Content Too Large</b> while you’re still uploading. What should your application tell you?</p>
+<p>In our experiment, curl could tell you the file was too large. A Python program using <code>http.client</code> got a connection error instead. That difference matters. One answer tells you to change the request. The other might persuade you to try the very same upload again.</p>
+<p>We came to this problem by asking a question about proofs. If we take an HTTP client and server whose public operations have been proved against formal models, connect them to each other and let them run, what can we say about the conversation?</p>
+<h2>What the proofs buy us</h2>
+<p>We studied Mike Kelly’s <a href="https://github.com/mikekelly/rattle-http1/tree/035478dda4948a3703af4dfe3f744a85e7e7af43">rattle-http1 at revision 035478d</a>. Its design makes the question unusually clean. The client and server are protocol engines. They consume bytes, change state and tell the caller what to do. Neither opens a socket.</p>
+<p>The project reports proofs that each public function agrees with its AnTT model of HTTP/1.1 behavior. Think of giving a function and its mathematical specification the same state and input. The proof relates the results for all inputs covered by the theorem. That’s a much stronger statement about that operation than we could get from a collection of passing examples.</p>
+<figure><div class="tag">01 &nbsp; Where the proofs end</div><br>
+<div class="grid"><div class="box"><b>Client engine</b><br>Rattle ↔ AnTT</div><div class="box"><b>Server engine</b><br>Rattle ↔ AnTT</div>
+<div>↕ bytes &amp; actions</div><div>↕ bytes &amp; actions</div>
+<div class="wide"><b>Client loop</b> &nbsp; · &nbsp; What if a write fails?<br><b>Server loop</b> &nbsp; · &nbsp; What does Close mean?</div>
+<div class="wide dark">TCP &nbsp; · &nbsp; Request bytes →<br>← Response bytes &nbsp; · &nbsp; Reset timing</div></div>
+<figcaption>Green marks the two components with reported proofs. To ask whether a response reaches the application, we need to include everything below them as well.</figcaption></figure>
+<p>Consider the server refusing a request. It reports <code>Fail</code>, offers the error response through <code>Write</code>, and signals <code>Close</code> once the caller has written the response. A theorem tying <code>Close</code> to an empty output queue can hold exactly. The queue it talks about lives at the server. The response we care about lives at the client.</p>
+<p>Between those two facts sit the operating systems, the network and two pieces of application code. In particular, TCP carries two streams. The server can finish its stream while the client still has thousands of bytes left to send. A single action called <code>Close</code> leaves the integrator to decide what to do with that other stream.</p>
+<h2>What we built</h2>
+<p>We used the <a href="../../../rattle.html">Rattle frontend for Stateright</a> to put both actual protocol engines inside one executable experiment. We wrote a small model of the connection and the calling code around them. This let us control the order in which reads, writes, shutdowns and resets occur without having to coax a real kernel into a particular schedule.</p>
+<figure><div class="tag">02 &nbsp; One turn of the model checker</div><br><div class="grid">
+<div class="wide dark">Start from a saved state<br>Stream offsets · socket flags · engine phases</div>
+<div class="wide">↓ &nbsp; Rebuild both engines through their public APIs</div>
+<div class="box">Try a client step<br>e.g. read 48 bytes</div><div class="box">Try a server step<br>e.g. close the socket</div>
+<div class="wide">Also try enabled transport events, such as reset arrival</div>
+<div class="wide dark">Check each successor · Explore unseen states ↺</div></div>
+<figcaption>Each choice starts from the same state. A read before a close and a close before a read can lead to different outcomes. The checker follows both when both are enabled.</figcaption></figure>
+<p>The engineering challenge was how to save a state. We wanted to revisit a point in the conversation without copying opaque engine internals. For fixed request and response contents, we can record how far each stream has advanced. We distinguish bytes read from the socket from bytes actually fed to the engine. During shutdown the server may discard input, so these counts can diverge.</p>
+<p>The Rattle worker reconstructs the engines from those positions and flags, checks agreement with the live step and supplies successor states to a Python driver. The driver asks both Stateright and Stateright-TL to explore the model and replays returned traces. The two backends agreed on every verdict. They share the same transition model, so agreement cannot rule out a mistake in that model.</p>
+<p>We asked four questions. The distinctions between them turned out to be crucial.</p>
+<table><tr><th>Question</th><th>What counts as evidence?</th></tr>
+<tr><td>Can a fully written answer be lost?</td><td>One reachable bad state refutes safety.</td></tr>
+<tr><td>Does the client eventually finish?</td><td>Every modeled execution must eventually reach a terminal phase, including failure.</td></tr>
+<tr><td>Do both sockets eventually close?</td><td>Every execution must eventually close both ends.</td></tr>
+<tr><td>Can the client receive an answer?</td><td>One successful execution suffices.</td></tr></table>
+<p>Here is the first check in equivalent pseudocode. The last line distinguishes a client that has given up from one that simply hasn’t finished reading yet.</p>
+<pre>lost = response_length &gt; 0
+   and server_written == response_length
+   and client_phase in {Failed, Closed}
+
+invariant: never lost</pre>
+<p>A system can finish every time, close both sockets every time and sometimes deliver an answer, yet still fail this invariant. That is precisely what happened.</p>
+<h2>The missing 94 bytes</h2>
+<p>Here’s my favorite counterexample. The client posts a 200-byte body with the wrong <code>Host</code>. Each direction has a 96-byte buffer. The checker can move a 48-byte chunk or everything that fits, taking less if necessary. For this case it explored 150 states and 329 transitions. It took just nine steps to show what could go wrong.</p>
+<figure><div class="tag">03 &nbsp; Replay the recorded counterexample</div>
+<h3 id="step">9 / 9 · Client write fails</h3>
+<div id="event" aria-live="polite">The client stops with 94 response bytes still unread.</div>
+<b>Response · server → client</b><div id="bar"><div id="read" style="width:33.8%"></div><div id="pending" style="width:66.2%"></div></div>
+<div id="counts">48 read · 94 unread · 0 unwritten</div>
+<p id="upload"></p>
+<input type="range" min="0" max="9" value="9" aria-label="Trace step">
+<div style="display:flex;justify-content:space-between"><button id="prev">← Back</button><button id="start">Restart</button><button id="next">Next →</button></div>
+<figcaption>Teal shows bytes read by the client, amber shows written but unread bytes, and gray shows bytes the server has yet to write. Move the slider to see how the two streams interact.</figcaption></figure>
+<script>
+const rows=[
+["Connection open","The client has a request to send. The bar tracks the eventual 142-byte reply.",0,0,0],
+["Client writes","The first 96 request bytes fill the server’s receive buffer.",96,0,0],
+["Server reads","The server reads 96 bytes, detects the wrong Host and queues a 142-byte HTTP 400. It needs no more input.",96,0,0],
+["Client writes again","Another 48 request bytes arrive. They sit unread at the server.",144,0,0],
+["Server writes","The first 48 response bytes travel in the opposite direction.",144,48,0],
+["Client reads","Reading 48 bytes frees enough space for the rest of the response. The client still has upload data to send.",144,48,48],
+["Server finishes writing","All 142 response bytes have been written. The client has read only 48. The server still has unread request data.",144,142,48],
+["Server closes","Closing with 48 request bytes unread triggers a reset. The reset is in flight.",144,142,48],
+["Reset arrives","This model keeps every unread response byte. The next upload write will fail.",144,142,48],
+["Client write fails","The caller treats the failed write as the end of the exchange. It abandons 94 readable bytes. The client never delivers the 400.",144,142,48]]
+const el=id=>document.getElementById(id), slider=document.querySelector("input")
+function show(i){
+ slider.value=i
+ const [title,detail,a,t,u]=rows[i]
+ el("step").textContent=i+" / 9 · "+title
+ el("event").textContent=detail
+ el("read").style.width=u/142*100+"%"
+ el("pending").style.width=(t-u)/142*100+"%"
+ el("counts").textContent=u+" read · "+(t-u)+" unread · "+(142-t)+" unwritten"
+ el("upload").textContent="Request → "+a+" bytes sent, including headers"
+ el("prev").disabled=i===0
+ el("next").disabled=i===9
+}
+slider.oninput=()=>show(+slider.value)
+el("prev").onclick=()=>show(+slider.value-1)
+el("next").onclick=()=>show(+slider.value+1)
+el("start").onclick=()=>show(0)
+show(9)
+</script>
+<p>Pause at step six. The server has finished writing. At step eight the reset has arrived, yet <em>every remaining response byte is still available</em>. The decisive event is step nine. The caller takes a failure on the write side as a reason to stop reading.</p>
+<p>There is a second way to lose an answer. <a href="https://www.rfc-editor.org/rfc/rfc9112.html#section-9.6">RFC 9112 §9.6</a> warns that a reset can erase unread response data. We included that possibility as a switch. In that world even a diligent client may be too late. We did not observe that erasure on Linux in these experiments.</p>
+<h2>How often did the model find a failure?</h2>
+<p>We crossed four request scenarios with three binary choices. Does the server close immediately or drain first? Does the client keep reading after a failed write? Does a reset discard unread data? That gives 32 configurations. Each cell below counts configurations with at least one losing schedule out of four combinations of client and reset behavior.</p>
+<table><tr><th>Request</th><th>Immediate close</th><th>Staged close</th></tr>
+<tr><td>Valid, 40-byte body</td><td>0 / 4</td><td>0 / 4</td></tr>
+<tr><td>Wrong Host, 40-byte body</td><td class="bad">2 / 4</td><td>0 / 4</td></tr>
+<tr><td>Wrong Host, 200-byte body</td><td class="bad">3 / 4</td><td>0 / 4</td></tr>
+<tr><td>Valid, then two stray bytes</td><td class="bad">2 / 4</td><td>0 / 4</td></tr>
+<tr><th>Total with loss</th><th class="bad">7 / 16</th><th class="good">0 / 16</th></tr></table>
+<p>The two small-body failures require the reset to discard data. The large upload adds a third failure, the one in the replay. And the last row shows why the underlying problem extends beyond error responses. A peer that sends extra bytes after a valid request can leave unread input behind and put even a <b>200 OK</b> at risk under the discard assumption. That last result is a model prediction only.</p>
+<p>Seven out of sixteen is a count of scenarios. It tells us nothing about the probability of hitting one in production. For that matter, could we even make the failure occur on a real socket?</p>
+<h2>Taking the model to loopback</h2>
+<p>We replaced the simulated transport with real loopback TCP sockets and kept the same engines. We increased the body to 60,000 bytes, deliberately supplied the wrong Host and counted complete responses. Here’s one recorded run. In each row the server wrote the full response in all 300 trials.</p>
+<table><tr><th>Server</th><th>Client on write error</th><th>Answer received</th></tr>
+<tr><td>Close immediately</td><td>Stop</td><th class="bad">1 / 300</th></tr>
+<tr><td>Close immediately</td><td>Keep reading</td><th class="good">300 / 300</th></tr>
+<tr><td>Drain first</td><td>Stop</td><th class="good">300 / 300</th></tr>
+<tr><td>Close immediately, correct Host</td><td>Stop</td><th>300 / 300</th></tr></table>
+<p>In the first row we counted 297 broken pipes, two connection resets and one HTTP 400. Across three runs, the number of 400s ranged from zero to three per 300 trials. The last row is a control. When the server accepts the request, it consumes the body and the client gets a 200.</p>
+<p>Changing just the client recovered the answer in this experiment. Changing just the server also worked. The model explains why I prefer the server change. It addresses the cause of the reset even when the receiving system might discard data.</p>
+<h3>What would an ordinary HTTP client see?</h3>
+<p>We then replaced our client with Python’s <code>http.client</code> and curl. Both received all 30 error responses in the 60,000-byte case even with immediate close. So we tried a different early refusal, a 10,000,000-byte upload with the correct Host. For curl we explicitly disabled <code>Expect: 100-continue</code> so the upload could start immediately.</p>
+<table><tr><th>10 MB upload</th><th>Python</th><th>curl</th></tr>
+<tr><td>Immediate close</td><td class="bad">0 / 30 got 413</td><td>30 / 30 got 413</td></tr>
+<tr><td>Staged close</td><td class="good">30 / 30 got 413</td><td>30 / 30 got 413</td></tr></table>
+<p>In the checked-in run Python raised <code>ConnectionResetError</code> all 30 times with immediate close. In other runs we also saw broken pipes. These outcomes describe the tested programs and timing. They don’t establish how every version of either library handles every early response.</p>
+<h2>Give the two directions different endings</h2>
+<figure><div class="tag">04 &nbsp; Server shutdown after the last write</div><br>
+<div class="grid"><div class="wide dark">HTTP engine signals Close</div>
+<div class="box" style="background:#fbe7df"><b>Immediate</b><br>Close both directions<br>↓<br>Unread request data<br>↓<br><b class="bad">Possible reset</b></div>
+<div class="box"><b>Staged</b><br>Shut down writes<br>↓<br>Read and discard<br>↓<br><b class="good">Close at EOF</b></div></div>
+<figcaption>The server has no more HTTP work to do. It can still have transport work to do. A real implementation also needs a deadline for the drain.</figcaption></figure>
+<p>The smallest change is to spell out the caller’s obligations. After writing the reply, shut down the socket’s write half. That tells the peer no more response bytes are coming. Keep reading and discarding the remaining request until the peer finishes or a deadline expires, then close. Here “lingering” means this explicit sequence of operations.</p>
+<p>On the client side, stop sending when a write fails, but keep feeding incoming bytes to the HTTP engine while they’re available. Signal end of input when reading actually ends. A write error by itself tells you very little about how much useful data is waiting in the other direction.</p>
+<p>A stronger interface could make the distinction explicit. The server could issue <code>CloseWrite</code> first and reserve <code>Close</code> for the end of draining. The client could accept a write-failure event that abandons unsent output while preserving the response parser. This would change the specification and require revisiting theorems about when <code>Close</code> occurs. We tested the caller-side change only. We <a href="https://github.com/mikekelly/rattle-http1/issues/1">shared both proposals upstream</a>.</p>
+<h2>What would it take to prove delivery?</h2>
+<p>The TCP hazard itself is in the HTTP standard. What surprised me was how readily we could reproduce it with a pair of engines supported by extensive formal proofs, and how little code outside those proofs it took to change the result.</p>
+<p>The upstream project explicitly excludes socket delivery from its claims. We found no contradiction in its theorems. The gap we identified at the studied revision was that an integrator could follow the engine actions literally without learning when to drain input or how to handle a failed write.</p>
+<p>I would start a system-level proof by writing down the assumptions that make delivery possible. Which shutdown sequences does the caller follow? Can unread data disappear on reset? Will the peer eventually stop sending? Under what conditions do pending reads make progress? Then I’d state the desired property over the <em>combined</em> client, server and transport. The component proofs could justify individual steps in that argument.</p>
+<p>For example, our staged model assumes the client eventually closes. An actual server cannot wait forever for an uncooperative peer. Adding a timeout introduces a new execution in which the deadline wins. A delivery guarantee would have to account for that execution too.</p>
+<p>That’s why I want both tools. AnTT lets us ask whether a function implements its specification. Model checking let us ask whether those specifications, the caller’s choices and the transport rules together imply what the user expects. In this case, the most useful thing the checker gave us was a very short explanation of how the answer could be no.</p>
+<h2>Reproduce the study</h2>
+<p>The <a href="https://github.com/ANRGUSC/stateright-frontends/tree/7d091f4011b9f6506767e7ea60b009093407928e/rattle/case-studies/rattle-http1">case study README</a> pins the source revisions and gives the build commands. We used <code>rattlec</code> rather than Anthropic’s compiler and laid out the five library crates as modules, adjusting import paths and the platform attribute. All seven upstream test files passed on this build. We read the upstream proofs but did not recheck them or certify the compilation.</p>
+<p>After building the engines and preparing the pinned checkout as described in the README, run these commands from the case study directory.</p>
+<pre>python3 run_all.py
+build/pair/pair tcp wrong 60000 0 0 300
+build/pair/pair tcp wrong 60000 0 1 300
+build/pair/pair tcp wrong 60000 1 0 300
+python3 clients.py</pre>
+<p>The two switches after the body size enable server draining and continued client reading, respectively. Compare the outcomes with the <a href="https://github.com/ANRGUSC/stateright-frontends/blob/7d091f4011b9f6506767e7ea60b009093407928e/rattle/case-studies/rattle-http1/traces.txt">recorded traces</a> and <a href="https://github.com/ANRGUSC/stateright-frontends/blob/7d091f4011b9f6506767e7ea60b009093407928e/rattle/case-studies/rattle-http1/tcp-results.txt">socket results</a>. The model covers one request per connection, small buffers and selected transfer sizes. It leaves general network failures, arbitrary timing and persistent connections outside the experiment.</p>
+<footer>Inspect the code &nbsp; <a href="https://github.com/ANRGUSC/stateright-frontends/blob/7d091f4011b9f6506767e7ea60b009093407928e/rattle/case-studies/rattle-http1/pair.rt">Connection model</a> · <a href="https://github.com/ANRGUSC/stateright-frontends/blob/7d091f4011b9f6506767e7ea60b009093407928e/rattle/case-studies/rattle-http1/h1mc.py">Properties</a> · <a href="https://github.com/ANRGUSC/stateright-frontends/blob/7d091f4011b9f6506767e7ea60b009093407928e/rattle/case-studies/rattle-http1/run_all.py">Test matrix</a> · <a href="https://github.com/ANRGUSC/stateright-frontends/blob/7d091f4011b9f6506767e7ea60b009093407928e/rattle/case-studies/rattle-http1/tcp.rt">Loopback driver</a> · <a href="https://github.com/ANRGUSC/stateright-frontends/blob/7d091f4011b9f6506767e7ea60b009093407928e/rattle/case-studies/rattle-http1/clients.py">External clients</a></footer></main></body></html>
