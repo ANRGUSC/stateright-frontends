@@ -88,3 +88,5 @@ does not extract interleavings from arbitrary Rattle code.
 
 * [rattle-raft](case-studies/rattle-raft/README.md) checks a third-party Raft library and
   replays two liveness failures and a log fork after a restart. Results are bounded.
+* [rattle-http1](case-studies/rattle-http1/README.md) checks a proved HTTP/1.1 engine and
+  replays a lost server answer when the caller closes the socket too early.
