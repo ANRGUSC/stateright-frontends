@@ -132,6 +132,7 @@ function truth(list, ...args) {
   }
   return out;
 }
+const pending = (row) => typeof row?.then === "function";
 function validateMode(mode) {
   requireValue(["Terminal", "Tlc"].includes(mode), "invalid mode");
 }
@@ -147,6 +148,25 @@ export class Model {
     );
   }
   replay(trace, mode = "Terminal") {
+    const walk = this.#walk(trace, mode);
+    let x = walk.next();
+    while (!x.done) {
+      const row = this.next(x.value);
+      if (pending(row)) {
+        // The caller gets the error below, so a later rejection is not news.
+        row.then(undefined, () => {});
+        throw new Error("next returned a promise, use replayAsync");
+      }
+      x = walk.next(row);
+    }
+  }
+  async replayAsync(trace, mode = "Terminal") {
+    const walk = this.#walk(trace, mode);
+    let x = walk.next();
+    while (!x.done) x = walk.next(await this.next(x.value));
+  }
+  // Yields each state to expand and receives its transitions.
+  *#walk(trace, mode) {
     validateMode(mode);
     const i = this.initial.findIndex(
       (x) => this.key(x) === this.key(trace.start),
@@ -156,7 +176,7 @@ export class Model {
     for (const hops of [trace.prefix, trace.cycle]) {
       const entry = this.key(s);
       for (const h of hops) {
-        const row = [...this.next(s)];
+        const row = [...(yield s)];
         if (h.slot === -1) {
           requireValue(
             h.action === "" && (mode === "Tlc" || !row.length),
@@ -238,6 +258,11 @@ export class Model {
     });
     let error;
     const closed = new Promise((resolve) => child.once("close", resolve));
+    // Lets an abort, timeout or engine crash interrupt a pending transition.
+    const stopped = closed.then(() => {
+      throw error ?? new Error("engine exited during a transition");
+    });
+    stopped.catch(() => {});
     child.on("error", (e) => {
       error = e;
     });
@@ -257,7 +282,9 @@ export class Model {
           break;
         }
         const s = state(x.expand);
-        const actions = [...this.next(s)].map(({ action, to }) => ({
+        const next = this.next(s);
+        const row = pending(next) ? await Promise.race([next, stopped]) : next;
+        const actions = [...row].map(({ action, to }) => ({
           name: label(action),
           to: intern(to),
           truth: truth(plan.step, s, action, to),
@@ -315,11 +342,13 @@ export class Model {
               !!trace.cycle.length === (kind === "ltl"),
               "invalid cycle",
             );
-            this.replay(trace, mode);
           }
           return { name, verdict, reason, trace };
         },
       );
+      // One trace at a time, since a harness may not tolerate overlapping runs.
+      for (const { trace } of results)
+        if (trace) await this.replayAsync(trace, mode);
       return { backend, mode, complete, results };
     } finally {
       lines.close();

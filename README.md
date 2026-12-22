@@ -80,6 +80,7 @@ All six general-purpose clients (and the Python client used by the Rattle adapte
 
 - [Choose a contract, faults and observations](docs/discovery.md) and [inject bounded failures](docs/faults.md).
 - [Run competing Raft elections and reads](go/examples/raftfaults/README.md) or [crash and retry prepare/vote](examples/prepare-vote/README.md).
+- [Find a stale response in a React component](examples/react/README.md) with the JavaScript client.
 - [Export histories](docs/histories.md) from recordings or Property Scout graphs and check register, session and isolation guarantees.
 - [Audit symmetry and write CTL* queries in Python](python/README.md). Use the direct recovery query for a replayable path into a trap. General CTL* failures identify a failing initial state.
 
@@ -147,6 +148,7 @@ Use Linux with Rust 1.90 (Clippy and rustfmt), Go 1.23+, GCC and G++, libjson-c-
 | `make compare` | 512 three-vertex graphs × two completion modes × eleven common properties and 21 paired Raft verdicts |
 | `make conformance` | All six clients × both checkers, two modes, exact and exhausted bounds, invalid peer tests |
 | `make unit`, `make sanitize` | Client regressions, TypeScript compilation, ASan and UBSan on C and C++ |
+| `make react` | Stale-response race and its fix in a mounted React component, on both checkers (needs npm) |
 | `make ci` | Go and Raft tests, comparisons, client suites, sanitizers, vet, formatting and Clippy |
 | `make verify` | Full Linux gate including CI, 30,720 cross-language graph pairs, 10,000 seeded graphs, 64 TLC cases and malformed inputs |
 | `make lessons` | Eight protocols and eight injected faults per frontend |

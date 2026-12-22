@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Accept promise-returning transitions in the JavaScript and TypeScript client and add `Model.replayAsync`. Synchronous models and `replay` are unchanged.
+- Add a [React example](examples/react/README.md) that finds a stale response in a mounted component and verifies the fix.
+
 ## 0.4.0
 
 - Bundle the released Stateright-TL v0.4 backend with nested CTL and CTL* through the `ctlstar` engine query (state predicates only; no query-level fairness). Keep original Stateright as a separate backend.
