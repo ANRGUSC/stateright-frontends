@@ -1,4 +1,13 @@
 //! Check TLA+ specifications with Stateright-TL. See README.md.
+/// Print a line. A closed pipe, as with `| head`, ends the run quietly.
+macro_rules! say {
+    ($($arg:tt)*) => {{
+        use std::io::Write;
+        if writeln!(std::io::stdout(), $($arg)*).is_err() {
+            std::process::exit(74);
+        }
+    }};
+}
 mod query;
 mod spec;
 
@@ -110,11 +119,11 @@ fn arguments() -> Result<Option<Args>, String> {
             "deadlock" => deadlock = false,
             "I" => include.push(value()?.into()),
             "version" => {
-                println!("stateright-tla {}", env!("CARGO_PKG_VERSION"));
+                say!("stateright-tla {}", env!("CARGO_PKG_VERSION"));
                 return Ok(None);
             }
             "help" | "h" => {
-                println!("{USAGE}");
+                say!("{USAGE}");
                 return Ok(None);
             }
             _ => return Err(format!("unknown option {arg}")),
@@ -147,7 +156,7 @@ fn main() -> ExitCode {
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(f) => {
-            println!("{}", f.text);
+            say!("{}", f.text);
             ExitCode::from(f.code)
         }
     }
@@ -179,13 +188,11 @@ fn run(args: &Args) -> Result<(), Failure> {
 }
 
 fn completed(generated: usize, distinct: usize) {
-    println!("Model checking completed. No error has been found.");
+    say!("Model checking completed. No error has been found.");
     counts(generated, distinct);
 }
 fn counts(generated: usize, distinct: usize) {
-    println!(
-        "{generated} states generated, {distinct} distinct states found, 0 states left on queue."
-    );
+    say!("{generated} states generated, {distinct} distinct states found, 0 states left on queue.");
 }
 
 /// Invariants, action properties and deadlock need no stored graph.
@@ -322,17 +329,17 @@ fn temporal(spec: &Spec, args: &Args, queries: &[(&String, Query)]) -> Result<()
         |name: &str, kind: &str, verdict: Verdict, explain: &dyn Fn(&Trace) -> String| {
             let verdict = match errors.take() {
                 Some(e) => {
-                    println!("Error: evaluation failed in {kind} {name}. {e}");
+                    say!("Error: evaluation failed in {kind} {name}. {e}");
                     code = 75;
                     return;
                 }
                 None => verdict,
             };
             match verdict {
-                Verdict::Verified => println!("Holds: {name}"),
+                Verdict::Verified => say!("Holds: {name}"),
                 Verdict::Violated(t) => {
                     assert!(g.replay(&t), "the counterexample does not replay");
-                    println!(
+                    say!(
                         "Error: {kind} {name} was violated.\n{}",
                         explain(&t).trim_end()
                     );
@@ -341,7 +348,7 @@ fn temporal(spec: &Spec, args: &Args, queries: &[(&String, Query)]) -> Result<()
                     }
                 }
                 v => {
-                    println!("Inconclusive: {name} ({v:?})");
+                    say!("Inconclusive: {name} ({v:?})");
                     if code == 0 {
                         code = 1;
                     }

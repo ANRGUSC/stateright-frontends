@@ -246,7 +246,7 @@ impl Spec {
                         "queries with VIEW, which merges states whose futures may differ",
                     ));
                 }
-                println!("Warning: temporal properties are checked on states merged by VIEW. As in TLC, the verdict is only right if merged states behave alike.");
+                say!("Warning: temporal properties are checked on states merged by VIEW. As in TLC, the verdict is only right if merged states behave alike.");
             }
         }
         // Other temporal conditions are only recorded as premises of properties.

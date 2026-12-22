@@ -113,7 +113,10 @@ fn linear_time_uses_fairness() {
     c.expect(
         &[],
         13,
-        &["Temporal property Returns was violated", "Stuttering forever"],
+        &[
+            "Temporal property Returns was violated",
+            "Stuttering forever",
+        ],
     );
 }
 
