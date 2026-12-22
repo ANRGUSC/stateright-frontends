@@ -6,6 +6,8 @@ React needs no separate frontend. A component is a JavaScript program, and the c
 
 ## Run it
 
+Run this from a current source checkout. The v0.4.0 release of the JavaScript client predates asynchronous transitions.
+
 Use Node 22.22.2 or later and put the [checkers](../../README.md#start-with-one-library) on PATH. From this directory, run the following.
 
 ```sh

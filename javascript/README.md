@@ -42,6 +42,8 @@ Options include `backend`, `mode`, `engine`, a [limits object](../PROTOCOL.md#wi
 
 ## Asynchronous transitions
 
+The v0.4.0 release predates asynchronous transitions and `replayAsync`. Until the next release, install the JavaScript client from the current source checkout.
+
 The transition callback may return a promise for its array. Use this to drive promise-based code. Resolve each response explicitly so that its timing is a choice in the model.
 
 ```js
