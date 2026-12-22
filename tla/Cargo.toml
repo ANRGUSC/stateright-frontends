@@ -6,8 +6,8 @@ edition = "2021"
 publish = false
 
 [dependencies]
-# Fair CTL* is under review in https://github.com/ANRGUSC/stateright-tl/pull/3
-stateright = { git = "https://github.com/ANRGUSC/stateright-tl", rev = "f03d558608bccf9fbad80efff8f8dc181d03fa2a", features = ["temporal"] }
+# A commit on the temporal branch that includes fair CTL*.
+stateright = { git = "https://github.com/ANRGUSC/stateright-tl", rev = "0cb2ddade5936750b36696dcf88a4063c7b735a1", features = ["temporal"] }
 # Stateright-TL pins tlx-live to 0.3.0. The tlx crates break compatibility in
 # patch releases, so pin all of them, including the two used only indirectly.
 tlx-base = "=0.3.0"

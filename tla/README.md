@@ -69,7 +69,7 @@ These stop with an error, because the alternative is a misleading answer.
 - **Parsing and evaluation belong to tlx.** An error there affects the verdict, and Stateright-TL cannot detect it. The tlx crates are pinned to 0.3.0 because Stateright-TL pins one of them. Later fixes are not included.
 - **State identity.** Without temporal properties or queries, states are identified by a 64-bit hash, so a collision could hide a state. TLC accepts the same risk. The graph used for temporal properties and queries compares the full values, unless `VIEW` says otherwise.
 - **Temporal counterexamples** are replayed through the specification before they are printed.
-- **Fair CTL\*** comes from [Stateright-TL #3](https://github.com/ANRGUSC/stateright-tl/pull/3), which is still under review.
+- **Fair CTL\*** is new in Stateright-TL. It is tested against independent oracles on small graphs, not proved. See its [documentation](https://github.com/ANRGUSC/stateright-tl/blob/temporal/docs/ctl-star.md#fairness).
 
 [compare_tlc.py](tests/compare_tlc.py) generates random specifications with random fairness. TLC decides a linear-time property, which must match this command's answer for the `PROPERTY` and for the query `A (property)`. `AG EF` answers must match a separate graph search. State counts must match TLC's. These are tests on graphs of up to six states, not a proof.
 
