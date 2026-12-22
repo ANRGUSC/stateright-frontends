@@ -1,5 +1,7 @@
 # Python 3.10+
 
+**To check existing `asyncio` code without writing a model, see [stateright.aio](../docs/asyncio.md).** It needs CPython 3.11 to 3.13 and no checker executable. The rest of this page covers explicit models.
+
 Install one [checker](../README.md#start-with-one-library). From the repository root, use a virtual environment.
 
 ```sh

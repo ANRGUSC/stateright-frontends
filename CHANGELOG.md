@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `stateright.aio` to explore finite asyncio scenarios and check liveness with optional, assumption-dependent state merging. Common properties need no engine. See [the guide](docs/asyncio.md).
 - Accept promise-returning transitions in the JavaScript and TypeScript client and add `Model.replayAsync`. An abort signal or timeout interrupts a pending transition during exploration and trace replay. Synchronous models and `replay` are unchanged.
 - Add a [React example](examples/react/README.md) that finds a stale response in a mounted component and verifies the fix.
 - Add an experimental [TLA+ frontend](tla/README.md) that checks `.tla` specifications with Stateright-TL, including CTL* queries under the specification's own fairness.

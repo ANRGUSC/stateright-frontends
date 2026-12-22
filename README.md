@@ -10,6 +10,17 @@ Read the [Go](https://anrgusc.github.io/stateright-frontends/go.html), [C](https
 
 The six general-purpose client libraries include Go, C, C++, Java, Python and JavaScript/TypeScript. The [experimental Rattle frontend](rattle/README.md) runs explicit Rattle transition functions as native workers through the Python client and supports both checkers. Use the official `rattle build --unproved` compiler or the optional [rattlec](https://github.com/ANRGUSC/rattlec) guarded preview. Neither mode produces a Rattle proof.
 
+## Python: check real asyncio code, without a model
+
+Point `stateright.aio` at existing async functions. It explores simulated I/O and timer completions. Finite scenarios use an unmerged tree by default. For endless scenarios, optional state merging assumes that matching fingerprints preserve behavior. Common properties need only Python.
+
+```python
+served = sr.ltl("bob is served again and again", bob_holds_lock.eventually().always())
+aio.verify(scenario, served, merge=True)     # In any test. Fails with a loop that repeats forever.
+```
+
+It finds two bugs that shipped in CPython's own `asyncio.Semaphore`, a starvation in 3.10.2 after exploring 9 states and a deadlock in 3.10.4. [Start here](docs/asyncio.md), or run `python3 python/asyncio_demo.py` from a checkout.
+
 Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.md) checks it with Stateright-TL as it stands. It adds branching-time queries that TLC cannot express, such as whether recovery always remains possible.
 
 ## Start with one library
