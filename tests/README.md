@@ -1,6 +1,6 @@
 # Validation and new frontend checklist
 
-All commands run from the repository root. The [CI workflow](../.github/workflows/ci.yml) installs compilers, runs `make ci`, builds packages, then runs the [installation smoke tests](install.sh) in a temporary directory. Run the latter with `mvn -f java/pom.xml install && bash tests/install.sh` after building both engines.
+All commands run from the repository root. The [CI workflow](../.github/workflows/ci.yml) installs compilers, runs `make ci`, builds packages, then runs the [installation smoke tests](install.sh) in a temporary directory. Run the latter with `mvn -f java/pom.xml install && bash tests/install.sh` after building both engines. The Java step uses an empty Maven repository unless `SMOKE_MAVEN_REPO` names one to reuse, as CI does to avoid repeated downloads.
 
 ## Shared channel contract
 

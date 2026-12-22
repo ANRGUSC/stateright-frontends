@@ -38,7 +38,7 @@ for (const r of report.results) {
 
 Direct properties are `invariant`, `reachable` and `alwaysReachable`. Build LTL with `not`, `and`, `or`, `implies`, `next`, `always`, `eventually`, `until`, `weakUntil`, `release` and `leadsTo`. Add any number of `weak(step)` or `strong(step)` arguments to `ltl`, subject to the selected backend's limits.
 
-Options include `backend`, `mode`, `engine`, a [limits object](../PROTOCOL.md#wire-contract), an AbortSignal in `signal` and a process `timeout` in milliseconds. Synchronous callbacks must terminate independently. Failed checks reject the Promise. Check `reason` on Inconclusive results. Traces contain concrete snapshots, so use JSON serialization only for states that round-trip through JSON.
+Options include `backend`, `mode`, `engine`, a [limits object](../PROTOCOL.md#wire-contract), an AbortSignal in `signal` and a `timeout` in milliseconds. Synchronous callbacks must terminate independently. Failed checks reject the Promise. Check `reason` on Inconclusive results. Traces contain concrete snapshots, so use JSON serialization only for states that round-trip through JSON.
 
 ## Asynchronous transitions
 
@@ -57,7 +57,7 @@ for (const { trace } of report.results)
   if (trace) await m.replayAsync(trace, report.mode)
 ```
 
-Here `start`, `enabled`, `run` and `properties` come from your harness. The client awaits one transition callback at a time, including during replay. `replay` remains synchronous and throws if the callback returns a promise. A rejected promise rejects the check. During exploration, `signal` and `timeout` also interrupt a pending callback, although the work it started may continue. The final trace replay has no such limit, so each callback must settle.
+Here `start`, `enabled`, `run` and `properties` come from your harness. The client awaits one transition callback at a time, including during replay. `replay` remains synchronous and throws if the callback returns a promise. A rejected promise rejects the check. `signal` and `timeout` also interrupt a pending callback, although the work it started may continue. The timeout covers exploration and the final trace replay together. `replayAsync` accepts its own `{signal, timeout}` as a third argument.
 
 The [React example](../examples/react/README.md) checks a mounted component this way and finds a stale response that overwrites newer data.
 

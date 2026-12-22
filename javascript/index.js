@@ -133,6 +133,11 @@ function truth(list, ...args) {
   return out;
 }
 const pending = (row) => typeof row?.then === "function";
+// Same shape as the error that child_process reports for an aborted signal.
+function aborted(signal) {
+  const e = new Error("The operation was aborted", { cause: signal.reason });
+  return Object.assign(e, { name: "AbortError", code: "ABORT_ERR" });
+}
 function validateMode(mode) {
   requireValue(["Terminal", "Tlc"].includes(mode), "invalid mode");
 }
@@ -160,10 +165,28 @@ export class Model {
       x = walk.next(row);
     }
   }
-  async replayAsync(trace, mode = "Terminal") {
-    const walk = this.#walk(trace, mode);
-    let x = walk.next();
-    while (!x.done) x = walk.next(await this.next(x.value));
+  async replayAsync(trace, mode = "Terminal", { signal, timeout = 0 } = {}) {
+    let stop, timer;
+    const stopped = new Promise((_, reject) => (stop = reject));
+    stopped.catch(() => {});
+    const abort = () => stop(aborted(signal));
+    if (signal?.aborted) throw aborted(signal);
+    signal?.addEventListener("abort", abort, { once: true });
+    if (timeout > 0)
+      timer = setTimeout(() => stop(new Error("replay timed out")), timeout);
+    try {
+      const walk = this.#walk(trace, mode);
+      let x = walk.next();
+      while (!x.done) {
+        const next = this.next(x.value);
+        x = walk.next(
+          pending(next) ? await Promise.race([stopped, next]) : next,
+        );
+      }
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+    }
   }
   // Yields each state to expand and receives its transitions.
   *#walk(trace, mode) {
@@ -250,6 +273,7 @@ export class Model {
       nodes: plan.nodes,
       queries: plan.queries,
     };
+    const started = performance.now();
     const child = spawn(engine ?? engines.get(backend), [], {
       stdio: ["pipe", "pipe", "inherit"],
       signal,
@@ -348,7 +372,13 @@ export class Model {
       );
       // One trace at a time, since a harness may not tolerate overlapping runs.
       for (const { trace } of results)
-        if (trace) await this.replayAsync(trace, mode);
+        if (trace)
+          await this.replayAsync(trace, mode, {
+            signal,
+            // Replay gets what exploration left. Zero would mean no limit.
+            timeout:
+              timeout && Math.max(1, timeout - (performance.now() - started)),
+          });
       return { backend, mode, complete, results };
     } finally {
       lines.close();

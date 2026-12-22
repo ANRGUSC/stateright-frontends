@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Accept promise-returning transitions in the JavaScript and TypeScript client and add `Model.replayAsync`. Synchronous models and `replay` are unchanged.
+- Accept promise-returning transitions in the JavaScript and TypeScript client and add `Model.replayAsync`. An abort signal or timeout interrupts a pending transition during exploration and trace replay. Synchronous models and `replay` are unchanged.
 - Add a [React example](examples/react/README.md) that finds a stale response in a mounted component and verifies the fix.
 
 ## 0.4.0

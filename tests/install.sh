@@ -25,9 +25,12 @@ cp "$root/go/examples/retry/main.go" .
 go mod tidy
 go run .
 # Resolve the exact versioned JAR and its transitive dependencies as a consumer.
-# This repository is empty before install-file; the user's Maven cache is not used.
+# The repository starts empty by default. CI sets SMOKE_MAVEN_REPO to reuse cached
+# third-party downloads. Our own artifact is removed first either way, so it can
+# only come from the JAR and POM installed below.
 version=$(cat "$root/VERSION")
-repo="$dest/maven-repository"
+repo="${SMOKE_MAVEN_REPO:-$dest/maven-repository}"
+rm -rf "$repo/org/anrgusc/stateright"
 jar="$root/java/target/stateright-$version.jar"
 mvn --batch-mode -Dmaven.repo.local="$repo" \
     org.apache.maven.plugins:maven-install-plugin:3.1.2:install-file \

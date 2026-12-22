@@ -101,6 +101,11 @@ export class Model<S> {
   );
   /** Throws if `next` returns a promise. Use replayAsync for those models. */
   replay(trace: Trace<S>, mode?: Mode): void;
-  replayAsync(trace: Trace<S>, mode?: Mode): Promise<void>;
+  /** `signal` and `timeout` (milliseconds) interrupt a pending promise. */
+  replayAsync(
+    trace: Trace<S>,
+    mode?: Mode,
+    options?: { signal?: AbortSignal; timeout?: number },
+  ): Promise<void>;
   check(props: Property<S>[], options?: Options): Promise<Report<S>>;
 }
