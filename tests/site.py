@@ -65,6 +65,17 @@ with sync_playwright() as p:
                 tab.locator(".switch").get_by_text("C++", exact=True).click()
                 tab.wait_for_url("**/cpp-commit.html", timeout=5000)
                 assert "forget decision" in tab.locator("main").inner_text()
+        tab.goto((site / "rattle.html").as_uri())
+        tab.locator('main a[href="rattle/case-studies/rattle-http1/index.html"]').first.click()
+        tab.wait_for_url("**/rattle-http1/index.html", timeout=5000)
+        assert tab.locator("figure").count() == 4
+        assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        tab.click("#start")
+        assert tab.locator("input").input_value() == "0"
+        for _ in range(9):
+            tab.click("#next")
+        assert "48 read · 94 unread" in tab.inner_text("#counts")
+        assert tab.is_disabled("#next")
         assert not errors, errors
     print(
         len(files),

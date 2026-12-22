@@ -65,10 +65,6 @@ jobs:
           name: libraries
           path: dist/*
           if-no-files-found: error
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && github.event.repository.private == false
-        with:
-          path: site
   native:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     uses: ./.github/workflows/platforms.yml
@@ -105,16 +101,3 @@ jobs:
           mv SHA256SUMS dist/
           gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "Stateright Frontends v$version" --notes-file RELEASE.md
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/go/v$version" -f sha="$GITHUB_SHA"
-  pages:
-    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
-    needs: check
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v4
-        id: deployment
