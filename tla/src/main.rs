@@ -213,7 +213,7 @@ fn safety(spec: Spec, workers: usize) -> Result<(), Failure> {
 fn failure(fault: Fault, trace: Printer) -> Failure {
     let (code, what) = match fault {
         Fault::Invariant(name) => (12, format!("Invariant {name} is violated.")),
-        Fault::Property(name) => (12, format!("Property is violated: {name}.")),
+        Fault::Property(name) => (12, format!("Property {name} is violated.")),
         Fault::Deadlock => (11, "Deadlock reached.".into()),
         Fault::Evaluation(e) => (75, format!("evaluation failed. {e}")),
     };
@@ -333,7 +333,7 @@ fn temporal(spec: &Spec, args: &Args, queries: &[(&String, Query)]) -> Result<()
                 Verdict::Violated(t) => {
                     assert!(g.replay(&t), "the counterexample does not replay");
                     println!(
-                        "Error: {kind} {name} is violated.\n{}",
+                        "Error: {kind} {name} was violated.\n{}",
                         explain(&t).trim_end()
                     );
                     if code != 75 {

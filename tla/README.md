@@ -17,7 +17,7 @@ stateright-tla --config tla/specs/ServiceWedge.cfg --query 'AG EF Up' tla/specs/
 [Service.tla](specs/Service.tla) can degrade and be repaired. With `CanWedge`, a crash while degraded leaves it stuck. The first run confirms that recovery is always possible. The second prints the shortest way to lose it.
 
 ```text
-Error: Query AG EF Up is violated.
+Error: Query AG EF Up was violated.
 State 1: Initial state
 status = "reading"
 State 2: Degrade

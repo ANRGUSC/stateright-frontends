@@ -95,13 +95,13 @@ fn safety_properties() {
     c.expect(
         &[],
         12,
-        &["Property is violated: Rises", "State 5: Reset\nx = 0"],
+        &["Property Rises is violated", "State 5: Reset\nx = 0"],
     );
     let c = Case::new(COUNTER, &format!("{SPEC}PROPERTY StartsAtOne"));
     c.expect(
         &[],
         12,
-        &["Property is violated: StartsAtOne", "State 1: Initial"],
+        &["Property StartsAtOne is violated", "State 1: Initial"],
     );
 }
 
@@ -113,7 +113,7 @@ fn linear_time_uses_fairness() {
     c.expect(
         &[],
         13,
-        &["property Returns is violated", "Stuttering forever"],
+        &["Temporal property Returns was violated", "Stuttering forever"],
     );
 }
 
@@ -147,7 +147,7 @@ fn every_query_is_answered() {
         13,
         &[
             "Holds: Returns",
-            "Query EF {x = 9} is violated",
+            "Query EF {x = 9} was violated",
             "No single behavior shows why",
             "Holds: AG EF Small",
             "Holds: A (Small U ~Small)",
@@ -172,7 +172,7 @@ fn service_example() {
         &module,
         13,
         &[
-            "Query AG EF Up is violated",
+            "Query AG EF Up was violated",
             "State 3: Crash\nstatus = \"wedged\"\nThe formula after AG is false",
             "Holds: E (",
         ],
