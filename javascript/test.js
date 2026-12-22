@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Model, atom, ctlStar, invariant, reachable } from "@anrgusc/stateright";
+import { getEventListeners } from "node:events";
+import {
+  Model,
+  atom,
+  ctlStar,
+  invariant,
+  ltl,
+  reachable,
+} from "@anrgusc/stateright";
 
 for (const backend of ["stateright", "stateright-tl"])
   test(backend + " parallel edges and structural keys", async () => {
@@ -67,3 +75,108 @@ for (const backend of ["stateright", "stateright-tl"])
     );
     assert.throws(() => ctlStar("bad", a.exists(), []), /fairness/);
   });
+
+for (const backend of ["stateright", "stateright-tl"])
+  test(backend + " asynchronous transitions match synchronous ones", async () => {
+    const rows = (s) =>
+      s < 3
+        ? [
+            { action: "stay", to: s },
+            { action: "add", to: s + 1 },
+          ]
+        : [];
+    let active = 0,
+      overlapped = false;
+    const slow = new Model([0], async (s) => {
+      overlapped ||= active > 0;
+      active++;
+      await new Promise((done) => setTimeout(done, 1));
+      active--;
+      return rows(s);
+    });
+    const props = [
+      reachable("two", (s) => s === 2),
+      invariant("small", (s) => s < 3),
+      ltl("finishes", atom("done", (s) => s === 3).eventually()),
+    ];
+    const r = await slow.check(props, { backend });
+    assert.deepEqual(r, await new Model([0], rows).check(props, { backend }));
+    assert.deepEqual(
+      r.results.map((x) => x.verdict),
+      ["Witness", "Violated", "Violated"],
+    );
+    assert.equal(overlapped, false);
+    const t = r.results[0].trace;
+    await slow.replayAsync(t, r.mode);
+    assert.throws(() => slow.replay(t, r.mode), /use replayAsync/);
+    t.prefix[0].slot ^= 1;
+    await assert.rejects(slow.replayAsync(t, r.mode), /invalid slot/);
+  });
+test("reject failed and interrupted asynchronous transitions", async () => {
+  const p = invariant("ok", () => true);
+  await assert.rejects(
+    new Model([0], async () => {
+      throw new Error("broken later");
+    }).check([p]),
+    /broken later/,
+  );
+  await assert.rejects(new Model([0], async () => 1).check([p]), TypeError);
+  const abort = new AbortController();
+  const stuck = new Model([0], () => {
+    setTimeout(() => abort.abort(), 20);
+    return new Promise(() => {});
+  });
+  await assert.rejects(stuck.check([p], { signal: abort.signal }), {
+    name: "AbortError",
+  });
+  await assert.rejects(
+    new Model([0], () => new Promise(() => {})).check([p], { timeout: 200 }),
+    /engine exited during a transition/,
+  );
+});
+test("interrupt an asynchronous transition that hangs during replay", async () => {
+  const rows = (s) => (s < 2 ? [{ action: "add", to: s + 1 }] : []);
+  // Engines may expand a state more than once, so watch for replay itself.
+  const hangsOnReplay = (onHang = () => {}) => {
+    let replaying = false;
+    class Watched extends Model {
+      replayAsync(...args) {
+        replaying = true;
+        return super.replayAsync(...args);
+      }
+    }
+    return new Watched([0], async (s) => {
+      if (!replaying) return rows(s);
+      onHang();
+      return new Promise(() => {});
+    });
+  };
+  const p = reachable("two", (s) => s === 2);
+  const abort = new AbortController();
+  await assert.rejects(
+    hangsOnReplay(() => setTimeout(() => abort.abort(), 20)).check([p], {
+      signal: abort.signal,
+    }),
+    { name: "AbortError", code: "ABORT_ERR" },
+  );
+  await assert.rejects(
+    hangsOnReplay().check([p], { timeout: 1000 }),
+    /replay timed out/,
+  );
+
+  const m = new Model([0], async (s) => rows(s));
+  const { results } = await m.check([p], { timeout: 60000 });
+  const { trace } = results[0];
+  const { signal } = new AbortController();
+  await m.replayAsync(trace, "Terminal", { signal, timeout: 60000 });
+  assert.equal(getEventListeners(signal, "abort").length, 0);
+  await assert.rejects(
+    m.replayAsync(trace, "Terminal", { signal: AbortSignal.abort() }),
+    { name: "AbortError" },
+  );
+  const stuck = new Model([0], () => new Promise(() => {}));
+  await assert.rejects(
+    stuck.replayAsync(trace, "Terminal", { timeout: 20 }),
+    /replay timed out/,
+  );
+});

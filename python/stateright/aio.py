@@ -2,9 +2,8 @@
 
 See docs/asyncio.md. The scenario runs on a deterministic event loop that
 follows asyncio's own first-in, first-out order. The only choices are when
-each pending I/O or timer completes and with which outcome. States are
-identified by the full state of the suspended program, so endless loops give
-finite graphs and liveness can be decided.
+each pending I/O or timer completes and with which outcome. By default each
+prefix is distinct. Optional state merging assumes snapshot equivalence.
 """
 
 from __future__ import annotations
@@ -23,7 +22,7 @@ from asyncio import futures as _futures, tasks as _tasks
 from collections import deque
 from dataclasses import dataclass
 
-if not (3, 11) <= sys.version_info < (3, 14):
+if sys.implementation.name != "cpython" or not (3, 11) <= sys.version_info < (3, 14):
     # The fingerprint depends on how CPython exposes suspended frames.
     raise ImportError("stateright.aio is tested on CPython 3.11 to 3.13 only")
 
@@ -121,11 +120,13 @@ def _settle(future, value):
 
 
 class _Loop(asyncio.AbstractEventLoop):
-    def __init__(self):
+    def __init__(self, merge=False):
+        self.merge = merge
         self.ready = deque()
         self.batch = 0
         self.pending = []
         self.live = []
+        self.unobserved = []
 
     def get_debug(self):
         return False
@@ -159,6 +160,7 @@ class _Loop(asyncio.AbstractEventLoop):
             k += 1
             label = f"{base} ({k})"
         timer = _Timer(when, callback, args, self, context, label)
+        timer.classes = (self.obligation(label),)
         self.wait(timer)
         return timer
 
@@ -169,16 +171,21 @@ class _Loop(asyncio.AbstractEventLoop):
         task = asyncio.current_task(self)
         return task.get_name() if task else "loop"
 
+    def obligation(self, label):
+        task = asyncio.current_task(self)
+        return repr((getattr(task, "_serial", None), label))
+
     def wait(self, *completions):
         self.pending.extend(completions)
         # A canonical order lets states merge when labels are distinct.
         self.pending.sort(key=lambda c: c.label)
 
     def create_future(self):
-        return _Future(loop=self)
+        return _Future(loop=self) if self.merge else asyncio.Future(loop=self)
 
     def create_task(self, coro, *, name=None, **kwargs):
-        kwargs.pop("eager_start", None)
+        if kwargs.pop("eager_start", False):
+            raise Unsupported("eager tasks are not simulated")
         if name is None:
             # Reuse numbers, or an endless server would never revisit a state.
             base = getattr(coro, "__qualname__", type(coro).__name__)
@@ -190,7 +197,12 @@ class _Loop(asyncio.AbstractEventLoop):
             name = f"{base}#{k}"
         used = {t._serial for t in self.live}
         serial = next(k for k in range(1, len(used) + 2) if k not in used)
-        task = _Task(coro, loop=self, name=str(name), serial=serial, **kwargs)
+        if self.merge:
+            task = _Task(coro, loop=self, name=str(name), serial=serial, **kwargs)
+        else:
+            task = asyncio.Task(coro, loop=self, name=str(name), **kwargs)
+            task._serial = serial
+            task._log_destroy_pending = False
         self.live.append(task)
         return task
 
@@ -216,7 +228,8 @@ class _Loop(asyncio.AbstractEventLoop):
             if future.cancelled():
                 return
             try:
-                result = func(*args)
+                with _running(None):
+                    result = func(*args)
             except (KeyboardInterrupt, SystemExit):
                 raise
             except BaseException as error:
@@ -226,7 +239,11 @@ class _Loop(asyncio.AbstractEventLoop):
 
         label = f"thread {self.owner()}"
         context = contextvars.Context()
-        self.wait(_Completion(work, (), self, context, label, "", (label,), object()))
+        self.wait(
+            _Completion(
+                work, (), self, context, label, "", (self.obligation(label),), object()
+            )
+        )
         return future
 
     def call_exception_handler(self, context):
@@ -265,7 +282,7 @@ async def io(label=None, result=None):
     """
     loop = _loop()
     label = _label(loop, label)
-    return await loop.external(label, [("", result, (label,))])
+    return await loop.external(label, [("", result, (loop.obligation(label),))])
 
 
 async def choose(*outcomes, label=None, fair=()):
@@ -282,7 +299,8 @@ async def choose(*outcomes, label=None, fair=()):
     choices = []
     for value in outcomes:
         name = repr(value)
-        classes = (label, f"{label} = {name}") if value in fair else (label,)
+        base = loop.obligation(label)
+        classes = (base, repr((base, name))) if value in fair else (base,)
         choices.append((name, value, classes))
     return await loop.external(label, choices)
 
@@ -292,7 +310,7 @@ class _Run:
 
     def __init__(self, program):
         self.program = program
-        self.loop = _Loop()
+        self.loop = _Loop(getattr(program, "merge", False))
         self.world = program.setup()
         self.error = None
         self.context = contextvars.Context()
@@ -308,7 +326,7 @@ class _Run:
     def choices(self):
         """Labels and fairness classes of the possible next steps."""
         loop = self.loop
-        if self.error or self.main.done():
+        if self.error is not None or self.main.done():
             return []
         while loop.batch and loop.ready[0]._cancelled:
             loop.ready.popleft()
@@ -353,12 +371,20 @@ class _Run:
                 self.error = error
         if random.getstate() != before:
             raise Unsupported("use aio.choose instead of the random module")
+        loop.unobserved.extend(
+            t for t in loop.live if t is not self.main and t.done() and t._log_traceback
+        )
+        loop.unobserved = [t for t in loop.unobserved if t._log_traceback]
         loop.live = [t for t in loop.live if not t.done()]
         if self.main.done() and self.error is None:
             if self.main.cancelled():
                 self.error = asyncio.CancelledError("the scenario was cancelled")
             else:
-                self.error = self.main._exception
+                self.error = self.main.exception()
+                if self.error is None and loop.unobserved:
+                    self.error = loop.unobserved[0].exception()
+                if isinstance(self.error, Unsupported):
+                    raise self.error
                 if isinstance(self.error, NotImplementedError) and _from_loop(
                     self.error
                 ):
@@ -372,6 +398,8 @@ class _Run:
         Their finally blocks run against this execution's own objects.
         """
         with _running(self.loop):
+            for failed in self.loop.unobserved:
+                failed.exception()
             for task in self.loop.live:
                 try:
                     task.get_coro().close()
@@ -387,9 +415,9 @@ class _Run:
     def key(self):
         loop = self.loop
         loop._live_pending()
-        if self.error or self.main.done():
+        if self.error is not None or self.main.done():
             # Nothing runs any more. Only the properties can tell these apart.
-            phase = "failed" if self.error else "finished"
+            phase = "failed" if self.error is not None else "finished"
             detail = f"{type(self.error).__qualname__}: {self.error}"
             return self._fingerprint().digest(phase, detail, self.world)
         fp = self._fingerprint()
@@ -401,6 +429,7 @@ class _Run:
             list(loop.ready),
             [(c, c.label, c.outcome) for c in loop.pending],
             list(loop.live),
+            list(loop.unobserved),
         )
 
 
@@ -416,28 +445,6 @@ def _quiet():
         finally:
             sys.unraisablehook = hook
             random.setstate(state)
-
-
-@contextlib.contextmanager
-def _watch_queues():
-    """Collect the names of counting queue methods that are called."""
-    used, saved = [], {}
-
-    def watch(name, original):
-        def method(self, *args):
-            used.append(name)
-            return original(self, *args)
-
-        return method
-
-    for name in ("join", "task_done"):
-        saved[name] = vars(asyncio.Queue)[name]
-        setattr(asyncio.Queue, name, watch(name, saved[name]))
-    try:
-        yield used
-    finally:
-        for name, original in saved.items():
-            setattr(asyncio.Queue, name, original)
 
 
 def _from_loop(error):
@@ -461,7 +468,7 @@ class _running:
 
 @dataclass(frozen=True)
 class Edge:
-    action: str
+    action: str | tuple[int, int]
     classes: tuple[str, ...]
     to: int
 
@@ -492,6 +499,7 @@ class Report:
     complete: bool
     backend: str
     results: tuple[Result, ...]
+    merged: bool = False
 
     @property
     def ok(self):
@@ -509,6 +517,10 @@ class Report:
             lines = [
                 f"exploration incomplete: {self.states} states, {self.edges} steps"
             ]
+        if self.merged:
+            lines.append(
+                "Conditional on the supplied state abstraction and fingerprint equivalence."
+            )
         for r in self.results:
             reason = f" ({r.reason})" if r.reason else ""
             lines.append(f"  {r.verdict:<12} {r.name}{reason}")
@@ -533,7 +545,15 @@ def _pack(choices):
 def _unpack(text):
     out = []
     for part in filter(None, text.split(".")):
-        out += [0] * int(part[1:]) if part[0] == "z" else [int(part)]
+        if part.startswith("z") and part[1:].isdigit():
+            n = int(part[1:])
+            if n < 1:
+                raise ValueError("invalid replay run length")
+            out.extend([0] * n)
+        elif part == "-1" or part.isdigit():
+            out.append(int(part))
+        else:
+            raise ValueError("invalid replay choice")
     return out
 
 
@@ -555,6 +575,8 @@ class Program:
         *properties: Property,
         setup=World,
         abstract=None,
+        merge=False,
+        ignore_queue_counts=False,
         max_states=50_000,
         max_seconds=None,
     ):
@@ -575,19 +597,14 @@ class Program:
                     self.atoms.append(f)
                 elif f.op == "step":
                     self.moves.append(f)
-        # A queue counts unfinished items without bound unless task_done is
-        # called. Only join and task_done depend on the count, so leave it out
-        # of the state until something calls them. Then start again with it.
-        self.queue_counts = False
-        with _quiet(), _watch_queues() as used:
-            self._explore(max_states, max_seconds, lambda: used)
-            if used:
-                self.queue_counts = True
-                self._explore(max_states, max_seconds, lambda: False)
+        self.merge = merge
+        self.queue_counts = not ignore_queue_counts
+        if not merge and (abstract or ignore_queue_counts):
+            raise ValueError("abstractions require merge=True")
+        with _quiet():
+            self._explore(max_states, max_seconds)
 
-    # Exploration. Continue a live run into each new state. Return to an
-    # unexplored choice by running the program again from the start.
-    def _explore(self, max_states, max_seconds, abandon):
+    def _explore(self, max_states, max_seconds):
         self.truth = {f: [] for f in self.atoms}
         self.rows: list[list[Edge] | None] = []
         self.parent: list[tuple[int, int] | None] = []
@@ -597,38 +614,37 @@ class Program:
         stop = time.monotonic() + max_seconds if max_seconds is not None else None
         backlog = deque()
         run = _Run(self)
-        here = self._visit(run, None)
-        while True:
-            row = run.choices() if self.rows[here] is None else None
-            if row:
-                self.rows[here] = [Edge(a, c, -1) for a, c in row]
-                backlog.extend((here, k) for k in range(1, len(row)))
-                source, k = here, 0
-            else:
-                if row is not None:
-                    self.rows[here] = []
-                    if run.error:
-                        self.crashes.append(here)
-                    elif not run.main.done():
-                        self.deadlocks.append(here)
-                if not backlog:
-                    self.complete = True
+        try:
+            here = self._visit(run, None)
+            while True:
+                row = run.choices() if self.rows[here] is None else None
+                if row:
+                    self.rows[here] = [Edge(a, c, -1) for a, c in row]
+                    backlog.extend((here, k) for k in range(1, len(row)))
+                    source, k = here, 0
+                else:
+                    if row is not None:
+                        self.rows[here] = []
+                        if run.error is not None:
+                            self.crashes.append(here)
+                        elif not run.main.done():
+                            self.deadlocks.append(here)
+                    if not backlog:
+                        self.complete = True
+                        return
+                    source, k = backlog.popleft()
                     run.close()
+                    run = self._rerun(source)
+                if len(self.rows) >= max_states or (stop and time.monotonic() > stop):
+                    self._truncate()
                     return
-                source, k = backlog.popleft()
-                run.close()
-                run = self._rerun(source)
-            if len(self.rows) >= max_states or (stop and time.monotonic() > stop):
-                self._truncate()
-                run.close()
-                return
-            run.step(k)
-            if abandon():
-                run.close()
-                return
-            here = self._visit(run, (source, k))
-            edge = self.rows[source][k]
-            self.rows[source][k] = Edge(edge.action, edge.classes, here)
+                run.step(k)
+                here = self._visit(run, (source, k))
+                edge = self.rows[source][k]
+                self.rows[source][k] = Edge(edge.action, edge.classes, here)
+
+        finally:
+            run.close()
 
     def _truncate(self):
         # Keep only fully expanded rows. Fairness needs all enabled steps.
@@ -637,7 +653,8 @@ class Program:
                 self.rows[i] = None
 
     def _visit(self, run, parent):
-        key = run.key()
+        # In tree mode every prefix gets its own node, even when snapshots match.
+        key = run.key() if self.merge else len(self.rows)
         i = self.keys.get(key)
         if i is None:
             i = self.keys[key] = len(self.rows)
@@ -660,14 +677,22 @@ class Program:
 
     def _rerun(self, i):
         run = _Run(self)
-        for k in self.path(i):
-            if k >= len(run.choices()):
+        try:
+            for k in self.path(i):
+                if k >= len(run.choices()):
+                    raise NonDeterministic(_ADVICE)
+                run.step(k)
+            if self.merge and self.keys.get(run.key()) != i:
                 raise NonDeterministic(_ADVICE)
-            run.step(k)
-        if self.keys.get(run.key()) != i:
-            raise NonDeterministic(_ADVICE)
-        run.choices()
-        return run
+            if run.choices() != [(e.action, e.classes) for e in self.rows[i]]:
+                raise NonDeterministic(_ADVICE)
+            if any(f.predicate(run.world) != self.truth[f][i] for f in self.atoms):
+                raise NonDeterministic(_ADVICE)
+            return run
+
+        except BaseException:
+            run.close()
+            raise
 
     # Checking
     def _translate(self, f):
@@ -676,16 +701,19 @@ class Program:
             truth = self.truth[f]
             return atom(f.name, lambda i: truth[i])
         if f.op == "step":
-            return step(f.name, lambda i, a, j: f.predicate(None, a, None))
+            return step(
+                f.name,
+                lambda i, a, j: f.predicate(None, self.rows[i][int(a)].action, None),
+            )
         return Formula(f.op, tuple(map(self._translate, f.args)), f.name)
 
     def _fairness(self):
         """Every pending event completes, and fair outcomes keep occurring."""
         members = {}
-        for row in self.rows:
-            for e in row or ():
+        for i, row in enumerate(self.rows):
+            for k, e in enumerate(row or ()):
                 for c in e.classes:
-                    members.setdefault(c, set()).add(e.action)
+                    members.setdefault(c, set()).add((i, k))
         return {c: frozenset(a) for c, a in sorted(members.items())}
 
     def model(self):
@@ -702,7 +730,15 @@ class Program:
                 results.append(self._violated(name, self.path(at), []))
             else:
                 results.append(self._passed(name, "Verified"))
-        search = Search(self.rows, self.truth, self._fairness())
+        indexed = [
+            (
+                None
+                if row is None
+                else [Edge((i, k), e.classes, e.to) for k, e in enumerate(row)]
+            )
+            for i, row in enumerate(self.rows)
+        ]
+        search = Search(indexed, self.truth, self._fairness())
         native = [p for p in self.properties if search.supports(p)]
         if backend == "builtin" and len(native) < len(self.properties):
             p = next(p for p in self.properties if p not in native)
@@ -735,7 +771,9 @@ class Program:
             else:
                 results.append(self._violated(p.name, *found, p=p))
         edges = sum(len(r) for r in self.rows if r)
-        return Report(len(self.rows), edges, self.complete, used, tuple(results))
+        return Report(
+            len(self.rows), edges, self.complete, used, tuple(results), self.merge
+        )
 
     def _passed(self, name, verdict):
         if self.complete:
@@ -753,7 +791,7 @@ class Program:
                 p.name: Result(p.name, "Inconclusive", reason) for p in self.properties
             }
         fair = tuple(
-            strong(step(c, lambda i, a, j, actions=actions: a in actions))
+            strong(step(c, lambda i, a, j, actions=actions: (i, int(a)) in actions))
             for c, actions in self._fairness().items()
         )
         translated = []
@@ -764,7 +802,10 @@ class Program:
                 Property(p.kind, p.name, self._translate(p.formula), extra + given)
             )
         try:
-            report = self.model().check(*translated, backend=backend, **options)
+            indexed = Model(
+                [0], lambda i: [(str(k), e.to) for k, e in enumerate(self.rows[i])]
+            )
+            report = indexed.check(*translated, backend=backend, **options)
         except CheckerError as error:
             if isinstance(error.__cause__, FileNotFoundError):
                 raise CheckerError(
@@ -797,7 +838,7 @@ class Program:
         for _ in range(walks):
             run, here = _Run(self), 0
             for _ in range(length):
-                if self.keys.get(run.key()) != here:
+                if self.merge and self.keys.get(run.key()) != here:
                     raise NonDeterministic(_ADVICE)
                 if [f.predicate(run.world) for f in self.atoms] != [
                     self.truth[f][here] for f in self.atoms
@@ -830,7 +871,7 @@ class Program:
     def _show(self, run, prefix, cycle):
         lines, seen = [], _attributes(run.world)
         for part in (prefix, cycle):
-            entry = run.key()
+            entry = run.key() if self.merge else None
             if part is cycle and cycle:
                 lines.append("  -- then this repeats forever --")
             for k in part:
@@ -845,7 +886,7 @@ class Program:
                 now = _attributes(run.world)
                 lines.append("  " + _describe(run, action, seen, now))
                 seen = now
-            if part is cycle and cycle and run.key() != entry:
+            if self.merge and part is cycle and cycle and run.key() != entry:
                 raise NonDeterministic(_ADVICE)
         if not cycle:
             row = run.choices()
@@ -950,21 +991,28 @@ def verify(scenario, *properties, **options) -> Report:
     return report
 
 
-def replay(scenario, token, *, setup=World, rounds=1):
+def replay(scenario, token, *, setup=World, rounds=1, merge=False):
     """Run one execution from a report on the real code, for a debugger.
 
     A repeating part runs ``rounds`` times. Returns the world. An exception
     that ends the scenario is raised.
     """
     prefix, _, cycle = token.partition("/")
-    program = types.SimpleNamespace(scenario=scenario, setup=setup, abstract={})
+    program = types.SimpleNamespace(
+        scenario=scenario, setup=setup, abstract={}, merge=merge
+    )
     run = _Run(program)
     with _quiet():
-        for k in _unpack(prefix) + _unpack(cycle) * rounds:
-            if k >= len(run.choices()):
-                raise NonDeterministic(_ADVICE)
-            run.step(k)
-        run.close()
+        try:
+            for k in _unpack(prefix) + _unpack(cycle) * rounds:
+                row = run.choices()
+                if k == -1 and not row:
+                    continue  # The synthetic terminal self-loop.
+                if k < 0 or k >= len(row):
+                    raise NonDeterministic(_ADVICE)
+                run.step(k)
+        finally:
+            run.close()
     if run.error is not None:
         raise run.error
     return run.world

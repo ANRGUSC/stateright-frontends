@@ -87,7 +87,9 @@ def main(directory=None):
     for tag in ("v3.10.2", "v3.10.4", "current"):
         cls = asyncio.Semaphore if tag == "current" else semaphore(tag, directory)
         reports = (
-            aio.check(looping(cls), served, setup=lambda: aio.World(holder=0)),
+            aio.check(
+                looping(cls), served, merge=True, setup=lambda: aio.World(holder=0)
+            ),
             aio.check(cancelled(cls)),
         )
         outcomes[tag] = tuple(r.ok for r in reports)

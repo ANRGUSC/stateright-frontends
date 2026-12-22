@@ -1,9 +1,7 @@
 """Canonical fingerprints of suspended asyncio programs.
 
-Two moments of a run get the same fingerprint only if everything reachable
-from the event loop and the scenario matches, including local variables, the
-values on each coroutine's evaluation stack and which references are shared.
-An object whose state cannot be read is an error, never ignored.
+Only used with explicit merge=True. This reduction is an assumption, not
+a decision procedure for observational equivalence of Python objects.
 """
 
 from __future__ import annotations
@@ -28,8 +26,6 @@ _CONTAINERS = (list, tuple, dict, set, frozenset, str, bytes, int, float)
 _OPAQUE_NAMES = (
     types.ModuleType,
     logging.Logger,
-    io.IOBase,
-    contextvars.ContextVar,
 )
 # C helpers whose references are visible to the garbage collector only.
 _BY_REFERENTS = {
@@ -91,7 +87,6 @@ def _names(code):
             yield from _names(const)
 
 
-@functools.lru_cache(maxsize=None)
 def global_slots(owner):
     """Module variables that a function or class can reach by name.
 
@@ -133,6 +128,10 @@ def global_slots(owner):
                 value = item.__globals__[name]
                 if isinstance(value, (types.FunctionType, type)):
                     work.append(value)
+                    if isinstance(value, types.FunctionType) and not _library(
+                        value.__module__
+                    ):
+                        slots[id(item.__globals__), name] = (item.__globals__, name)
                 elif not isinstance(value, _OPAQUE_NAMES):
                     slots[id(item.__globals__), name] = (item.__globals__, name)
     return tuple(slots.values())
@@ -185,22 +184,6 @@ class Fingerprint:
             self.out.append("." + str(name))
             self.add(value)
 
-    def unordered(self, tag, items):
-        items = list(items)
-        if len(items) > 1:
-
-            def alone(x):
-                # Order members by content. References to objects outside keep
-                # their number. A tie can only keep equal states apart.
-                sub = Fingerprint(self.loop, self.abstract, self.queue_counts)
-                sub.memo = dict(self.memo)
-                sub.add(x)
-                self.keep.append(sub)
-                return "\0".join(sub.out)
-
-            items.sort(key=alone)
-        self.seq(tag, items)
-
     def add(self, x):
         t = type(x)
         out = self.out
@@ -211,7 +194,7 @@ class Fingerprint:
             self.seq("tuple", x)
             return
         if t is frozenset:
-            self.unordered("frozenset", x)
+            self.seq("frozenset", x)
             return
         if x is self.loop:
             out.append("loop")
@@ -238,7 +221,7 @@ class Fingerprint:
         elif t is dict:
             self.seq("dict", [v for pair in x.items() for v in pair])
         elif t is set:
-            self.unordered("set", x)
+            self.seq("set", x)
         elif t is collections.deque:
             out.append(f"deque{x.maxlen}")
             self.seq("", x)
@@ -247,6 +230,21 @@ class Fingerprint:
         elif isinstance(x, type):
             out.append(f"type {x.__module__}.{x.__qualname__}")
             self.use(x)
+        elif t in (io.BytesIO, io.StringIO):
+            out.append(t.__name__)
+            self.add(x.closed)
+            if not x.closed:
+                self.add(x.__getstate__())
+        elif isinstance(x, (io.IOBase, logging.Logger)):
+            raise Unsupported(f"opaque stream or logger: {t.__qualname__}")
+        elif t is contextvars.ContextVar:
+            out.append("contextvar " + x.name)
+            try:
+                default = contextvars.Context().run(x.get)
+            except LookupError:
+                out.append("unset")
+            else:
+                self.add(default)
         elif isinstance(x, _OPAQUE_NAMES):
             out.append(f"{t.__qualname__} {getattr(x, 'name', None)}")
         elif isinstance(x, _LOCKS):
@@ -255,6 +253,7 @@ class Fingerprint:
             out.append(f"function {x.__module__}.{x.__qualname__}")
             if not _library(x.__module__):
                 self.use(x)
+            self.add(x.__code__)
             self.add(x.__defaults__)
             self.add(x.__kwdefaults__)
             self.seq("closure", x.__closure__ or ())
@@ -265,7 +264,7 @@ class Fingerprint:
             except ValueError:
                 out.append("empty")
         elif isinstance(x, types.CodeType):
-            out.append(f"code {x.co_filename}:{x.co_firstlineno}:{x.co_qualname}")
+            out.append(f"code {id(x)}")  # Code objects stay fixed across replays.
         elif isinstance(x, types.MethodType):
             out.append("method")
             self.add(x.__self__)
@@ -281,6 +280,7 @@ class Fingerprint:
         elif isinstance(x, weakref.ref):
             out.append("weak")
             self.add(x())
+            self.add(x.__callback__)
         elif isinstance(x, contextvars.Context):
             pairs = sorted(x.items(), key=lambda p: p[0].name)
             self.seq("context", [v for pair in pairs for v in pair])
@@ -288,6 +288,8 @@ class Fingerprint:
             self.future(x, t)
         elif isinstance(x, asyncio.Handle):
             out.append(f"handle {t.__name__} {x._cancelled}")
+            if isinstance(x, asyncio.TimerHandle):
+                self.add(x.when())
             self.fields((k, getattr(x, k)) for k in ("_callback", "_args", "_context"))
             self.fields(
                 (k, getattr(x, k)) for k in ("label", "classes") if hasattr(x, k)
@@ -297,6 +299,8 @@ class Fingerprint:
             self.fields(
                 (k, getattr(x, k)) for k in ("args", "__cause__", "__context__")
             )
+            if isinstance(x, OSError):
+                self.add((x.filename, x.filename2, x.errno, x.strerror))
             self.fields(vars(x).items())
         elif t.__name__ in _BY_REFERENTS:
             self.seq(t.__name__, gc.get_referents(x))
@@ -312,7 +316,7 @@ class Fingerprint:
         }[kind]
         frame = getattr(x, prefix + "_frame")
         code = getattr(x, prefix + "_code")
-        self.out.append(f"{prefix} {code.co_filename}:{code.co_firstlineno}")
+        self.out.append(f"{prefix} {id(code)}")
         if frame is None:
             self.out.append("finished")
             return
@@ -357,7 +361,12 @@ class Fingerprint:
         # leave something out.
         for base in _CONTAINERS:
             if isinstance(x, base):
-                self.add(base(x))
+                if base in (list, tuple, set, frozenset):
+                    self.seq(base.__name__, list(base.__iter__(x)))
+                elif base is dict:
+                    self.add(dict(dict.items(x)))
+                else:
+                    self.add(base(x))
         if isinstance(x, collections.deque):
             self.seq(f"deque{x.maxlen}", list(x))
         names = {n for c in t.__mro__ for n in copyreg._slotnames(c)}
@@ -368,9 +377,34 @@ class Fingerprint:
                 skip = ("_unfinished_tasks", "_finished")
                 fields = {k: v for k, v in fields.items() if k not in skip}
             self.fields(fields.items())
-        known = (object, collections.deque, *_CONTAINERS)
+        known = (object, types.SimpleNamespace, collections.deque, *_CONTAINERS)
         if all(c in known or _written_in_python(c) for c in t.__mro__):
             return
+        if t in (
+            type(iter({})),
+            type(iter({}.items())),
+            type(iter({}.values())),
+            type(iter(set())),
+        ):
+            # Pickling retains remaining items but discards the source alias.
+            self.add(gc.get_referents(x))
+        elif t not in (
+            type(iter([])),
+            type(iter(())),
+            type(iter(range(1))),
+            type(iter("")),
+            type(iter(b"")),
+            type(reversed([])),
+            type(iter(collections.deque())),
+            enumerate,
+            zip,
+            map,
+            filter,
+        ):
+            raise Unsupported(
+                f"cannot snapshot {t.__module__}.{t.__qualname__}. "
+                "Use tree exploration or supply an explicit abstraction."
+            )
         try:
             parts = x.__reduce_ex__(4)
         except Exception as error:

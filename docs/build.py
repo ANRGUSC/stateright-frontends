@@ -241,6 +241,7 @@ def rattle_page():
         "API as the other frontends. It is an experimental source-checkout "
         "integration with its own examples and conformance tests."
     )
+    body += md("[Case study · How a fully written HTTP response disappeared in a Rattle implementation](rattle/case-studies/rattle-http1/index.html)")
     body += local("rattle/README.md")
     body += md("## Inspect the channel transition function")
     body += code("rust", read("rattle/channel.rt"))
@@ -286,7 +287,7 @@ def home():
 
 
 nav = [
-    ("Learn", ["install", "guide", "backends", "replay", "raft"]),
+    ("Learn", ["install", "guide", "backends", "replay", "raft", "react"]),
     ("Languages", [*LANGUAGES, "rattle"]),
     ("Faults and contracts", ["discovery", "faults", "histories", "raftfaults", "prepare-vote"]),
     ("Reference", ["testing", "performance", "wire", "troubleshooting"]),
@@ -341,6 +342,9 @@ def render():
         + "\n"
         + HtmlFormatter(style="friendly").get_style_defs(".codehilite"),
     )
+    story = site / "rattle/case-studies/rattle-http1"
+    story.mkdir(parents=True, exist_ok=True)
+    shutil.copy2("docs/rattle-http1.html", story / "index.html")
     shutil.copy2("docs/ui.js", site)
     shutil.copy2("LICENSE", site / "LICENSE.txt")
     write("search.js", "const entries = " + json.dumps(search))
@@ -377,6 +381,7 @@ if __name__ == "__main__":
     )
     for slug, title, file in [
         ("raft", "Raft rolling upgrade", "go/examples/raft/README.md"),
+        ("react", "React stale response", "examples/react/README.md"),
         ("discovery", "Choosing properties", "docs/discovery.md"),
         ("asyncio", "Real asyncio code", "docs/asyncio.md"),
         ("faults", "Fault campaigns", "docs/faults.md"),
@@ -387,7 +392,7 @@ if __name__ == "__main__":
         ("performance", "Time and memory", "benchmarks/README.md"),
         ("wire", "Wire protocol", "PROTOCOL.md"),
     ]:
-        add(slug, title, local(file), "Case study" if slug == "raft" else "Reference")
+        add(slug, title, local(file), "Case study" if slug in ("raft", "react") else "Reference")
     language_pages()
     rattle_page()
     examples()

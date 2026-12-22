@@ -17,7 +17,6 @@ from stateright import aio
 from stateright._fair import Search
 from stateright._state import Fingerprint
 
-
 # Random programs over the usual primitives. Loops may be endless.
 OPS = "io choose yield lock sem event queue spawn cancel shield mark".split()
 
@@ -136,6 +135,9 @@ class RealLoop(base_events.BaseEventLoop):
             name = f"worker#{self.workers}"
         return asyncio.Task(coro, loop=self, name=name, context=context)
 
+    def obligation(self, label):
+        return label
+
     def owner(self):
         return asyncio.current_task(self).get_name()
 
@@ -159,7 +161,13 @@ class Semantics(unittest.TestCase):
         self.addCleanup(setattr, aio, "_loop", original)
         for _ in range(300):
             scenario = random_program(rng, timers=False)
-            program = types.SimpleNamespace(scenario=scenario, setup=Log, abstract={})
+            program = types.SimpleNamespace(
+                scenario=scenario,
+                setup=Log,
+                merge=True,
+                ignore_queue_counts=True,
+                abstract={},
+            )
             run, script, seen = aio._Run(program), [], []
             run.world.mark = seen.append
             for _ in range(60):
@@ -205,6 +213,8 @@ class Semantics(unittest.TestCase):
                 random_program(rng),
                 sr.ltl("l", last(1).eventually()),
                 setup=Log,
+                merge=True,
+                ignore_queue_counts=True,
                 max_states=800,
             )
             steps += p.audit(walks=10, length=80, seed=rng.random())
@@ -217,7 +227,13 @@ class Semantics(unittest.TestCase):
         rng, compared = random.Random(5), 0
         for _ in range(25):
             scenario, depth = random_program(rng), 10
-            p = aio.Program(scenario, setup=Log, max_states=1500)
+            p = aio.Program(
+                scenario,
+                setup=Log,
+                merge=True,
+                ignore_queue_counts=True,
+                max_states=1500,
+            )
             if not p.complete:
                 continue
             compared += 1
@@ -265,7 +281,9 @@ class Semantics(unittest.TestCase):
             return scenario
 
         for join in (False, True):
-            p = aio.Program(program(join), max_states=500)
+            p = aio.Program(
+                program(join), merge=True, ignore_queue_counts=not join, max_states=500
+            )
             self.assertTrue(p.complete)
             self.assertEqual(p.queue_counts, join)
             p.audit(walks=5)
@@ -346,11 +364,11 @@ class Checks(unittest.TestCase):
         def world():
             return aio.World(holder=0)
 
-        bad = aio.check(program(False), served, setup=world)
+        bad = aio.check(program(False), served, setup=world, merge=True)
         self.assertTrue(bad.complete)
         self.assertEqual(bad[served.name].verdict, "Violated")
         self.assertIn("repeats forever", bad[served.name].text)
-        self.assertTrue(aio.check(program(True), served, setup=world).ok)
+        self.assertTrue(aio.check(program(True), served, setup=world, merge=True).ok)
 
     def test_lossy_link_with_and_without_fairness(self):
         done = sr.atom("done", lambda w: w.done)
@@ -365,7 +383,9 @@ class Checks(unittest.TestCase):
                     pass
                 w.done = True
 
-            r = aio.check(scenario, *props, setup=lambda: aio.World(done=False))
+            r = aio.check(
+                scenario, *props, setup=lambda: aio.World(done=False), merge=True
+            )
             self.assertEqual(r["arrives"].verdict, verdict)
             self.assertEqual(r["can arrive"].verdict, "Verified")
 
@@ -416,7 +436,7 @@ class Checks(unittest.TestCase):
             await aio.choose(1, 2)
 
         with self.assertRaises(aio.NonDeterministic):
-            aio.check(leaky)
+            aio.check(leaky, merge=True)
 
     def test_equal_labels_in_different_tasks_are_separate(self):
         async def scenario(w):
@@ -428,7 +448,9 @@ class Checks(unittest.TestCase):
             await asyncio.gather(client("a"), client("b"))
 
         often = sr.atom("b", lambda w: w.active == "b").eventually().always()
-        aio.verify(scenario, sr.ltl("b", often), setup=lambda: aio.World(active=""))
+        aio.verify(
+            scenario, sr.ltl("b", often), setup=lambda: aio.World(active=""), merge=True
+        )
 
     def test_outer_timeout_fires_despite_inner_sleeps(self):
         async def scenario(w):
@@ -441,7 +463,10 @@ class Checks(unittest.TestCase):
 
         stopped = sr.atom("stopped", lambda w: w.stopped).eventually()
         aio.verify(
-            scenario, sr.ltl("s", stopped), setup=lambda: aio.World(stopped=False)
+            scenario,
+            sr.ltl("s", stopped),
+            setup=lambda: aio.World(stopped=False),
+            merge=True,
         )
 
     def test_endless_server_reuses_task_names(self):
@@ -455,7 +480,7 @@ class Checks(unittest.TestCase):
                     if len(group._tasks) < 2:
                         group.create_task(handler())
 
-        self.assertTrue(aio.check(scenario).complete)
+        self.assertTrue(aio.check(scenario, merge=True).complete)
 
 
 class State(unittest.TestCase):
@@ -642,7 +667,14 @@ class Engines(unittest.TestCase):
         ]
         verdicts = collections.Counter()
         for _ in range(40):
-            p = aio.Program(random_program(rng), *props, setup=Log, max_states=800)
+            p = aio.Program(
+                random_program(rng),
+                *props,
+                setup=Log,
+                merge=True,
+                ignore_queue_counts=True,
+                max_states=800,
+            )
             if not p.complete:
                 continue
             answers = [
@@ -665,6 +697,7 @@ class Engines(unittest.TestCase):
             sr.ltl("nested", (up.next().until(~up)).eventually()),
             sr.ctlstar("can recover", up.eventually().exists().always().forall()),
             setup=lambda: aio.World(up=True),
+            merge=True,
         )
         self.assertEqual(report.backend, "stateright-tl")
         self.assertEqual(report["can recover"].verdict, "Verified")

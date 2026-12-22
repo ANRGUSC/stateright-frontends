@@ -47,6 +47,7 @@ def main():
             clients(polling),
             served("alice"),
             served("bob"),
+            merge=True,
             setup=lambda: aio.World(holder=None),
         )
         print(report)
