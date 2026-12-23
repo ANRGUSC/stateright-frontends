@@ -1,78 +1,114 @@
-# When correct components fail to recover together
+# When Correct Components Fail to Recover Together
 
-*Compositional model checking of Kafka producer recovery through Envoy.*
+### Compositional Model Checking of Kafka Producer Recovery Through Envoy
 
-**TL;DR:** Kafka can correctly elect a new leader, and a producer can correctly refresh its metadata, yet a write may still fail to complete if the surrounding networking infrastructure has not recovered. Using Stateright-TL and Stateright Frontends alongside experiments with real Kafka and Envoy binaries, we explored how routing consistency, retry behavior, broker identity checking and recovery assumptions interact to determine end-to-end reliability.
+**TL;DR:** Even when Apache Kafka correctly elects a new leader and a producer refreshes its metadata, a write can still fail if the surrounding networking infrastructure hasn't recovered. Using **Stateright-TL** and **Stateright Frontends** alongside experiments on real Kafka and Envoy binaries, we examined how routing consistency, retry behavior, and recovery assumptions interact to determine end-to-end reliability.
 
-## Reliability is a system-level property
+---
 
-Consider a messaging application that writes records to Apache Kafka through an Envoy proxy. Kafka manages replicated partitions, elects leaders and supports producer retries. Envoy provides the network connectivity between clients and brokers.
+## Reliability Is a System-Level Property
 
-Each component has its own responsibilities. But the application ultimately cares about a property spanning all of them:
+Consider an application writing records to Apache Kafka through an Envoy proxy. Kafka manages replicated partitions, elects leaders, and supports producer retries, while Envoy handles network connectivity between clients and brokers.
 
-> When a broker fails, can a pending write eventually complete successfully?
+Ultimately, the application cares about a single property that spans both components: **when a broker fails, will a pending write eventually succeed?** Answering this requires looking past individual components to understand how replication, producer state, routing, and network recovery mechanisms interact.
 
-Answering that question requires understanding the interaction between Kafka's replication protocol, producer state, proxy routing and the mechanisms responsible for restoring network connectivity.
+<figure class="case-figure" aria-labelledby="case-architecture-caption">
+<div class="case-kicker">01 / Verification boundary</div>
+<div class="case-diagram">
+<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="24" height="17" rx="3"/><path d="M12 27h8m-4-5v5M10 13l3 3-3 3m6 0h6"/></svg></div><strong>Application</strong><span>Producer and pending write</span></div>
+<span class="case-arrow" aria-hidden="true">→</span>
+<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="5" width="16" height="22" rx="3"/><path d="M3 12h14m-4-4 4 4-4 4M29 20H15m4-4-4 4 4 4"/></svg></div><strong>Envoy</strong><span>Network connectivity</span></div>
+<span class="case-arrow" aria-hidden="true">→</span>
+<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="24" height="6" rx="2"/><rect x="4" y="13" width="24" height="6" rx="2"/><rect x="4" y="22" width="24" height="6" rx="2"/><path d="M9 7h.1M9 16h.1M9 25h.1m6-18h8m-8 9h8m-8 9h8"/></svg></div><strong>Kafka brokers</strong><span>Replication and leadership</span></div>
+</div>
+<div class="case-band"><strong>Recovery coordination</strong><span>Service discovery · routing consistency · leader readiness</span></div>
+<figcaption id="case-architecture-caption">The application’s successful write depends on the combined behavior of the producer, proxy, broker group and their recovery environment.</figcaption>
+</figure>
 
-We investigated this interaction using [Stateright-TL](https://github.com/ANRGUSC/stateright-tl) and Stateright Frontends.
+---
 
-## What we observed
+## What We Observed
 
-Our experiments examined three aspects of producer reliability: duplicate suppression, recovery following a broker failure, and the newer broker identity checking introduced by Kafka's [KIP-1242](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/399278683/KIP-1242%2BDetection%2Band%2Bhandling%2Bof%2Bmisrouted%2Bconnections).
+We tested three behaviors: duplicate suppression, broker failover, and the broker identity checking introduced in Kafka’s [**KIP-1242**](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/399278683/KIP-1242%2BDetection%2Band%2Bhandling%2Bof%2Bmisrouted%2Bconnections).
 
-| Scenario | Observed result |
-|---|---|
-| Lost acknowledgment with idempotence enabled | One record stored |
-| Lost acknowledgment with idempotence disabled | Two records stored, as expected |
-| Broker failover with correct routing | Write completed successfully |
-| Failover under an injected configuration fault | Write timed out |
-| Recovery of correct routing in time | Pending write completed |
-| Kafka 4.4 broker identity checking | Routing inconsistency detected; successful recovery remained dependent on the networking environment |
+| Scenario | Recorded Result |
+| --- | --- |
+| **Lost acknowledgment (idempotence enabled)** | One record stored |
+| **Lost acknowledgment (idempotence disabled)** | Two records stored, as expected |
+| **Failover with correct routing** | Write completed |
+| **Failover with an injected configuration fault** | Write timed out |
+| **Restoration of correct routing** | Pending write completed |
+| **Kafka 4.4 identity checking** | Detected routing inconsistency; recovery still depended on networking infrastructure |
 
-The Kafka 3.x failover results were observed across four Kafka–Envoy version combinations. The Kafka 4.4 experiments extended the study to consider the additional guarantees provided by broker identity checking.
+We observed the Kafka 3.x failover outcomes across four Kafka–Envoy version combinations, then extended the study to Kafka 4.4 to evaluate what identity checking adds. The takeaway is clear: **detecting a routing inconsistency is not the same as restoring the conditions required for a write to succeed.**
 
-These results illustrate the difference between detecting an inconsistency and restoring the conditions needed for successful operation.
+---
 
-## Safety and liveness address different questions
+## Safety vs. Liveness
 
-The lost-acknowledgment experiment concerns a **safety property**: whether a retried operation can introduce an unintended duplicate. Kafka's idempotent producer mechanism protects against duplicates in the producer session examined.
+These experiments highlight two distinct reliability properties:
 
-Recovery following failure, however, concerns a **liveness property**: whether the system eventually accomplishes something useful.
+* **Safety (Duplicate Suppression):** Can a retried write create an unintended duplicate? In our lost-acknowledgment tests, Kafka's idempotent producer prevented duplicates within the tested session.
+* **Liveness (Recovery):** Does every pending write eventually reach an outcome—and more specifically, does it eventually succeed?
 
-Kafka's newer identity-checking mechanism helps ensure that clients communicate with their intended brokers. Our experiments corroborated that behavior. Successful delivery additionally requires that clients can reach the appropriate infrastructure and that recovery occurs within the application's delivery constraints.
+Assuming time advances, a delivery deadline guarantees *eventual resolution* (either an acknowledgment or a timeout). Guaranteeing *eventual success*, however, requires explicit assumptions about infrastructure availability and recovery.
 
-A useful distinction emerges between two questions:
+<figure class="case-figure" aria-labelledby="case-properties-caption">
+<div class="case-kicker">02 / Two kinds of guarantee</div>
+<div class="case-comparison">
+<div class="case-panel">
+<div class="case-label">Safety</div>
+<strong>Duplicate suppression</strong>
+<div class="case-outcome case-success">At most one stored copy</div>
+<p>Within the tested producer session.</p>
+</div>
+<div class="case-panel">
+<div class="case-label">Liveness</div>
+<strong>Eventual resolution</strong>
+<div class="case-outcomes"><span class="case-outcome case-success">Acknowledgment</span><span class="case-outcome case-neutral">Timeout</span></div>
+<p>A deadline can bound pending work when time advances.</p>
+</div>
+</div>
+<figcaption id="case-properties-caption">Resolution and success are distinct properties: both outcomes resolve the pending write in the deadline model, while acknowledgment meets the success goal.</figcaption>
+</figure>
 
-- Does every pending operation eventually reach a definitive outcome?
-- Does every pending operation eventually succeed?
+---
 
-In our model with a delivery deadline, assuming time advances, a pending operation eventually resolves through acknowledgment or timeout. Establishing eventual success requires stronger assumptions about the availability and recovery of the composed system.
+## Combining Real Executions with Temporal Model Checking
 
-## Combining executable observations with temporal model checking
+We ran real Kafka and Envoy binaries to observe broker elections, producer retries, delivery outcomes, and routing behavior. Those observations informed finite-state models that we analyzed using two tools:
 
-We used actual Kafka and Envoy executions to obtain observations about broker election, producer behavior, message delivery and network routing. These observations informed a finite-state model analyzed using Stateright-TL.
+* **Stateright Frontends**, which allows externally implemented transition models to participate in state exploration.
+* **Stateright-TL**, which checks temporal properties across those models.
 
-Stateright Frontends provides an interface through which externally implemented models and executable components can participate in state exploration. Stateright-TL supplies temporal property checking and produces witnesses for behaviors that satisfy or violate the properties under consideration.
+<figure class="case-figure" aria-labelledby="case-evidence-caption">
+<div class="case-kicker">03 / From observations to model results</div>
+<div class="case-diagram">
+<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="22" height="24" rx="3"/><path d="M10 11h12m-12 5h12m-12 5h7"/></svg></div><strong>Real executions</strong><span>Recorded behavior</span></div>
+<span class="case-arrow" aria-hidden="true">→</span>
+<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="16" cy="6" r="3"/><circle cx="6" cy="25" r="3"/><circle cx="26" cy="25" r="3"/><path d="M14.5 9 7.5 22m10-13 7 13M9 25h14"/></svg></div><strong>Finite-state model</strong><span>Explicit assumptions</span></div>
+<span class="case-arrow" aria-hidden="true">→</span>
+<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="22" height="24" rx="3"/><path d="m10 14 3 3 7-7M10 23h12"/></svg></div><strong>Temporal checking</strong><span>Scoped property verdicts</span></div>
+</div>
+<div class="case-band"><strong>Consistency evidence</strong><span>Compare modeled properties with observed outcomes; keep the abstraction boundary explicit.</span></div>
+<figcaption id="case-evidence-caption">Stateright Frontends connects the supplied transition model to the checker. The evidence from executions informs the model, and Stateright-TL checks its temporal claims.</figcaption>
+</figure>
 
-The model let us investigate how recovery assumptions change the guarantees of the system. With no delivery deadline, and assuming reachable discovery infrastructure, eventual leader readiness, eventual stable routing repair and completing protocol steps, the recovery model established eventual acknowledgment. In the separate deadline model, eventual resolution relied on time advancing and could include a timeout.
+Assuming eventual leader readiness, stable connectivity restoration, reachable service discovery, and completing protocol steps, we verified **eventual acknowledgment** in our untimed recovery model. In the timed model, assuming time advances, **eventual resolution** held, with timeout as a valid outcome.
 
-The experiments exercise real implementations under controlled conditions. The models abstract internal scheduling and networking behavior and examine a collection of possible executions within their stated assumptions. The live traces provide a consistency check against the abstractions informed by those observations. A general implementation-level guarantee would require establishing that the real system conforms to the model.
+Real-world experiments test actual implementations under controlled conditions, whereas models abstract away internal scheduling and networking to systematically explore possible executions. Agreement between the two provides consistency evidence for the scenarios we studied, though a general implementation-level guarantee would require establishing that the real system conforms to the model.
 
-## What this means for system designers
+---
 
-The case study suggests a practical way to think about resilient distributed systems:
+## Takeaways for System Designers
 
-- Specify recovery properties at the application boundary, where successful completion matters.
-- Treat networking infrastructure and service discovery as part of the system being verified.
-- Make assumptions about connectivity, readiness, recovery coordination and deadlines explicit.
-- Combine controlled experiments with systematic exploration of possible recovery behaviors.
+Modern distributed systems are built from independently developed databases, brokers, proxies, service meshes, and orchestrators. End-to-end reliability emerges from how these pieces interact, and compositional model checking provides a systematic way to test those seams.
 
-The deliberately introduced configuration faults in these experiments represent infrastructure reliability scenarios. The natural engineering contribution is better guidance and verification coverage for cross-component recovery.
+* **Specify recovery at the application boundary**, where successful completion actually matters.
+* **Include networking infrastructure and service discovery** inside your verification boundary.
+* **Make assumptions explicit** regarding connectivity, readiness, recovery coordination, and delivery deadlines.
+* **Pair controlled experiments with systematic exploration** to uncover edge cases in cross-component recovery.
 
-## Looking ahead
-
-Modern distributed applications frequently compose independently developed databases, message brokers, proxies, service meshes and orchestration systems. Each component may be extensively tested and satisfy its own formal specifications, while the overall application depends on guarantees that emerge only through their interaction.
-
-This is where compositional model checking can be particularly valuable. By extending the verification boundary to include the surrounding environment, we can ask whether individually reasonable component behaviors are sufficient to establish the end-to-end guarantees that applications actually need.
+While we deliberately injected configuration faults to test infrastructure resilience, the broader engineering opportunity is clear: we need better guidance and verification coverage for cross-component recovery.
 
 **Further reading:** [Stateright Frontends](https://anrgusc.github.io/stateright-frontends/) · [Stateright-TL](https://github.com/ANRGUSC/stateright-tl) · [Apache Kafka KIP-1242](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/399278683/KIP-1242%2BDetection%2Band%2Bhandling%2Bof%2Bmisrouted%2Bconnections)
