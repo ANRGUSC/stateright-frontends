@@ -144,4 +144,4 @@ assert fair.results[0].verdict == "Verified"
 This makes it possible to ask whether the system can always reach a point after
 which progress is inevitable, written `AG EF A GF p`. A violated universal claim
 may include a fair path with a repeating cycle. Fairness on CTL* needs a client and engine
- from this source revision. v0.5.0 rejects it.
+from v0.6.0 or later.
