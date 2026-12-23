@@ -289,31 +289,32 @@ def home():
         for href, title, description in CASE_STUDIES
     )
     cards = "".join(
-        f'<a href="{k}.html"><strong>{v[0]}</strong><small>{req} <span>→</span></small></a>'
-        for (k, v), req in zip(
-            LANGUAGES.items(),
-            [
-                "Python 3.10+",
-                "Go 1.23+",
-                "C11 · json-c",
-                "C++17 · json-c",
-                "JDK 17+",
-                "Node.js · ESM",
-            ],
-        )
+        f'<a href="{k}.html"><strong>{LANGUAGES[k][0]}</strong><small>{req} <span>→</span></small></a>'
+        for k, req in [
+            ("go", "Go 1.23+"),
+            ("c", "C11 · json-c"),
+            ("cpp", "C++17 · json-c"),
+            ("java", "JDK 17+"),
+            ("python", "Python 3.10+"),
+            ("javascript", "Node.js · ESM"),
+        ]
     )
-    cards += '<a href="rattle.html"><strong>Rattle</strong><small>Experimental · native worker <span>→</span></small></a>'
     return f"""<section class="hero"><div><small>ANRG USC &nbsp; / &nbsp; MODEL CHECKING</small>
     <h1>Can a packet get<br>lost forever?</h1>
-    <p>Write a protocol in your language. Explore every choice in a finite model, compare two checkers and replay the execution that breaks a guarantee.</p>
+    <p>Write a protocol in Go, C, C++, Java, Python, JavaScript or TypeScript. Explore every choice in a finite model, compare two checkers and replay executions. Experimental frontends also cover Rattle, TLA+ specifications and smart contracts.</p>
     <div class="actions">{link("install","Get started →",'class="primary"')}{link("trace-delivery","Explore a trace")}<a href="#case-studies">Case studies</a><a href="#smart-contracts">Smart contracts</a></div></div>
     <div class="figure">{read("docs/link.svg")}<small>EXAMPLE 03 &nbsp; / &nbsp; LOSSY DELIVERY</small>
     <div>Eventually delivered <b class="bad">Violated</b></div>
     <div>With fair delivery <b>Verified</b></div></div></section>
     <h2 id="case-studies">Case studies</h2><p>Explore how model checking complements implementation testing in real-world systems.</p>
     <section class="cards" aria-labelledby="case-studies">{study_cards}</section>
-    <h2>Choose your language</h2><p>Follow eight runnable experiments in the six general-purpose clients, or try the Rattle channel and mailbox examples.</p>
-    <section class="cards">{cards}</section>
+    <h2 id="general-purpose-languages">General-purpose languages</h2><p>Follow eight runnable experiments in any of the six client libraries.</p>
+    <section class="cards" aria-labelledby="general-purpose-languages">{cards}</section>
+    <h2 id="experimental-frontends">Experimental language and specification frontends</h2>
+    <section class="cards" aria-labelledby="experimental-frontends">
+    <a href="rattle.html"><strong>Rattle</strong><small>Native workers · Python adapter <span>→</span></small></a>
+    <a href="tla.html"><strong>TLA+</strong><small>Existing specifications · Stateright-TL <span>→</span></small></a>
+    </section>
     <h2 id="smart-contracts">Smart contracts</h2>
     <p>Can an auction settle while a bidder is still owed a refund? Explore this and other
     questions in 16 bounded escrow, token, auction and multisig examples.
@@ -328,7 +329,8 @@ def home():
 nav = [
     ("Learn", ["install", "guide", "backends", "replay"]),
     ("Case studies", None),
-    ("Languages", [*LANGUAGES, "rattle"]),
+    ("Languages", ["go", "c", "cpp", "java", "python", "javascript"]),
+    ("Experimental frontends", ["rattle", "tla"]),
     ("Smart contracts", list(CONTRACTS)),
     ("Faults and contracts", ["discovery", "faults", "histories", "raftfaults", "prepare-vote"]),
     ("Reference", ["testing", "performance", "wire", "troubleshooting"]),
@@ -446,6 +448,13 @@ if __name__ == "__main__":
         )
     language_pages()
     rattle_page()
+    add(
+        "tla", "TLA+ specifications",
+        md("The experimental TLA+ frontend checks existing specifications with Stateright-TL, including CTL* queries. "
+           "It is a standalone tool from the source checkout, separate from the six general-purpose client libraries. "
+           f"See the [source guide]({repo}/tree/main/tla) for supported syntax, setup and scope."),
+        "Experimental specification frontend",
+    )
     for slug, (name, _) in CONTRACTS.items():
         intro = md(
             "[Install both checkers](install.html) · "
