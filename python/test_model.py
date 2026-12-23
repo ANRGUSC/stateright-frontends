@@ -51,6 +51,27 @@ class Checks(unittest.TestCase):
         with self.assertRaises(sr.CheckerError):
             model.check(prop, timeout=0)
 
+    def test_one_time_failure(self):
+        for backend in ("stateright", "stateright-tl"):
+            for size in ("1", "4096"):
+                calls = []
+                error = RuntimeError("once")
+
+                def successors(s):
+                    calls.append(s)
+                    if s == 2 and calls.count(2) == 1:
+                        raise error
+                    return [("step", s + 1)] if s < 4 else []
+
+                m = sr.Model([0], successors)
+                p = sr.invariant("ok", lambda s: True)
+                with mock.patch.dict(os.environ, SR_BATCH=size):
+                    with self.assertRaises(RuntimeError) as raised:
+                        m.check(p, backend=backend)
+                    self.assertIs(raised.exception, error)
+                    self.assertEqual(calls.count(2), 1)
+                    self.assertEqual(m.check(p, backend=backend).results[0].verdict, "Verified")
+
     def test_error_beyond_limit(self):
         # A block may reach past the state where a limit stops the search.
         def successors(s):

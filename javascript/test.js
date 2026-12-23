@@ -145,6 +145,24 @@ for (const backend of ["stateright", "stateright-tl"])
     t.prefix[0].slot ^= 1;
     await assert.rejects(slow.replayAsync(t, r.mode), /invalid slot/);
   });
+test("a requested callback failure is never retried inside a check", async () => {
+  for (const backend of ["stateright", "stateright-tl"]) {
+    for (const asyncMode of [false, true]) {
+      let attempts = 0;
+      const error = new Error("once");
+      const next = (s) => {
+        if (s === 2 && ++attempts === 1) throw error;
+        return s < 4 ? [{ action: "step", to: s + 1 }] : [];
+      };
+      const m = new Model([0], asyncMode ? async (s) => next(s) : next);
+      const check = () => m.check([invariant("ok", () => true)], { backend });
+      await assert.rejects(check(), (e) => e === error);
+      assert.equal(attempts, 1);
+      assert.equal((await check()).results[0].verdict, "Verified");
+    }
+  }
+});
+
 test("report an error beyond a limit only when the search needs it", async () => {
   const rows = (s) => {
     if (s === 6) throw new RangeError("broken");

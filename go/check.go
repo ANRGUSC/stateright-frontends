@@ -55,6 +55,8 @@ type session[S any] struct {
 	// Atoms by node ID, in the order used for truth lists.
 	onState, onStep []atom[S]
 	block           block
+	failedRow       int
+	failure         error
 }
 type atom[S any] struct {
 	id int
@@ -242,13 +244,19 @@ func (s *session[S]) rows(ctx context.Context, from, count int) ([]byte, error) 
 	b.body = b.body[:0]
 	n := 0
 	for ; n < count && from+n < len(s.states) && len(b.body) < blockBytes; n++ {
+		if s.failure != nil && from+n == s.failedRow {
+			if n != 0 {
+				break
+			}
+			return nil, s.failure
+		}
 		end := len(b.body)
 		if err := s.expand(ctx, from+n); err != nil {
 			if n == 0 || ctx.Err() != nil {
 				return nil, err
 			}
-			// A limit may stop the engine before this state. Otherwise it
-			// asks again, starting here, and the error is reported.
+			// Only propagate this failure if the search reaches its row.
+			s.failedRow, s.failure = from+n, err
 			b.body = b.body[:end]
 			break
 		}

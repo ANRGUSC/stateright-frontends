@@ -8,6 +8,12 @@ static int next(void *ctx, const char *s, sr_row *row) {
     return 0;
   return sr_emit(row, "send Δ", "1") || sr_emit(row, "send Δ", "2");
 }
+static int once(void *ctx, const char *s, sr_row *row) {
+  if (*s == '2' && ++*(int *)ctx == 1)
+    return -1;
+  char to[2] = {(char)(*s + 1), 0};
+  return *s == '4' ? 0 : sr_emit(row, "step", to);
+}
 // Fails past the state where the limits below stop the search.
 static int chain(void *ctx, const char *s, sr_row *row) {
   (void)ctx;
@@ -97,6 +103,20 @@ int main(void) {
   assert(sr_query(m, "path", SR_CTLSTAR, sr_apply(m, SR_NEXT, p, 0), NULL, 0));
   assert(sr_query(m, "wrong logic", SR_LTL, sr_apply(m, SR_EXISTS, p, 0),
                   NULL, 0));
+  sr_free(m);
+
+  int attempts = 0;
+  m = sr_new(once, &attempts);
+  sr_initial(m, "0");
+  sr_query(m, "ok", SR_INVARIANT, sr_atom(m, "ok", any, NULL), NULL, 0);
+  for (int i = 0; i < 2; i++) {
+    sr_options o = {.backend = (sr_backend)i};
+    attempts = 0;
+    assert(!sr_check(m, o));
+    assert(attempts == 1 && strstr(sr_error(m), "callback"));
+    const sr_report *r = sr_check(m, o);
+    assert(r && !strcmp(r->results[0].verdict, "Verified"));
+  }
   sr_free(m);
 
   m = sr_new(chain, NULL);

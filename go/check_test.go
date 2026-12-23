@@ -216,6 +216,35 @@ func TestErrorBeyondLimit(t *testing.T) {
 	}
 }
 
+func TestOneTimeFailure(t *testing.T) {
+	engine := os.Getenv("SR_ENGINE")
+	if engine == "" {
+		engine = "../engine/target/release/stateright-engine"
+	}
+	for _, size := range []string{"1", "4096"} {
+		t.Setenv("SR_BATCH", size)
+		bad := errors.New("once")
+		attempts := 0
+		m := sr.Model[int]{Initial: []int{0}, Next: func(s int) ([]edge, error) {
+			if s == 2 {
+				attempts++
+				if attempts == 1 {
+					return nil, bad
+				}
+			}
+			if s == 4 {
+				return nil, nil
+			}
+			return []edge{{Action: "step", To: s + 1}}, nil
+		}}
+		p := sr.Invariant("ok", func(int) bool { return true })
+		if r, err := sr.Check(context.Background(), m, sr.Options{Engine: engine}, p); !errors.Is(err, bad) || r != nil || attempts != 1 {
+			t.Fatalf("batch %s: %d attempts, %v %v", size, attempts, r, err)
+		}
+		expect(t, check(t, m, sr.Options{Engine: engine}, p), sr.Verified)
+	}
+}
+
 func TestStateIdentity(t *testing.T) {
 	if os.Getenv("SR_ENGINE") == "" {
 		t.Setenv("SR_ENGINE", "../engine/target/release/stateright-engine")

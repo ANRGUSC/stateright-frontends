@@ -581,17 +581,18 @@ static int expand(sr_model *m, size_t id) {
 // A block ends early at this many bytes, so large rows do not pile up.
 #define BLOCK_BYTES (1 << 20)
 // Send the row of from and of the known states after it, at most count.
-static int send_rows(sr_model *m, Channel fd, size_t from, size_t count) {
+static int send_rows(sr_model *m, Channel fd, size_t from, size_t count,
+                     size_t *failed_row) {
   size_t n = 0;
   m->body.size = 0;
   for (; n < count && from + n < m->states.count && m->body.size < BLOCK_BYTES;
        n++) {
     size_t end = m->body.size;
-    if (expand(m, from + n)) {
+    if (from + n == *failed_row || expand(m, from + n)) {
       if (!n)
         return fail(m, "state or transition callback failed");
-      // A limit may stop the engine before this state. Otherwise it asks
-      // again, starting here, and the failure is reported.
+      // C++ retains the original exception. Never retry this callback.
+      *failed_row = from + n;
       m->body.size = end;
       break;
     }
@@ -644,6 +645,7 @@ static int exchange(sr_model *m, sr_options o, FILE *stream, Channel fd) {
     return fail(m, "could not write request");
   char *line = NULL;
   size_t cap = 0;
+  size_t failed_row = SIZE_MAX;
   while (line_read(&line, &cap, stream) > 0) {
     J *msg = json_tokener_parse(line);
     if (!eq(text(field(msg, "version")), VERSION)) {
@@ -664,7 +666,7 @@ static int exchange(sr_model *m, sr_options o, FILE *stream, Channel fd) {
     if (rc)
       fail(m, "unknown state or count");
     else
-      rc = send_rows(m, fd, (size_t)from, (size_t)count);
+      rc = send_rows(m, fd, (size_t)from, (size_t)count, &failed_row);
     if (rc) {
       free(line);
       return -1;

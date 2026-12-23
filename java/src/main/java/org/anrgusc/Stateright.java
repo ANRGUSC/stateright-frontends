@@ -380,6 +380,8 @@ public final class Stateright {
       Kinds added = new Kinds(new ArrayList<>(), new ArrayList<>());
       int[] words = new int[1024];
       int size;
+      int failedRow = -1;
+      Throwable failure;
 
       void put(int word) {
         if (size == words.length) words = Arrays.copyOf(words, 2 * size);
@@ -421,13 +423,19 @@ public final class Stateright {
         size = 0;
         int n = 0;
         for (; n < count && from + n < states.size() && size < BLOCK_WORDS; n++) {
+          if (from + n == failedRow) {
+            if (n != 0) break;
+            if (failure instanceof Error e) throw e;
+            throw (RuntimeException) failure;
+          }
           int end = size;
           try {
             expand(states.get(from + n));
           } catch (RuntimeException | Error e) {
             if (n == 0) throw e;
-            // A limit may stop the engine before this state. Otherwise it asks
-            // again, starting here, and the exception is thrown.
+            // Only propagate this failure if the search reaches its row.
+            failedRow = from + n;
+            failure = e;
             size = end;
             break;
           }

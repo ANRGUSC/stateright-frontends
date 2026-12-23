@@ -67,6 +67,28 @@ public class Checks {
   }
 
   /** A block may reach past the state where a limit stops the search. */
+  static void oneTimeFailure() throws Exception {
+    for (var backend : List.of(Backend.TL, Backend.UPSTREAM)) {
+      int[] attempts = {0};
+      var error = new ArithmeticException("once");
+      var m = new Model<Integer>(
+          List.of(0),
+          s -> {
+            if (s == 2 && ++attempts[0] == 1) throw error;
+            return s < 4 ? List.of(new Transition<>("step", s + 1)) : List.of();
+          });
+      var ok = List.of(Stateright.<Integer>invariant("ok", s -> true));
+      try {
+        m.check(new Options(backend), ok);
+        throw new AssertionError("retried a failed callback");
+      } catch (ArithmeticException e) {
+        if (e != error || attempts[0] != 1) throw new AssertionError(e);
+      }
+      if (m.check(new Options(backend), ok).results().get(0).verdict() != Verdict.Verified)
+        throw new AssertionError("failure leaked across checks");
+    }
+  }
+
   static void errorBeyondLimit() throws Exception {
     var m =
         new Model<Integer>(
@@ -91,6 +113,7 @@ public class Checks {
 
   public static void main(String[] args) throws Exception {
     branching();
+    oneTimeFailure();
     errorBeyondLimit();
     var m =
         new Model<State>(

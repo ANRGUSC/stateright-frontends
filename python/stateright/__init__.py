@@ -232,6 +232,7 @@ class _Rows:
         self.state_kinds, self.action_kinds = {}, {}
         self.added = [], []  # Kinds the engine has not seen.
         self.words = []
+        self.failed = None
 
     def expand(self, s):
         truth = _truth(self.on_state, s)
@@ -263,14 +264,18 @@ class _Rows:
         words.clear()
         n = 0
         while n < count and first + n < len(self.states) and len(words) < BLOCK_WORDS:
+            if self.failed and first + n == self.failed[0]:
+                if n:
+                    break
+                raise self.failed[1]
             end = len(words)
             try:
                 self.expand(self.states[first + n])
-            except Exception:
+            except Exception as error:
                 if not n:
                     raise
-                # A limit may stop the engine before this state. Otherwise it
-                # asks again, starting here, and the exception is raised.
+                # The engine may stop at a bound before it needs this row.
+                self.failed = (first + n, error)
                 del words[end:]
                 break
             n += 1

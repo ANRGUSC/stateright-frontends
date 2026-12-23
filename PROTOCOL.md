@@ -92,7 +92,7 @@ words        0, 2,  0, 0,  1, 1
 ```
 
 - **Limits.** The first request has `count` 1, and later ones double it up to 4,096. It never exceeds what a state bound still allows. A search that stops at a limit has therefore read at most about twice the rows it used. Set `SR_BATCH` to a smaller maximum if transitions are expensive.
-- **Failed transitions.** A failure in the first row requested is an error. After a later failure, send the complete rows before it. The engine might stop at a limit before that state. Otherwise its next request starts there and the failure is reported. Verdicts then do not depend on the block size.
+- **Failed transitions.** A failure in the first row requested is an error. After a later failure, send the complete rows before it. The engine might stop at a limit before that state. Keep the failed row ID and original error for this check. If a request starts at that row, report the error without retrying the callback. If a repeated block encounters it later, return only the preceding rows again. Verdicts then do not depend on the block size.
 - **Replay.** The engine requests rows again when it exports a trace. It rejects a row that differs from the first answer in truth values, action names, order or targets.
 
 ## Choosing a representation

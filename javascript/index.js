@@ -351,7 +351,7 @@ export class Model {
         rows.step(action, truth(plan.step, s, action, to), id);
       }
     };
-    let msg;
+    let msg, failed;
     try {
       child.stdin.write(JSON.stringify(req) + "\n");
       for await (const line of lines) {
@@ -370,14 +370,18 @@ export class Model {
           first + n < states.length &&
           rows.words.length < blockWords
         ) {
+          if (failed && first + n === failed.id) {
+            if (n) break;
+            throw failed.error;
+          }
           const end = rows.words.length;
           try {
             await expand(states[first + n]);
           } catch (e) {
             if (!n || error || child.exitCode !== null || child.signalCode)
               throw e;
-            // A limit may stop the engine before this state. Otherwise it
-            // asks again, starting here, and the error is thrown.
+            // Retain even a one-time rejection until the engine needs this row.
+            failed = { id: first + n, error: e };
             rows.words.length = end;
             break;
           }
