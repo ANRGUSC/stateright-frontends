@@ -1,7 +1,32 @@
 #include "stateright.hpp"
 #include <cassert>
 using namespace stateright;
+static void fair_branching() {
+  Model<int> m(
+      {0},
+      [](int i) -> vector<Transition<int>> {
+        if (i)
+          return {};
+        return {{"wait", 0}, {"recover", 1}};
+      },
+      [](int i) { return std::to_string(i); });
+  auto took = [&](string name) {
+    return m.step(name, [name](int, const string &a, int) { return a == name; });
+  };
+  auto certain =
+      m.atom("done", [](int i) { return i == 1; }).eventually().forall();
+  m.ctlstar("unfair", certain);
+  m.ctlstar("fair", certain, {weak(took("recover"))});
+  m.ctlstar("irrelevant", certain, {weak(took("wait"))});
+  auto r = m.check();
+  assert(r.results[0].verdict == "Violated" &&
+         r.results[0].trace->cycle.empty());
+  assert(r.results[1].verdict == "Verified");
+  assert(r.results[2].verdict == "Violated" &&
+         r.results[2].trace->cycle.size() == 1);
+}
 int main() {
+  fair_branching();
   bool broken = false;
   Model<int> m(
       {0, 0, 1},

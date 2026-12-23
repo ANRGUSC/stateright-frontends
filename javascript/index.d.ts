@@ -87,7 +87,11 @@ export function alwaysReachable<S>(
   name: string,
   p: (s: S) => boolean,
 ): Property<S>;
-export function ctlStar<S>(name: string, f: Formula<S>): Property<S>;
+export function ctlStar<S>(
+  name: string,
+  f: Formula<S>,
+  ...fair: Fairness<S>[]
+): Property<S>;
 export function ltl<S>(
   name: string,
   f: Formula<S>,

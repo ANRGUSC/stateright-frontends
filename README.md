@@ -2,7 +2,7 @@
 
 [![Frontend verification](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml) [![Rattle conformance](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml)
 
-Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/4542ae35e7bb785c661d6b23a88b645dae63da11) for exploration and verification. Both return concrete, replayable paths and cycles.
+Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/745fecb263f17a43e65a6902ce5256d5dda312f0) for exploration and verification. Both return concrete, replayable paths and cycles.
 
 **[Documentation and interactive tutorials](https://anrgusc.github.io/stateright-frontends/) · [Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Labs and Rattle examples](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
 
@@ -89,13 +89,13 @@ To exercise contracts during exploration, install [rattlec](https://github.com/A
 
 ## Faults, histories and branching time
 
-All six general-purpose clients (and the Python client used by the Rattle adapter) can ask whether one execution visits two checkpoints infinitely often while a route to recovery remains open at every step. In CTL* this is `E (GF a ∧ GF b ∧ G EF recovered)`. The two progress requirements share a path. Each recovery check can choose its own future. Use the TL backend and build matching engines from this revision.
+All six general-purpose clients (and the Python client used by the Rattle adapter) can ask whether one execution visits two checkpoints infinitely often while a route to recovery remains open at every step. In CTL* this is `E (GF a ∧ GF b ∧ G EF recovered)`. The two progress requirements share a path. Each recovery check can choose its own future. Fairness assumptions can be added, which restricts every quantifier to fair paths. For example, `AG EF A GF decided` asks whether the system can always reach a point after which progress is inevitable. Use the TL backend and build matching engines from this revision.
 
 - [Choose a contract, faults and observations](docs/discovery.md) and [inject bounded failures](docs/faults.md).
 - [Run competing Raft elections and reads](go/examples/raftfaults/README.md) or [crash and retry prepare/vote](examples/prepare-vote/README.md).
 - [Find a stale response in a React component](examples/react/README.md) with the JavaScript client.
 - [Export histories](docs/histories.md) from recordings or Property Scout graphs and check register, session and isolation guarantees.
-- [Audit symmetry and write CTL* queries in Python](python/README.md). Use the direct recovery query for a replayable path into a trap. General CTL* failures identify a failing initial state.
+- [Audit symmetry and write CTL* queries in Python](python/README.md). Use the direct recovery query for a replayable path into a trap. General CTL* failures identify a failing initial state, and under fairness may add a path.
 
 ## Select a backend
 
@@ -126,7 +126,7 @@ SR_REPLAY=commit.json python3 python/lab.py commit both 1
 |---|---|---|
 | State invariant, existential reachability | Yes | Yes |
 | Recovery from every state, CTL AG EF p | Yes | Yes |
-| Nested CTL and CTL* through the ctlstar query, state predicates only | Inconclusive | Yes |
+| Nested CTL and CTL* through the ctlstar query, state predicates only | Inconclusive | Yes, with optional fairness over real transitions |
 | F p, G p, GF p, FG p, G(p → F q) for Boolean state predicates | Yes | Yes |
 | General LTL including X, U, W, R and transition atoms | Inconclusive outside the supported fragment | Yes |
 | Weak and strong fairness on classes of real transitions | Up to 16 classes per LTL query | Yes |

@@ -322,7 +322,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 [[package]]
 name = "stateright"
 version = "0.31.0"
-source = "git+https://github.com/ANRGUSC/stateright-tl?rev=15a1d9b36decf867338e4113f81462b2a5670391#15a1d9b36decf867338e4113f81462b2a5670391"
+source = "git+https://github.com/ANRGUSC/stateright-tl?rev=745fecb263f17a43e65a6902ce5256d5dda312f0#745fecb263f17a43e65a6902ce5256d5dda312f0"
 dependencies = [
  "ahash",
  "choice",

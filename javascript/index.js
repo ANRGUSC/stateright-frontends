@@ -82,10 +82,12 @@ export const alwaysReachable = (name, p) => ({
   kind: "recover",
   formula: atom(name, p),
 });
-export const ctlStar = (name, formula, ...extra) => {
-  requireValue(!extra.length, "CTL* does not accept fairness assumptions");
-  return { name, kind: "ctlstar", formula };
-};
+export const ctlStar = (name, formula, ...fair) => ({
+  name,
+  kind: "ctlstar",
+  formula,
+  fair,
+});
 export const ltl = (name, formula, ...fair) => ({
   name,
   kind: "ltl",
@@ -341,7 +343,7 @@ export class Model {
       const hops = (path) => path.map((h) => ({ ...h, to: state(h.to) }));
       const results = msg.results.map(
         ({ verdict, reason = "", trace: t }, i) => {
-          const { name, kind } = props[i];
+          const { name, kind, fair } = props[i];
           if (verdict === "Inconclusive")
             requireValue(reason && !t, "missing reason");
           else
@@ -363,7 +365,9 @@ export class Model {
             : null;
           if (trace) {
             requireValue(
-              !!trace.cycle.length === (kind === "ltl"),
+              // A fair CTL* violation may include a path. Others do not.
+              (kind === "ctlstar" && fair?.length) ||
+                !!trace.cycle.length === (kind === "ltl"),
               "invalid cycle",
             );
           }
