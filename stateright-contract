@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Generate and exercise a bounded contract harness."""
+import argparse
+import os
+from pathlib import Path
+import sys
+
+root = Path(__file__).resolve().parent
+commands = {
+    "solidity": ["node", str(root / "evm/generate.js")],
+    "soroban": [sys.executable, str(root / "soroban/generate.py")],
+    "aptos": [sys.executable, str(root / "move/conformance.py")],
+    "sui": [sys.executable, str(root / "move/conformance.py")],
+}
+parser = argparse.ArgumentParser(description=__doc__)
+subs = parser.add_subparsers(dest="action", required=True)
+for action in ("init", "check", "replay"):
+    sub = subs.add_parser(action)
+    sub.add_argument("platform", choices=commands)
+    if action == "init":
+        sub.add_argument("source", type=Path)
+        sub.add_argument("--name", help="Solidity contract name")
+        sub.add_argument("--root", type=Path, help="Solidity import root (requires --name)")
+    sub.add_argument("plan", type=Path)
+args = parser.parse_args()
+cmd = commands[args.platform] + [args.action]
+plan = args.plan.resolve()
+if args.action == "init":
+    if plan.exists():
+        parser.error("choose an unused plan path")
+    if (args.name or args.root) and args.platform != "solidity":
+        parser.error("--name and --root are Solidity options")
+    cmd.extend([str(args.source.resolve()), str(plan)])
+    if args.name:
+        cmd.append(args.name)
+    if args.root:
+        if not args.name:
+            parser.error("--root requires --name")
+        cmd.append(str(args.root.resolve()))
+else:
+    cmd.append(str(plan))
+os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(root / "python"), os.getenv("PYTHONPATH")]))
+os.execvp(cmd[0], cmd)
