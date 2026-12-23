@@ -175,7 +175,7 @@ contract and writes plans and witnesses beside the Wasm files.
 
 The suite covers 67 histories including empty prefixes on ten upstream
 examples. Each has a hand-written reference expectation for returned
-values, including per-actor balances of the auth counter, sums, greetings,
+values, including per-actor counts, sums, greetings,
 pause state and counter updates. The other_custom_types plan selects
 only inc and get_count. The errors plan stops at five successful calls.
 The checks omit log contents, emitted events, authorization policy and

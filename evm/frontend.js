@@ -11,11 +11,14 @@ import { Model } from "../javascript/index.js";
 
 const slot = new Uint8Array(32);
 
-// For self-contained contracts with one uint256 and no constructor arguments.
+// String inputs remain self-contained. Bundles use Solidity source unit names.
 export function compile(source, name) {
+  const { entry, sources, resolveImport } = typeof source === "string"
+    ? { entry: "Model.sol", sources: { "Model.sol": { content: source } } }
+    : source;
   const input = {
     language: "Solidity",
-    sources: { "Model.sol": { content: source } },
+    sources,
     settings: {
       evmVersion: "shanghai",
       outputSelection: {
@@ -30,11 +33,11 @@ export function compile(source, name) {
       },
     },
   };
-  const output = JSON.parse(solc.compile(JSON.stringify(input)));
+  const output = JSON.parse(solc.compile(JSON.stringify(input), { import: resolveImport }));
   const errors = output.errors?.filter((e) => e.severity === "error");
   if (errors?.length)
     throw new Error(errors.map((e) => e.formattedMessage).join("\n"));
-  const contract = output.contracts["Model.sol"][name];
+  const contract = output.contracts?.[entry]?.[name];
   if (!contract?.evm.bytecode.object)
     throw new Error("missing creation bytecode");
   return contract;

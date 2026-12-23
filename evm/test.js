@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { generate, harness } from "./abi.js";
 import { alice, bob, contributions } from "./contributions.js";
 import { transactionModel } from "./transactions.js";
 import assert from "node:assert/strict";
@@ -114,4 +116,45 @@ test("transaction inputs, probe failures and VM errors stop exploration", async 
   await assert.rejects(model({ reads: [call] }), /observation failed/);
   const limited = await model({ actions: [{ ...call, gasLimit: 22000n }] });
   await assert.rejects(limited.next(limited.initial[0]), /out of gas/i);
+});
+
+
+test("generated callers, overloads, composite arguments and payable values", () => {
+  const { options, omitted } = harness([
+    "constructor(address owner, int32 initial) payable",
+    "function post((bytes4,bool)[],uint8[2]) payable",
+    "function post(address)",
+    "function status() view returns (uint)",
+    "function lookup(address) view returns (uint)",
+  ]);
+  assert.equal(options.endowment, 1n);
+  const json = harness([
+    { type: "constructor", inputs: [], stateMutability: "payable" },
+    { type: "function", name: "run", inputs: [], outputs: [], stateMutability: "nonpayable" },
+  ]);
+  assert.equal(json.options.endowment, 1n);
+  assert.deepEqual(options.constructorArgs, [options.deployer, "1"]);
+  const composite = options.actions.find(a => a.method === "post((bytes4,bool)[],uint8[2])");
+  assert.deepEqual(composite.args, [[["0x00000000", true]], ["1", "1"]]);
+  assert.equal(composite.value, 1n);
+  assert.equal(options.actions.length, 3);
+  assert.notEqual(options.actions.at(-1).from, options.deployer);
+  assert.equal(options.actions.at(-1).method, "post(address)");
+  assert.deepEqual(options.reads.map(r => r.method), ["status()"]);
+  assert.deepEqual(omitted, ["lookup(address)"]);
+  assert.throws(() => harness(["function count() view returns (uint)"]), /non-view/);
+  assert.throws(() => harness(["function set()"], { methods: ["missing()"] }), /matching/);
+});
+
+test("generated source bundles preserve imported code and re-execute deterministically", async () => {
+  const root = fileURLToPath(new URL("./node_modules/", import.meta.url));
+  const file = root + "@openzeppelin/contracts/utils/escrow/Escrow.sol";
+  const plan = generate(file, "Escrow", root);
+  assert.ok(Object.keys(plan.source.sources).length > 1);
+  assert.deepEqual(generate(file, "Escrow", root), plan);
+  const model = await transactionModel(structuredClone(plan.source), plan.name, plan.options);
+  const edges = await model.next(model.initial[0]);
+  assert.equal(edges[0].to.last.reverted, false);
+  assert.equal(edges[0].to.balance, 1n);
+  assert.deepEqual(await model.next(model.initial[0]), edges);
 });

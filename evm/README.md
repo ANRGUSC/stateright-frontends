@@ -132,3 +132,67 @@ amounts and method choices in the driver. Recipients are externally owned
 accounts. The store credit example models balances and delegated spending,
 and the joint payout models one fixed 2-of-3 decision. The results cover
 only these finite inputs and the transaction model described above.
+
+## Generate a transaction harness
+
+Run these commands from this directory after `npm ci --ignore-scripts`.
+Install `stateright-both`, `stateright-engine` and `stateright-upstream` on PATH.
+
+```sh
+node generate.js init Counter.sol /tmp/counter.json
+node generate.js check /tmp/counter.json
+node generate.js replay /tmp/counter.json
+node generate.js benchmark
+```
+
+`init INPUT PLAN [NAME [ROOT]]` defaults to the filename stem and the input's
+directory. Set ROOT to a common directory containing the entry and all imported
+Solidity files. For example, to use the pinned OpenZeppelin package, run
+
+```sh
+node generate.js init node_modules/@openzeppelin/contracts/utils/escrow/Escrow.sol /tmp/escrow.json Escrow node_modules
+```
+
+The plan contains the exact compiler input sources and editable
+`transactionModel` options. Check and replay use this snapshot. Re-run init
+to incorporate source updates. Constructor arguments and call arguments
+use small samples (one, true, zero bytes, a short string, or the other
+caller for address arguments). Constructors use the deployer for addresses.
+Arrays and tuples are sampled recursively, with one element for dynamic
+arrays and a 32-element limit per fixed dimension. Payable constructors
+and methods get one wei each. Bigints in the plan use `{"bigint":"1"}`.
+
+By default, the generator selects up to four non-view signatures in ethers
+iteration order, adds a second caller for the selected method with the
+fewest arguments and probes up to two zero-argument view or pure methods.
+Inspect `omitted` for the remaining functions. Fallback and receive calls,
+linked libraries, external dependencies requiring deployed contracts, and
+application-specific valid input domains require separate modeling.
+
+`check` uses both engines to enumerate every history through depth two by
+default, including the initial state. It requires each sender's nonce to
+match its transactions including deployment, reverted calls to emit no logs,
+and at least one full-length history ending in a successful transaction.
+Earlier calls in a witness can revert. A missing witness fails the run.
+Adjust the plan's methods, arguments, probes or funding when generic samples
+cannot exercise the intended behavior. The witness is replayed and saved to
+`PLAN.trace.json`. The separate replay command re-executes its transitions
+against fresh local EthereumJS worlds. These checks cover transaction
+semantics and bounded reachability. They establish no application-level
+invariants beyond the selected checks.
+
+### Upstream corpus
+
+[corpus.js](corpus.js) selects 28 published Solidity sources from OpenZeppelin
+Contracts 4.9.6 and 5.0.2, ENS Contracts 1.1.4, Solady 0.0.245 and Solmate
+6.8.0. The [lockfile](package-lock.json) pins the npm archives. This includes
+reusable contracts and presets. The two WETH implementations come from
+different projects. All deployments are local.
+
+The benchmark emits one JSON line per successful source and exits nonzero
+on any failure. A substring argument filters source paths, for example
+`node generate.js benchmark PaymentSplitter`. All 28 generate with default
+settings. The default actions exercise 27 successfully. TimelockController
+needs a selected schedule signature because none of its first four methods
+can complete in this fixture. The configured suite checks 734 histories
+across the 28 contracts. No fixture overrides constructor funding.
