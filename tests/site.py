@@ -45,6 +45,10 @@ with sync_playwright() as p:
                 assert guide.locator('a[href$="/rattle/mailbox.py"]').count() >= 1
                 assert guide.locator('.switch a[aria-current="page"]').inner_text() == "Rattle"
             elif f.name == "index.html":
+                assert tab.locator('main a[href="#smart-contracts"]').count() == 1
+                for slug in ("evm", "soroban", "move", "sui"):
+                    assert tab.locator(f'main .contracts a[href="{slug}.html"]').count() == 1
+                    assert tab.locator(f'aside a[href="{slug}.html"]').count() == 1
                 card = tab.locator('main .cards a[href="rattle.html"]')
                 assert card.count() == 1
                 card.click()

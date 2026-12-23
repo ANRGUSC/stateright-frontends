@@ -4,6 +4,8 @@
 
 Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/745fecb263f17a43e65a6902ce5256d5dda312f0) for exploration and verification. Both return concrete, replayable paths and cycles.
 
+**Smart contracts** · Check [Solidity on the EVM](evm/), [Rust on Stellar Soroban](soroban/), [Aptos Move](move/) and [Sui Move](sui/) with either checker. These experimental frontends include [16 runnable examples](#smart-contract-examples) covering escrow, tokens, auctions and multisig payouts.
+
 **[Documentation and interactive tutorials](https://anrgusc.github.io/stateright-frontends/) · [Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Labs and Rattle examples](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
 
 Read the [Go](https://anrgusc.github.io/stateright-frontends/go.html), [C](https://anrgusc.github.io/stateright-frontends/c.html), [C++](https://anrgusc.github.io/stateright-frontends/cpp.html), [Java](https://anrgusc.github.io/stateright-frontends/java.html), [Python](https://anrgusc.github.io/stateright-frontends/python.html), [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html), or [Rattle](https://anrgusc.github.io/stateright-frontends/rattle.html) guide. Explore the [mixed-version Raft case study](https://anrgusc.github.io/stateright-frontends/raft.html) or [step through a counterexample](https://anrgusc.github.io/stateright-frontends/explorer.html). See how model checking found a [lost server answer in a proved HTTP/1.1 engine](rattle/case-studies/rattle-http1/README.md).
@@ -24,6 +26,8 @@ It finds two bugs that shipped in CPython's own `asyncio.Semaphore`, a starvatio
 Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.md) checks it with Stateright-TL as it stands. It adds branching-time queries that TLC cannot express, such as whether recovery always remains possible.
 
 ## Smart contract examples
+
+[Browse the four guides](https://anrgusc.github.io/stateright-frontends/#smart-contracts) · [Smart contract CI](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/contracts.yml)
 
 Run the [application suite](tests/contracts.sh) to check **16 original
 examples** across four runtimes. Both engines must agree on accounting,

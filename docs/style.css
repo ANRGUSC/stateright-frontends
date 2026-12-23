@@ -397,6 +397,11 @@ summary,
   text-align: right;
   margin-top: 40px;
 }
+@media (min-width: 521px) {
+  .cards.contracts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 1070px) {
   .hero {
     grid-template-columns: 1fr;

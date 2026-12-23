@@ -269,7 +269,20 @@ CASE_STUDIES = [
 ]
 
 
+CONTRACTS = {
+    "evm": ("Solidity", "Ethereum EVM · Payable calls, events and reverts"),
+    "soroban": ("Soroban (Rust)", "Stellar · Native Rust and compiled Wasm"),
+    "move": ("Aptos Move", "Local ledger · Signed transactions and rollback"),
+    "sui": ("Sui Move", "Object ownership · Transfers and shared objects"),
+}
+
+
 def home():
+    contracts = "".join(
+        f'<a href="{slug}.html"><strong>{name}</strong>'
+        f'<small>{description} <span>→</span></small></a>'
+        for slug, (name, description) in CONTRACTS.items()
+    )
     study_cards = "".join(
         f'<a href="{href}"><strong>{escape(title)}</strong>'
         f'<small>{escape(description)} <span>→</span></small></a>'
@@ -293,7 +306,7 @@ def home():
     return f"""<section class="hero"><div><small>ANRG USC &nbsp; / &nbsp; MODEL CHECKING</small>
     <h1>Can a packet get<br>lost forever?</h1>
     <p>Write a protocol in your language. Explore every choice in a finite model, compare two checkers and replay the execution that breaks a guarantee.</p>
-    <div class="actions">{link("install","Get started →",'class="primary"')}{link("trace-delivery","Explore a trace")}<a href="#case-studies">Case studies</a></div></div>
+    <div class="actions">{link("install","Get started →",'class="primary"')}{link("trace-delivery","Explore a trace")}<a href="#case-studies">Case studies</a><a href="#smart-contracts">Smart contracts</a></div></div>
     <div class="figure">{read("docs/link.svg")}<small>EXAMPLE 03 &nbsp; / &nbsp; LOSSY DELIVERY</small>
     <div>Eventually delivered <b class="bad">Violated</b></div>
     <div>With fair delivery <b>Verified</b></div></div></section>
@@ -301,6 +314,11 @@ def home():
     <section class="cards" aria-labelledby="case-studies">{study_cards}</section>
     <h2>Choose your language</h2><p>Follow eight runnable experiments in the six general-purpose clients, or try the Rattle channel and mailbox examples.</p>
     <section class="cards">{cards}</section>
+    <h2 id="smart-contracts">Smart contracts</h2>
+    <p>Can an auction settle while a bidder is still owed a refund? Explore this and other
+    questions in 16 bounded escrow, token, auction and multisig examples.
+    Each experimental frontend works with Stateright and Stateright-TL.</p>
+    <section class="cards contracts" aria-labelledby="smart-contracts">{contracts}</section>
     <h2>Where to go next</h2><section class="further">
     <div>{link("guide","Design a finite model")}<p>Choose the right state, expose failure scenarios and decide when fairness is justified.</p></div>
     <div>{link("raft","Upgrade a Raft cluster")}<p>Watch two versions of etcd Raft exchange messages and find a rollout that blocks a write.</p></div>
@@ -311,6 +329,7 @@ nav = [
     ("Learn", ["install", "guide", "backends", "replay"]),
     ("Case studies", None),
     ("Languages", [*LANGUAGES, "rattle"]),
+    ("Smart contracts", list(CONTRACTS)),
     ("Faults and contracts", ["discovery", "faults", "histories", "raftfaults", "prepare-vote"]),
     ("Reference", ["testing", "performance", "wire", "troubleshooting"]),
 ]
@@ -427,5 +446,12 @@ if __name__ == "__main__":
         )
     language_pages()
     rattle_page()
+    for slug, (name, _) in CONTRACTS.items():
+        intro = md(
+            "[Install both checkers](install.html) · "
+            f"[Browse the source]({repo}/tree/main/{slug}) · "
+            "[All smart contracts](index.html#smart-contracts)"
+        )
+        add(slug, name, intro + local(f"{slug}/README.md"), "Experimental smart contract frontend")
     examples()
     render()
