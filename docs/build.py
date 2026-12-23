@@ -255,7 +255,26 @@ def rattle_page():
     add("rattle", "Rattle frontend", body, "Experimental language guide")
 
 
+CASE_STUDIES = [
+    ("raft.html", "Mixed-version Raft",
+     "Model a rolling upgrade across two versions of etcd Raft."),
+    ("rattle/case-studies/rattle-http1/index.html", "Rattle HTTP/1.1",
+     "Study end-to-end response delivery across locally verified engines."),
+    ("rattle-raft.html", "Rattle Raft",
+     "Use a finite model to study distributed safety and progress."),
+    ("kafka-envoy.html", "Kafka and Envoy",
+     "Explore producer recovery and the role of the networking environment."),
+    ("react.html", "React stale response",
+     "Check an asynchronous interface and its response-ordering guarantee."),
+]
+
+
 def home():
+    study_cards = "".join(
+        f'<a href="{href}"><strong>{escape(title)}</strong>'
+        f'<small>{escape(description)} <span>→</span></small></a>'
+        for href, title, description in CASE_STUDIES
+    )
     cards = "".join(
         f'<a href="{k}.html"><strong>{v[0]}</strong><small>{req} <span>→</span></small></a>'
         for (k, v), req in zip(
@@ -274,10 +293,12 @@ def home():
     return f"""<section class="hero"><div><small>ANRG USC &nbsp; / &nbsp; MODEL CHECKING</small>
     <h1>Can a packet get<br>lost forever?</h1>
     <p>Write a protocol in your language. Explore every choice in a finite model, compare two checkers and replay the execution that breaks a guarantee.</p>
-    <div class="actions">{link("install","Get started →",'class="primary"')}{link("trace-delivery","Explore a trace")}</div></div>
+    <div class="actions">{link("install","Get started →",'class="primary"')}{link("trace-delivery","Explore a trace")}<a href="#case-studies">Case studies</a></div></div>
     <div class="figure">{read("docs/link.svg")}<small>EXAMPLE 03 &nbsp; / &nbsp; LOSSY DELIVERY</small>
     <div>Eventually delivered <b class="bad">Violated</b></div>
     <div>With fair delivery <b>Verified</b></div></div></section>
+    <h2 id="case-studies">Case studies</h2><p>Explore how model checking complements implementation testing in real-world systems.</p>
+    <section class="cards" aria-labelledby="case-studies">{study_cards}</section>
     <h2>Choose your language</h2><p>Follow eight runnable experiments in the six general-purpose clients, or try the Rattle channel and mailbox examples.</p>
     <section class="cards">{cards}</section>
     <h2>Where to go next</h2><section class="further">
@@ -287,7 +308,8 @@ def home():
 
 
 nav = [
-    ("Learn", ["install", "guide", "backends", "replay", "raft", "react"]),
+    ("Learn", ["install", "guide", "backends", "replay"]),
+    ("Case studies", None),
     ("Languages", [*LANGUAGES, "rattle"]),
     ("Faults and contracts", ["discovery", "faults", "histories", "raftfaults", "prepare-vote"]),
     ("Reference", ["testing", "performance", "wire", "troubleshooting"]),
@@ -299,6 +321,11 @@ def render():
         items = ""
         for category, keys in nav:
             items += f"<h4>{category}</h4>"
+            if keys is None:
+                for href, label, _ in CASE_STUDIES:
+                    current = ' aria-current="page"' if href == slug + ".html" else ""
+                    items += f'<a href="{href}"{current}>{escape(label)}</a>'
+                continue
             for key in keys:
                 items += link(
                     key, titles[key], 'aria-current="page"' if slug == key else ""
@@ -382,6 +409,8 @@ if __name__ == "__main__":
     for slug, title, file in [
         ("raft", "Raft rolling upgrade", "go/examples/raft/README.md"),
         ("react", "React stale response", "examples/react/README.md"),
+        ("rattle-raft", "Evaluating a Rattle Raft implementation", "docs/rattle-raft.md"),
+        ("kafka-envoy", "Kafka and Envoy: when correct components fail to recover together", "docs/kafka-envoy.md"),
         ("discovery", "Choosing properties", "docs/discovery.md"),
         ("asyncio", "Real asyncio code", "docs/asyncio.md"),
         ("faults", "Fault campaigns", "docs/faults.md"),
@@ -392,7 +421,10 @@ if __name__ == "__main__":
         ("performance", "Time and memory", "benchmarks/README.md"),
         ("wire", "Wire protocol", "PROTOCOL.md"),
     ]:
-        add(slug, title, local(file), "Case study" if slug in ("raft", "react") else "Reference")
+        add(
+            slug, title, local(file),
+            "Case study" if slug in ("raft", "react", "rattle-raft", "kafka-envoy") else "Reference",
+        )
     language_pages()
     rattle_page()
     examples()
