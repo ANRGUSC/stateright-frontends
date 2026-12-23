@@ -1,3 +1,4 @@
+mod history;
 use soroban_counter::Counter;
 use soroban_sdk::{testutils::Ledger, Env, IntoVal, Symbol, Val, Vec};
 
@@ -48,6 +49,17 @@ fn run(wasm: Option<&[u8]>, read: &str, actions: &[String]) -> Result<u32, Strin
 fn main() -> Result<(), String> {
     let args: std::vec::Vec<_> = std::env::args().skip(1).collect();
     let result = match args.as_slice() {
+        [flag, path] if flag == "--spec" => {
+            let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+            let spec = soroban_spec::read::from_wasm(&bytes).map_err(|e| e.to_string())?;
+            println!("{}", serde_json::json!(spec));
+            return Ok(());
+        }
+        [flag, path, calls @ ..] if flag == "--history" => {
+            let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+            println!("{}", history::run(&bytes, calls)?);
+            return Ok(());
+        }
         [flag, path, read, calls @ ..] if flag == "--wasm" => {
             let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
             run(Some(&bytes), read, calls)

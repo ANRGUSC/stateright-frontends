@@ -115,3 +115,69 @@ the state unchanged. A Wasm trap fails the check. The [observer](examples/common
 packs four fields into one u32 and rejects any field above 255. The
 histories grow exponentially and the results cover the listed actions
 and depth only.
+
+## Generate a model from a Wasm ABI
+
+Build the worker with the native Cargo command above. From the repository
+root, with both engines and `stateright-both` on PATH, try the counter Wasm
+built above or substitute a trusted local Soroban Wasm path.
+
+```sh
+export PYTHONPATH="$PWD/python"
+python3 soroban/generate.py init soroban/target/wasm32v1-none/release/soroban_counter.wasm /tmp/calls.json
+python3 soroban/generate.py check /tmp/calls.json
+python3 soroban/generate.py replay /tmp/calls.json
+```
+
+`init` reads `contractspecv0` with `soroban-spec`. Review the JSON plan
+before checking. It records the absolute module path, SHA-256, concrete
+calls, output types and skipped methods. Edit the action subset or depth
+(default two) to choose a bound. For each method with supported arguments
+the generator pairs the first samples together, then the second samples.
+The samples are u32 (1, 3), bool (false, true), string (Ada, Ben), symbol
+(A, B) and address (two generated SDK actors). Zero-argument methods
+contribute one call each. Vectors of supported outputs, void and successful
+Result values are also supported. Constructors with arguments need custom
+fixtures. The generator does not infer preconditions or state setup.
+
+`check` explores every call history up to the bound with both engines,
+checks the SDK return values against the plan's ABI and requires a witness
+at the depth bound. The worker registers the module in a fresh local test
+host for every nonempty history. All authorizations are mocked. Traps,
+contract errors, malformed modules and worker timeouts fail the run.
+The witness is replayed and saved beside the plan as `calls.trace.json`.
+`replay` checks the plan and Wasm digests, reruns the SDK calls and compares
+every step's action, slot and return sequence. No network or ledger
+credentials are involved.
+
+### Pinned upstream examples
+
+```sh
+bash soroban/upstream.sh
+PYTHONPATH=python python3 soroban/test_generate.py
+```
+
+The script fetches the SHA-256 checked source archive for
+[Stellar's v23.0.0 examples](https://github.com/stellar/soroban-examples/tree/b46f4e0c9dccc9e51980b559915f52d8b94e9236).
+It builds the unmodified Rust sources as Wasm examples using this
+directory's locked SDK and the alloc feature. With the archive and Cargo
+dependencies cached, rerun with `CARGO_NET_OFFLINE=true`. With modules
+already built, `PYTHONPATH=python python3 soroban/generate.py benchmark`
+runs only generation, checks and replay. It prints one JSON object per
+contract and writes plans and witnesses beside the Wasm files.
+
+| Examples | Calls per state | Depth | Histories per example |
+|---|---:|---:|---:|
+| alloc, auth, custom_types, hello_world, logging, other_custom_types | 2 | 2 | 7 |
+| events, increment | 1 | 2 | 3 |
+| errors | 1 | 5 | 6 |
+| pause | 3 | 2 | 13 |
+
+The suite covers 67 histories including empty prefixes on ten upstream
+examples. Each has a hand-written reference expectation for returned
+values, including per-actor balances of the auth counter, sums, greetings,
+pause state and counter updates. The other_custom_types plan selects
+only inc and get_count. The errors plan stops at five successful calls.
+The checks omit log contents, emitted events, authorization policy and
+deployment behavior. These examples make no claim about production
+contracts.
