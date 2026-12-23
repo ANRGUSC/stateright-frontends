@@ -12,6 +12,7 @@ import asyncio
 import contextlib
 import contextvars
 import linecache
+import math
 import os
 import random
 import sys
@@ -120,7 +121,14 @@ def _settle(future, value):
 
 
 class _Loop(asyncio.AbstractEventLoop):
-    def __init__(self, merge=False):
+    def __init__(self, merge=False, timer_order="any"):
+        if timer_order not in ("any", "deadline"):
+            raise ValueError("timer_order must be 'any' or 'deadline'")
+        if merge and timer_order == "deadline":
+            raise ValueError("deadline order requires tree search (merge=False)")
+        self.timer_order = timer_order
+        self.clock = 0.0
+        self.dispatching_timers = False
         self.merge = merge
         self.ready = deque()
         self.batch = 0
@@ -138,7 +146,7 @@ class _Loop(asyncio.AbstractEventLoop):
         return False
 
     def time(self):
-        return 0.0
+        return self.clock
 
     def call_soon(self, callback, *args, context=None):
         handle = asyncio.Handle(callback, args, self, context)
@@ -151,6 +159,8 @@ class _Loop(asyncio.AbstractEventLoop):
         return self.call_at(self.time() + delay, callback, *args, context=context)
 
     def call_at(self, when, callback, *args, context=None):
+        if self.timer_order == "deadline" and not math.isfinite(when):
+            raise Unsupported("deadline order requires finite timer deadlines")
         # Number simultaneous timers of a task. An outer timeout must not count
         # as completed because a sleep inside it does.
         base = label = f"timer {self.owner()}"
@@ -160,7 +170,7 @@ class _Loop(asyncio.AbstractEventLoop):
             k += 1
             label = f"{base} ({k})"
         timer = _Timer(when, callback, args, self, context, label)
-        timer.classes = (self.obligation(label),)
+        timer.classes = (self.obligation("timer"),)
         self.wait(timer)
         return timer
 
@@ -173,7 +183,16 @@ class _Loop(asyncio.AbstractEventLoop):
 
     def obligation(self, label):
         task = asyncio.current_task(self)
-        return repr((getattr(task, "_serial", None), label))
+        # A single task can launch several workers without awaiting them.
+        # Reserve a slot until the pending operation completes or is cancelled.
+        # Include old operations even after their originating task has exited
+        # and its serial has been reused.
+        serial = getattr(task, "_serial", None)
+        used = {c.classes[0] for c in self._live_pending()}
+        slot = 0
+        while (key := repr((serial, label, slot))) in used:
+            slot += 1
+        return key
 
     def wait(self, *completions):
         self.pending.extend(completions)
@@ -241,7 +260,14 @@ class _Loop(asyncio.AbstractEventLoop):
         context = contextvars.Context()
         self.wait(
             _Completion(
-                work, (), self, context, label, "", (self.obligation(label),), object()
+                work,
+                (),
+                self,
+                context,
+                label,
+                "",
+                (self.obligation("thread"),),
+                object(),
             )
         )
         return future
@@ -281,8 +307,8 @@ async def io(label=None, result=None):
     each task and label separately. Both appear in traces.
     """
     loop = _loop()
-    label = _label(loop, label)
-    return await loop.external(label, [("", result, (loop.obligation(label),))])
+    base = loop.obligation(("io", label))
+    return await loop.external(_label(loop, label), [("", result, (base,))])
 
 
 async def choose(*outcomes, label=None, fair=()):
@@ -295,11 +321,11 @@ async def choose(*outcomes, label=None, fair=()):
     if not outcomes or any(f not in outcomes for f in fair):
         raise ValueError("fair must be a subset of one or more outcomes")
     loop = _loop()
+    base = loop.obligation(("io", label))
     label = _label(loop, label)
     choices = []
     for value in outcomes:
         name = repr(value)
-        base = loop.obligation(label)
         classes = (base, repr((base, name))) if value in fair else (base,)
         choices.append((name, value, classes))
     return await loop.external(label, choices)
@@ -310,7 +336,9 @@ class _Run:
 
     def __init__(self, program):
         self.program = program
-        self.loop = _Loop(getattr(program, "merge", False))
+        self.loop = _Loop(
+            getattr(program, "merge", False), getattr(program, "timer_order", "any")
+        )
         self.world = program.setup()
         self.error = None
         self.context = contextvars.Context()
@@ -322,6 +350,29 @@ class _Run:
         coro = self.program.scenario(self.world)
         with _running(self.loop):
             self.main = self.loop.create_task(coro, name="scenario")
+
+    def _offers(self):
+        """Selectable completions, and whether this batch can start."""
+        loop = self.loop
+        pending = loop._live_pending()
+        if loop.timer_order == "any":
+            return pending, bool(loop.ready)
+
+        # Ideal time advances only at idle boundaries. CPython appends ready
+        # I/O before the due timers and runs the resulting FIFO as one batch.
+        # Explore every ordering of equal deadlines, including cancellation
+        # of a timer that is already in the ready deque.
+        timers = [c for c in pending if isinstance(c, _Timer)]
+        first = min((t.when() for t in timers), default=None)
+        due = first is not None and first <= loop.clock
+        offers = []
+        for c in pending:
+            if isinstance(c, _Timer):
+                if c.when() == first and (due or not loop.ready):
+                    offers.append(c)
+            elif not loop.dispatching_timers:
+                offers.append(c)
+        return offers, bool(loop.ready) and not due
 
     def choices(self):
         """Labels and fairness classes of the possible next steps."""
@@ -335,25 +386,32 @@ class _Run:
             return [("run", ())]
         while loop.ready and loop.ready[0]._cancelled:
             loop.ready.popleft()
+        offers, may_run = self._offers()
         row = [
             (f"{c.label} = {c.outcome}" if c.outcome else c.label, c.classes)
-            for c in loop._live_pending()
+            for c in offers
         ]
-        if loop.ready:
+        if may_run:
             row.append(("run", ()))
         return row
 
     def step(self, k):
         """Take choice k of the row last returned by choices()."""
         loop = self.loop
-        if not loop.batch and k < len(loop.pending):
-            chosen = loop.pending[k]
+        if not loop.batch:
+            offers = loop.pending if loop.timer_order == "any" else self._offers()[0]
+        if not loop.batch and k < len(offers):
+            chosen = offers[k]
+            if loop.timer_order == "deadline" and isinstance(chosen, _Timer):
+                loop.clock = max(loop.clock, chosen.when())
+                loop.dispatching_timers = True
             loop.pending = [c for c in loop.pending if c.group is not chosen.group]
             loop.ready.append(chosen)
             self.last = chosen
             return
         if not loop.batch:
             loop.batch = len(loop.ready)
+            loop.dispatching_timers = False
         handle = loop.ready.popleft()
         loop.batch -= 1
         self.last = handle
@@ -500,6 +558,7 @@ class Report:
     backend: str
     results: tuple[Result, ...]
     merged: bool = False
+    timer_order: str = "any"
 
     @property
     def ok(self):
@@ -517,6 +576,8 @@ class Report:
             lines = [
                 f"exploration incomplete: {self.states} states, {self.edges} steps"
             ]
+        if self.timer_order == "deadline":
+            lines.append("Ideal deadline order with zero-duration callbacks and I/O.")
         if self.merged:
             lines.append(
                 "Conditional on the supplied state abstraction and fingerprint equivalence."
@@ -577,6 +638,7 @@ class Program:
         abstract=None,
         merge=False,
         ignore_queue_counts=False,
+        timer_order="any",
         max_states=50_000,
         max_seconds=None,
     ):
@@ -598,6 +660,7 @@ class Program:
                 elif f.op == "step":
                     self.moves.append(f)
         self.merge = merge
+        self.timer_order = timer_order
         self.queue_counts = not ignore_queue_counts
         if not merge and (abstract or ignore_queue_counts):
             raise ValueError("abstractions require merge=True")
@@ -609,6 +672,7 @@ class Program:
         self.rows: list[list[Edge] | None] = []
         self.parent: list[tuple[int, int] | None] = []
         self.deadlocks, self.crashes = [], []
+        self._unobserved = set()
         self.keys = {}
         self.complete = False
         stop = time.monotonic() + max_seconds if max_seconds is not None else None
@@ -660,6 +724,8 @@ class Program:
             i = self.keys[key] = len(self.rows)
             self.rows.append(None)
             self.parent.append(parent)
+            if run.loop.unobserved:
+                self._unobserved.add(i)
             for f in self.atoms:
                 value = f.predicate(run.world)
                 if type(value) is not bool:
@@ -739,6 +805,17 @@ class Program:
             for i, row in enumerate(self.rows)
         ]
         search = Search(indexed, self.truth, self._fairness())
+        if self.complete and not self.crashes and self._unobserved:
+            # Terminal deadlocks stutter, just like any other infinite path.
+            # A permanently nonempty list may reflect rotating failures that
+            # are each retrieved later. Do not call that a concrete crash.
+            pending = [i in self._unobserved for i in range(len(self.rows))]
+            if search.regions(pending, None):
+                results[0] = Result(
+                    CRASH,
+                    "Inconclusive",
+                    "unretrieved child exceptions persist on a fair path",
+                )
         native = [p for p in self.properties if search.supports(p)]
         if backend == "builtin" and len(native) < len(self.properties):
             p = next(p for p in self.properties if p not in native)
@@ -772,7 +849,13 @@ class Program:
                 results.append(self._violated(p.name, *found, p=p))
         edges = sum(len(r) for r in self.rows if r)
         return Report(
-            len(self.rows), edges, self.complete, used, tuple(results), self.merge
+            len(self.rows),
+            edges,
+            self.complete,
+            used,
+            tuple(results),
+            self.merge,
+            self.timer_order,
         )
 
     def _passed(self, name, verdict):
@@ -991,15 +1074,19 @@ def verify(scenario, *properties, **options) -> Report:
     return report
 
 
-def replay(scenario, token, *, setup=World, rounds=1, merge=False):
+def replay(scenario, token, *, setup=World, rounds=1, merge=False, timer_order="any"):
     """Run one execution from a report on the real code, for a debugger.
 
     A repeating part runs ``rounds`` times. Returns the world. An exception
-    that ends the scenario is raised.
+    that ends the scenario is raised. Pass the original merge and timer_order settings.
     """
     prefix, _, cycle = token.partition("/")
     program = types.SimpleNamespace(
-        scenario=scenario, setup=setup, abstract={}, merge=merge
+        scenario=scenario,
+        setup=setup,
+        abstract={},
+        merge=merge,
+        timer_order=timer_order,
     )
     run = _Run(program)
     with _quiet():

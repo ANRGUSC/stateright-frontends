@@ -90,8 +90,8 @@ def _names(code):
 def global_slots(owner):
     """Module variables that a function or class can reach by name.
 
-    Functions and classes themselves are assumed to stay fixed. Their mutable
-    module data is read again for every fingerprint.
+    Recompute slots for each snapshot. Class attributes, including methods,
+    can change after a class has first been visited.
     """
     slots, seen, work = {}, set(), [owner]
     while work:
@@ -113,6 +113,8 @@ def global_slots(owner):
                     value,
                     (types.FunctionType, staticmethod, classmethod, property, type),
                 ):
+                    # Following names alone loses which method was installed.
+                    slots[id(item), name] = (item, name)
                     work.append(value)
                 elif not name.startswith(("__", "_abc_")) and not hasattr(
                     value, "__get__"
@@ -249,6 +251,11 @@ class Fingerprint:
             out.append(f"{t.__qualname__} {getattr(x, 'name', None)}")
         elif isinstance(x, _LOCKS):
             out.append(f"lock {'unlocked' not in repr(x)}")
+        elif t in (staticmethod, classmethod):
+            out.append(t.__name__)
+            self.add(x.__func__)
+        elif t is property:
+            self.seq("property", (x.fget, x.fset, x.fdel))
         elif isinstance(x, types.FunctionType):
             out.append(f"function {x.__module__}.{x.__qualname__}")
             if not _library(x.__module__):
@@ -366,9 +373,11 @@ class Fingerprint:
                 elif base is dict:
                     self.add(dict(dict.items(x)))
                 else:
-                    self.add(base(x))
+                    # A subclass can hide its value in __int__, __str__, etc.
+                    self.add(getattr(base, f"__{base.__name__}__")(x))
         if isinstance(x, collections.deque):
-            self.seq(f"deque{x.maxlen}", list(x))
+            capacity = collections.deque.maxlen.__get__(x)
+            self.seq(f"deque{capacity}", list(collections.deque.__iter__(x)))
         names = {n for c in t.__mro__ for n in copyreg._slotnames(c)}
         self.fields((n, getattr(x, n)) for n in sorted(names) if hasattr(x, n))
         if hasattr(x, "__dict__"):

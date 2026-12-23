@@ -73,7 +73,7 @@ The fix for the first bug introduced the second one.
 | `aio.replay(scenario, token)` | Run one reported execution under a debugger. |
 | `aio.Program(scenario, *properties)` | Keep the graph. Use `model()` for a `stateright.Model` and `audit()` for a self-test. |
 
-The checker detects deadlocks and exceptions that end the scenario. It also flags a completed child task with an unretrieved exception when the main coroutine returns normally. It stops at main completion. Use a TaskGroup to ensure that pending children finish. Exceptions in detached tasks after that point, or inside a nonterminating parent, need explicit supervision. Properties come from the [usual vocabulary](guide.md), with predicates over the world.
+The checker detects deadlocks and exceptions that end the scenario. It also flags a completed child task with an unretrieved exception when the main coroutine returns normally. It stops at main completion. Use a TaskGroup to ensure that pending children finish. If child exceptions remain unretrieved at deadlock or continuously around a fair cycle, the exception check reports **Inconclusive** unless a crash was found. The set of failed tasks can change around the cycle, so the checker cannot always establish that a particular error goes unhandled forever. Supervise detached tasks explicitly. Properties come from the [usual vocabulary](guide.md), with predicates over the world.
 
 | Question | Property |
 |---|---|
@@ -88,11 +88,13 @@ The checker detects deadlocks and exceptions that end the scenario. It also flag
 
 **Order.** Callbacks run in asyncio's own first-in, first-out order. The only choices are when each pending event completes and with which outcome. Completions are picked up between iterations of the loop, as in CPython.
 
-**Progress.** Fair outcomes apply only on edges that explicitly request them. Two live tasks with identical display names have separate obligations. Task slots can be reused after termination. Repeated cancellations and retries with the same label can enable a fairness class infinitely often. Check that strong fairness for such a class is appropriate.
+**Progress.** Fair outcomes apply only on edges that explicitly request them. Two live tasks with identical display names have separate obligations. Simultaneous timers or executor jobs created by one task also have separate obligations. Task slots can be reused after termination. Repeated cancellations and retries with the same label can enable a fairness class infinitely often. Check that strong fairness for such a class is appropriate.
 
- Each pending event completes eventually, unless it is cancelled. This is assumed separately for each task and label. `aio.choose` makes no promise about outcomes. Use `fair=["ok"]` to say that repeating it forever cannot always avoid that outcome. These assumptions apply to LTL formulas. CTL* formulas have none.
+Each pending event completes eventually, unless it is cancelled. This is assumed separately for each task and label. `aio.choose` makes no promise about outcomes. Use `fair=["ok"]` to say that repeating it forever cannot always avoid that outcome. These assumptions apply to LTL formulas. CTL* formulas have none.
 
-**Time.** The loop's clock stands still and a timer may fire at any moment, whatever its duration. A one-second timeout can beat a one-millisecond sleep, as on a stalled machine. A failure that relies on such an order may be too pessimistic for you. Read the steps marked `timer`.
+**Time.** The default `timer_order="any"` freezes the clock and explores arbitrary timer order. It can fire a one-second timeout before a one-millisecond sleep scheduled at the same instant. This deliberately includes orders that CPython would exclude. Check the steps marked `timer` when interpreting a failure.
+
+For a finite scenario, use `aio.check(scenario, timer_order="deadline")` to explore an ideal clock. Time advances to the earliest timer only when the ready queue is empty. Existing callbacks run before selected I/O, followed by due timers in deadline order. Equal deadlines can run in either order. Callbacks and I/O take zero simulated time, so a busy loop can prevent time from advancing. This model cannot establish wall-clock timing guarantees. It requires tree search. Pass the same `timer_order` to `aio.replay`.
 
 ## Choosing an exploration mode
 
