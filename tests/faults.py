@@ -110,6 +110,12 @@ def mutations(folder):
     require(run(SR_RECORD=str(path)).returncode > 0, "clobbered evidence")
     run(SR_REPLAY=str(path)).check_returncode()
     require(run(cmd[:-1] + ["1"], SR_REPLAY=str(path)).returncode > 0, "stale model")
+    # A limited search reads a few extra rows, depending on the block size.
+    limited = folder / "limited.json"
+    cmd_limited = ["python3", "python/channel.py", "both", "Terminal", "4", "6"]
+    run(cmd_limited, SR_RECORD=str(limited)).check_returncode()
+    for size in "1", "2", "4096":
+        run(cmd_limited, SR_REPLAY=str(limited), SR_BATCH=size).check_returncode()
     d = json.loads(path.read_text())
     validate(d)
     for key in ("upstream", "tl"):

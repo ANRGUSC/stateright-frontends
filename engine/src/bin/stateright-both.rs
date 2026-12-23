@@ -143,6 +143,19 @@ fn evidence_rows(client: &Client) -> Vec<Value> {
         })
         .collect()
 }
+/// A search stopped by a limit may have read a few rows past its last state,
+/// and how many depends on the block size. Compare the rows both runs have.
+fn same_rows(old: &[Value], new: &[Value], complete: bool) -> bool {
+    let shared = if complete {
+        old.len().max(new.len())
+    } else {
+        old.len().min(new.len())
+    };
+    shared > 0
+        && old
+            .get(..shared)
+            .is_some_and(|old| Some(old) == new.get(..shared))
+}
 fn evidence(mut message: Value) -> Value {
     message["version"] = json!(SINGLE);
     message
@@ -213,10 +226,13 @@ fn main() -> Result<()> {
         }
     }
     let request = evidence(request);
+    let complete = tl.get("complete").is_some() || up.get("complete").is_some();
     if let Some(old) = replay {
         if old["format"] != "sr-evidence/1"
             || old["request"] != request
-            || old["rows"].as_array() != Some(&evidence_rows(&client))
+            || !old["rows"]
+                .as_array()
+                .is_some_and(|rows| same_rows(rows, &evidence_rows(&client), complete))
         {
             return Err("recorded model, formula, or successor table changed".into());
         }
