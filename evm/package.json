@@ -1,0 +1,12 @@
+{
+  "name": "stateright-evm-example",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "test": "node --test test.js", "check": "node counter.js" },
+  "dependencies": {
+    "@ethereumjs/evm": "10.2.0",
+    "@ethereumjs/util": "10.2.0",
+    "solc": "0.8.30"
+  }
+}
