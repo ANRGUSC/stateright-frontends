@@ -1,5 +1,7 @@
+import os
 import unittest
 from dataclasses import replace
+from unittest import mock
 import stateright as sr
 
 
@@ -48,6 +50,24 @@ class Checks(unittest.TestCase):
             model.check(prop, engine="missing-checker-7fd1")
         with self.assertRaises(sr.CheckerError):
             model.check(prop, timeout=0)
+
+    def test_error_beyond_limit(self):
+        # A block may reach past the state where a limit stops the search.
+        def successors(s):
+            if s == 6:
+                raise ArithmeticError()
+            return [(f"go {s}", s + 1), ("stay", s)]
+
+        m = sr.Model([0], successors)
+        p = sr.invariant("ok", lambda s: True)
+        for size in ("1", "2", "3", "4096"):
+            with mock.patch.dict(os.environ, SR_BATCH=size):
+                for b in ("stateright", "stateright-tl"):
+                    for limit in (dict(states=5), dict(depth=5), dict(edges=11)):
+                        r = m.check(p, backend=b, limits=limit)
+                        self.assertEqual(r.results[0].verdict, "Inconclusive")
+                    with self.assertRaises(ArithmeticError):
+                        m.check(p, backend=b)
 
     def test_limits(self):
         m = sr.Model([0], lambda s: [("step", s + 1)] if s < 3 else [])

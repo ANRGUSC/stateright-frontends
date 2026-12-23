@@ -200,7 +200,8 @@ public:
     for (auto &s : initial)
       intern(s);
     auto *r = sr_check(handle.get(), options);
-    if (failure)
+    // A completed check may have met an error past the state where it stopped.
+    if (!r && failure)
       std::rethrow_exception(failure);
     require(r != nullptr);
     Report<S> out{r->backend, r->mode, {}, {}};

@@ -190,6 +190,32 @@ func TestErrors(t *testing.T) {
 	}
 }
 
+// A block may reach past the state where a limit stops the search. An error
+// there must not replace the answer, whatever the block size.
+func TestErrorBeyondLimit(t *testing.T) {
+	bad := errors.New("failed transition")
+	m := sr.Model[int]{Initial: []int{0}, Next: func(s int) ([]edge, error) {
+		if s == 6 {
+			return nil, bad
+		}
+		return []edge{{Action: fmt.Sprint("go ", s), To: s + 1}, {Action: "stay", To: s}}, nil
+	}}
+	p := sr.Invariant("ok", func(int) bool { return true })
+	engine := os.Getenv("SR_ENGINE")
+	if engine == "" {
+		engine = "../engine/target/release/stateright-engine"
+	}
+	for _, size := range []string{"1", "2", "3", "4096"} {
+		t.Setenv("SR_BATCH", size)
+		for _, limit := range []sr.Limits{{States: 5}, {Depth: 5}, {Edges: 11}} {
+			expect(t, check(t, m, sr.Options{Limits: limit}, p), sr.Inconclusive)
+		}
+		if r, err := sr.Check(context.Background(), m, sr.Options{Engine: engine}, p); !errors.Is(err, bad) || r != nil {
+			t.Fatalf("block size %s: %v %v", size, r, err)
+		}
+	}
+}
+
 func TestStateIdentity(t *testing.T) {
 	if os.Getenv("SR_ENGINE") == "" {
 		t.Setenv("SR_ENGINE", "../engine/target/release/stateright-engine")

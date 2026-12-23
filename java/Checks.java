@@ -1,6 +1,8 @@
 import static org.anrgusc.Stateright.*;
 
 import java.util.List;
+import java.util.Map;
+import org.anrgusc.Stateright;
 
 public class Checks {
   record State(int id) {}
@@ -49,8 +51,32 @@ public class Checks {
     expectFailure(() -> ltl("quantified", recovery));
   }
 
+  /** A block may reach past the state where a limit stops the search. */
+  static void errorBeyondLimit() throws Exception {
+    var m =
+        new Model<Integer>(
+            List.of(0),
+            s -> {
+              if (s == 6) throw new ArithmeticException();
+              return List.of(new Transition<>("go " + s, s + 1), new Transition<>("stay", s));
+            });
+    var ok = List.of(Stateright.<Integer>invariant("ok", s -> true));
+    for (var backend : List.of(Backend.TL, Backend.UPSTREAM)) {
+      for (var limit : List.of(Map.of("states", 5L), Map.of("depth", 5L), Map.of("edges", 11L))) {
+        var r = m.check(new Options(backend, Mode.Terminal, limit, null), ok);
+        if (r.results().get(0).verdict() != Verdict.Inconclusive) throw new AssertionError(r);
+      }
+      try {
+        m.check(new Options(backend), ok);
+        throw new AssertionError("missed a failed transition");
+      } catch (ArithmeticException expected) {
+      }
+    }
+  }
+
   public static void main(String[] args) throws Exception {
     branching();
+    errorBeyondLimit();
     var m =
         new Model<State>(
             List.of(new State(0), new State(0), new State(1)),

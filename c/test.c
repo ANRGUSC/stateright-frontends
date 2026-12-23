@@ -8,6 +8,16 @@ static int next(void *ctx, const char *s, sr_row *row) {
     return 0;
   return sr_emit(row, "send Δ", "1") || sr_emit(row, "send Δ", "2");
 }
+// Fails past the state where the limits below stop the search.
+static int chain(void *ctx, const char *s, sr_row *row) {
+  (void)ctx;
+  char to[2] = {(char)(s[0] + 1), 0};
+  if (s[0] == '6')
+    return -1;
+  return sr_emit(row, s[0] == '0' ? "start" : "go", to) ||
+         sr_emit(row, "stay", s);
+}
+static int any(void *ctx, const char *s) { return ctx == NULL && *s; }
 static int target(void *ctx, const char *s) { return !strcmp(s, ctx); }
 int main(void) {
   int broken = 0;
@@ -56,5 +66,21 @@ int main(void) {
   assert(sr_query(m, "path", SR_CTLSTAR, sr_apply(m, SR_NEXT, p, 0), NULL, 0));
   assert(sr_query(m, "wrong logic", SR_LTL, sr_apply(m, SR_EXISTS, p, 0),
                   NULL, 0));
+  sr_free(m);
+
+  m = sr_new(chain, NULL);
+  sr_initial(m, "0");
+  sr_query(m, "ok", SR_INVARIANT, sr_atom(m, "ok", any, NULL), NULL, 0);
+  for (int i = 0; i < 2; i++) {
+    sr_options limits[] = {{.states = 5}, {.depth = 5}, {.edges = 11}};
+    for (int j = 0; j < 3; j++) {
+      limits[j].backend = (sr_backend)i;
+      const sr_report *r = sr_check(m, limits[j]);
+      assert(r && !r->complete);
+      assert(!strcmp(r->results[0].verdict, "Inconclusive"));
+    }
+    assert(!sr_check(m, (sr_options){.backend = (sr_backend)i}));
+    assert(strstr(sr_error(m), "callback"));
+  }
   sr_free(m);
 }

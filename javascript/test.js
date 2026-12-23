@@ -112,6 +112,25 @@ for (const backend of ["stateright", "stateright-tl"])
     t.prefix[0].slot ^= 1;
     await assert.rejects(slow.replayAsync(t, r.mode), /invalid slot/);
   });
+test("report an error beyond a limit only when the search needs it", async () => {
+  const rows = (s) => {
+    if (s === 6) throw new RangeError("broken");
+    return [
+      { action: "go " + s, to: s + 1 },
+      { action: "stay", to: s },
+    ];
+  };
+  const p = invariant("ok", () => true);
+  for (const next of [rows, async (s) => rows(s)])
+    for (const backend of ["stateright", "stateright-tl"]) {
+      const m = new Model([0], next);
+      for (const limits of [{ states: 5 }, { depth: 5 }, { edges: 11 }]) {
+        const r = await m.check([p], { backend, limits });
+        assert.equal(r.results[0].verdict, "Inconclusive");
+      }
+      await assert.rejects(m.check([p], { backend }), RangeError);
+    }
+});
 test("reject failed and interrupted asynchronous transitions", async () => {
   const p = invariant("ok", () => true);
   await assert.rejects(

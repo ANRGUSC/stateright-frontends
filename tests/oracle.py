@@ -1,6 +1,6 @@
 """Tiny exact oracle. Enumerate every possible recurrent vertex subset, no Rust code."""
 
-import itertools, json, random, subprocess, sys, argparse
+import itertools, json, random, struct, subprocess, sys, argparse
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
@@ -150,7 +150,9 @@ def build(c):
     query(add("always", add("or", P, add("not", Q))), reachable & q <= p)
     # Forward search independently from each vertex, ignoring fairness.
     goals = {s for s in reachable if (c["q"] >> s) & 1}
-    query(1, all(closure(g, [s], reachable) & goals for s in reachable), "recover", False)
+    query(
+        1, all(closure(g, [s], reachable) & goals for s in reachable), "recover", False
+    )
     req = dict(
         version="stateright/1",
         initial=initial,
@@ -162,19 +164,56 @@ def build(c):
     return req, rows, expected
 
 
-def check(exe, req, rows):
-    with subprocess.Popen([exe], stdin=-1, stdout=-1, text=True) as proc:
+class Blocks:
+    """An independent stateright/2 encoder. It ends some blocks early and
+    defines some kinds twice, which the format allows."""
+
+    def __init__(self, rows, seed=0):
+        self.rows, self.random = rows, random.Random(seed)
+        self.kinds, self.sizes = {}, [0, 0]
+
+    def encode(self, first, count):
+        new, words = ([], []), []
+
+        def kind(which, value):
+            key = which, json.dumps(value)
+            if key not in self.kinds or self.random.random() < 0.2:
+                self.kinds[key] = self.sizes[which]
+                self.sizes[which] += 1
+                new[which].append(value)
+            return self.kinds[key]
+
+        count = self.random.randint(1, min(count, len(self.rows) - first))
+        for row in self.rows[first : first + count]:
+            words += [kind(0, row["truth"]), len(row["actions"])]
+            for a in row["actions"]:
+                words += [kind(1, dict(name=a["name"], truth=a["truth"])), a["to"]]
+        text = b""
+        if new[0] or new[1]:
+            text = json.dumps(dict(states=new[0], actions=new[1])).encode()
+        head = count, len(text), len(words)
+        return struct.pack("<3I", *head) + text + struct.pack(f"<{len(words)}I", *words)
+
+
+def check(exe, req, rows, version="stateright/1"):
+    blocks = Blocks(rows, len(rows))
+    with subprocess.Popen([exe], stdin=-1, stdout=-1) as proc:
         try:
 
-            def send(x):
-                print(json.dumps(x), file=proc.stdin, flush=True)
+            def send(data):
+                proc.stdin.write(data)
+                proc.stdin.flush()
 
-            send(req)
+            send(json.dumps(dict(req, version=version)).encode() + b"\n")
             for line in proc.stdout:
                 msg = json.loads(line)
+                require(msg["version"] == version, "version")
                 if "expand" not in msg:
                     break
-                send(rows[msg["expand"]])
+                if version == "stateright/2":
+                    send(blocks.encode(msg["expand"], msg["count"]))
+                else:
+                    send(json.dumps(rows[msg["expand"]]).encode() + b"\n")
             else:
                 raise RuntimeError("missing report")
             require(proc.wait(timeout=10) == 0, "exit")
@@ -192,6 +231,8 @@ def run(c):
     for exe in ["stateright-engine", "stateright-upstream"]:
         try:
             actual = check(exe, req, rows)
+            batched = check(exe, req, rows, "stateright/2")
+            require(actual == batched, (actual, batched))
             expect = (
                 want
                 if exe == "stateright-engine"
