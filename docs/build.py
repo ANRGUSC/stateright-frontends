@@ -410,7 +410,7 @@ if __name__ == "__main__":
         ("raft", "Raft rolling upgrade", "go/examples/raft/README.md"),
         ("react", "React stale response", "examples/react/README.md"),
         ("rattle-raft", "Evaluating a Rattle Raft implementation", "docs/rattle-raft.md"),
-        ("kafka-envoy", "Kafka and Envoy: when correct components fail to recover together", "docs/kafka-envoy.md"),
+        ("kafka-envoy", "When Correct Components Fail to Recover Together", "docs/kafka-envoy.md"),
         ("discovery", "Choosing properties", "docs/discovery.md"),
         ("asyncio", "Real asyncio code", "docs/asyncio.md"),
         ("faults", "Fault campaigns", "docs/faults.md"),
