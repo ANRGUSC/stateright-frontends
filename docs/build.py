@@ -269,7 +269,7 @@ CASE_STUDIES = [
     ("rattle-raft.html", "Rattle Raft",
      "Use a finite model to study distributed safety and progress."),
     ("kafka-envoy.html", "Kafka and Envoy",
-     "Explore producer recovery and the role of the networking environment."),
+     "See why a detected wrong-broker connection still timed out, and how route repair restored a pending write."),
     ("react.html", "React stale response",
      "Check an asynchronous interface and its response-ordering guarantee."),
 ]
@@ -442,7 +442,7 @@ if __name__ == "__main__":
         ("raft", "Raft rolling upgrade", "go/examples/raft/README.md"),
         ("react", "React stale response", "examples/react/README.md"),
         ("rattle-raft", "Evaluating a Rattle Raft implementation", "docs/rattle-raft.md"),
-        ("kafka-envoy", "When Correct Components Fail to Recover Together", "docs/kafka-envoy.md"),
+        ("kafka-envoy", "Kafka detected the wrong broker. Why did the write still fail?", "docs/kafka-envoy.md"),
         ("discovery", "Choosing properties", "docs/discovery.md"),
         ("asyncio", "Real asyncio code", "docs/asyncio.md"),
         ("faults", "Fault campaigns", "docs/faults.md"),
