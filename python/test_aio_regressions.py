@@ -39,7 +39,7 @@ class Soundness(unittest.TestCase):
                 result = report[aio.CRASH]
                 self.assertEqual(result.verdict, "Violated", report)
                 with self.assertRaises(exc):
-                    aio.replay(scenario, result.token)
+                    aio.replay(scenario, result.token, merge=merge)
 
     def test_code(self):
         async def run(w):
@@ -90,6 +90,55 @@ class Soundness(unittest.TestCase):
             assert not q.outstanding()
 
         self.check_failure(run)
+
+    def test_queue_counts_before_join_or_task_done(self):
+        # Both paths have an empty queue, with one or two outstanding items.
+        async def run(w):
+            q = asyncio.Queue()
+            for i in range(await aio.choose(1, 2)):
+                q.put_nowait(0)
+                q.get_nowait()
+            del i
+            await asyncio.sleep(0)
+            assert q._unfinished_tasks == 1
+
+        self.check_failure(run)
+
+    def test_queue_subclass_cannot_hide_third_put(self):
+        class LimitedQueue(asyncio.Queue):
+            def put_nowait(self, value):
+                assert self._unfinished_tasks < 2
+                super().put_nowait(value)
+
+        async def run(w):
+            q = LimitedQueue()
+            while True:
+                q.put_nowait(0)
+                q.get_nowait()
+                await asyncio.sleep(0)
+
+        for merge in (False, True):
+            with self.subTest(merge=merge):
+                report = aio.check(run, merge=merge, max_states=20)
+                result = report[aio.CRASH]
+                self.assertEqual(result.verdict, "Violated", report)
+                with self.assertRaises(AssertionError):
+                    aio.replay(run, result.token, merge=merge)
+
+    def test_queue_methods_unchanged_during_exploration(self):
+        original = asyncio.Queue.join, asyncio.Queue.task_done
+
+        async def run(w):
+            q = asyncio.Queue()
+            q.put_nowait(1)
+            await asyncio.sleep(0)
+            assert (asyncio.Queue.join, asyncio.Queue.task_done) == original
+            q.get_nowait()
+            q.task_done()
+            await q.join()
+
+        for merge in (False, True):
+            aio.verify(run, merge=merge)
 
     def test_worker(self):
         def work():
