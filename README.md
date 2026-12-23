@@ -4,13 +4,63 @@
 
 Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/745fecb263f17a43e65a6902ce5256d5dda312f0) for exploration and verification. Both return concrete, replayable paths and cycles.
 
-**Smart contracts** · Check [Solidity on the EVM](evm/), [Rust on Stellar Soroban](soroban/), [Aptos Move](move/) and [Sui Move](sui/) with either checker. These experimental frontends include [16 runnable examples](#smart-contract-examples) covering escrow, tokens, auctions and multisig payouts.
+**General-purpose languages:** [Go](https://anrgusc.github.io/stateright-frontends/go.html) · [C](https://anrgusc.github.io/stateright-frontends/c.html) · [C++](https://anrgusc.github.io/stateright-frontends/cpp.html) · [Java](https://anrgusc.github.io/stateright-frontends/java.html) · [Python](https://anrgusc.github.io/stateright-frontends/python.html) · [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html). Follow eight runnable lessons in any of the six general-purpose client libraries.
 
-**[Documentation and interactive tutorials](https://anrgusc.github.io/stateright-frontends/) · [Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Labs and Rattle examples](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
+**Experimental language and specification frontends:** [Rattle](https://anrgusc.github.io/stateright-frontends/rattle.html) uses native workers through the Python client with either checker. The [TLA+ frontend](tla/README.md) checks existing TLA+ specifications with Stateright-TL, including CTL* queries.
 
-Read the [Go](https://anrgusc.github.io/stateright-frontends/go.html), [C](https://anrgusc.github.io/stateright-frontends/c.html), [C++](https://anrgusc.github.io/stateright-frontends/cpp.html), [Java](https://anrgusc.github.io/stateright-frontends/java.html), [Python](https://anrgusc.github.io/stateright-frontends/python.html), [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html), or [Rattle](https://anrgusc.github.io/stateright-frontends/rattle.html) guide. Explore the [mixed-version Raft case study](https://anrgusc.github.io/stateright-frontends/raft.html) or [step through a counterexample](https://anrgusc.github.io/stateright-frontends/explorer.html). See how model checking found a [lost server answer in a proved HTTP/1.1 engine](rattle/case-studies/rattle-http1/README.md).
+**Experimental smart contract frontends:** [Solidity on the EVM](evm/) · [Rust on Stellar Soroban](soroban/) · [Aptos Move](move/) · [Sui Move](sui/). Explore [16 bounded application examples](#smart-contract-examples) with either checker.
 
-The six general-purpose client libraries include Go, C, C++, Java, Python and JavaScript/TypeScript. The [experimental Rattle frontend](rattle/README.md) runs explicit Rattle transition functions as native workers through the Python client and supports both checkers. Use the official `rattle build --unproved` compiler or the optional [rattlec](https://github.com/ANRGUSC/rattlec) guarded preview. Neither mode produces a Rattle proof.
+**[Documentation and interactive tutorials](https://anrgusc.github.io/stateright-frontends/) · [Installation](docs/install.md) · [Modeling guide](docs/guide.md) · [Replay a failure](docs/replay.md) · [Labs and examples](docs/) · [Downloads](https://github.com/ANRGUSC/stateright-frontends/releases/latest)**
+
+Explore the [case studies](https://anrgusc.github.io/stateright-frontends/#case-studies): [mixed-version Raft](https://anrgusc.github.io/stateright-frontends/raft.html), [Rattle HTTP/1.1](https://anrgusc.github.io/stateright-frontends/rattle/case-studies/rattle-http1/), [Rattle Raft](https://anrgusc.github.io/stateright-frontends/rattle-raft.html), [Kafka–Envoy](https://anrgusc.github.io/stateright-frontends/kafka-envoy.html) and [React](https://anrgusc.github.io/stateright-frontends/react.html). Or [step through an interactive counterexample](https://anrgusc.github.io/stateright-frontends/explorer.html).
+
+## Start with one library
+
+From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. These commands install locally into Cargo's bin directory.
+
+```sh
+git clone https://github.com/ANRGUSC/stateright-frontends.git
+cd stateright-frontends
+cargo install --locked --path engine             # stateright-engine (TL), stateright-both, stateright-history
+cargo install --locked --path engine-upstream    # stateright-upstream
+export PATH="$HOME/.cargo/bin:$PATH"
+```
+
+Alternatively, run `make engines` and put `$PWD/engine/target/release` and `$PWD/engine-upstream/target/release` on PATH. Each library has its own installation and examples. The source packages below can be used directly from this checkout.
+
+| Library | Requirements | Installation or use | Lossy channel example |
+|---|---|---|---|
+| [Go](go/) | Go 1.23+ | Import `github.com/ANRGUSC/stateright-frontends/go` as `sr` | [Go](go/examples/channel/main.go) |
+| [C](c/) | C11, json-c | `make -C c install PREFIX="$HOME/.local"` | [C](c/channel.c) |
+| [C++](cpp/) | C++17, C11, json-c | `make -C cpp install PREFIX="$HOME/.local"` includes native library | [C++](cpp/channel.cpp) |
+| [Java](java/) | JDK 17+, Maven | `mvn -f java/pom.xml install` | [Java](java/Channel.java) |
+| [Python](python/) | Python 3.10+ | `python3 -m pip install ./python` in a virtual environment | [Python](python/channel.py) |
+| [JavaScript and TypeScript](javascript/) | Node 18+, ESM | `npm install ./javascript` | [JavaScript](javascript/channel.js) and [typed retry](javascript/retry.ts) |
+
+For example, with the Python package and TL executable installed, a sender can drop the same packet forever. Weak fairness rules this out if delivery stays enabled.
+
+```python
+import stateright as sr
+
+sender = sr.Model([False], lambda done: [] if done else [
+    ("lose", False), ("deliver", True)
+])
+done = sr.atom("received", lambda s: s)
+send = sr.step("delivery", lambda s, a, t: a == "deliver")
+report = sender.check(
+    sr.invariant("delivery is final", lambda s: not s or not sender.next(s)),
+    sr.ltl("always arrives", done.eventually()),
+    sr.ltl("fair delivery", done.eventually(), sr.weak(send)),
+    backend="stateright-tl",
+)
+for result in report.results:
+    print(result.name, result.verdict, result.reason)
+    if result.trace is not None:
+        sender.replay(result.trace, report.mode)
+        print(result.trace.prefix, result.trace.cycle)
+```
+
+The three verdicts are **Verified**, **Violated** (repeat `lose`) and **Verified**. Change the backend to `stateright` to run the same queries upstream.
 
 ## Python: check real asyncio code, without a model
 
@@ -23,7 +73,26 @@ aio.verify(scenario, served, merge=True)     # In any test. Fails with a loop th
 
 It finds two bugs that shipped in CPython's own `asyncio.Semaphore`, a starvation in 3.10.2 after exploring 9 states and a deadlock in 3.10.4. [Start here](docs/asyncio.md), or run `python3 python/asyncio_demo.py` from a checkout.
 
-Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.md) checks it with Stateright-TL as it stands. It adds branching-time queries that TLC cannot express, such as whether recovery always remains possible.
+## Model checking a Rattle program
+
+The experimental frontend runs explicit Rattle transition functions as native workers through the Python client on Linux x86-64 (Python 3.11+). It supports the official unproved Rattle compiler or the optional [rattlec](https://github.com/ANRGUSC/rattlec) guarded preview. Neither mode produces a Rattle proof.
+
+Follow the [Rattle quick start](rattle/README.md) to prepare the official compiler and both engines. From the repository root, with the engines on `PATH`:
+
+```sh
+export PYTHONPATH="$PWD/python"
+python3 rattle/channel.py stateright-tl Terminal 4 0
+python3 rattle/channel.py stateright Terminal 4 0
+python3 rattle/mailbox.py
+```
+
+The lossy channel exposes nine reachable states and thirteen completed edges in Terminal mode. Strong fairness forces eventual delivery in that finite model. The mailbox deliberately takes the newest queued message first, allowing message 2 to arrive before message 1. Both engines replay the ordering violation and check the FIFO variant.
+
+To exercise contracts during exploration, install [rattlec](https://github.com/ANRGUSC/rattlec) and select `RATTLE_COMPILER=guarded`. A supported precondition failure stops exploration before the invalid successor is accepted. Use `python3 rattle/compare_guards.py` with both compilers prepared for a comparison. The worker must explicitly describe its finite states and successor choices. The frontend does not extract arbitrary Rattle programs or prove their contracts.
+
+## TLA+ specifications (experimental)
+
+Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.md) checks it with Stateright-TL as it stands. It adds branching-time queries that TLC cannot express, such as whether recovery always remains possible. It runs as a standalone command and is not part of the six-language lesson suite.
 
 ## Smart contract examples
 
@@ -61,70 +130,6 @@ Node 22.13+, Rust 1.90 with the wasm32v1-none target, Python 3.10+,
 Aptos CLI 9.7.0 and Sui CLI 1.86.1. The [workflow](.github/workflows/contracts.yml)
 includes Linux setup. See each example for its environment assumptions.
 A completed bounded check covers only the declared choices and depth.
-
-## Start with one library
-
-From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. These commands install locally into Cargo's bin directory.
-
-```sh
-git clone https://github.com/ANRGUSC/stateright-frontends.git
-cd stateright-frontends
-cargo install --locked --path engine             # stateright-engine (TL), stateright-both, stateright-history
-cargo install --locked --path engine-upstream    # stateright-upstream
-export PATH="$HOME/.cargo/bin:$PATH"
-```
-
-Alternatively, run `make engines` and put `$PWD/engine/target/release` and `$PWD/engine-upstream/target/release` on PATH. Each library has its own installation and examples. The source packages below can be used directly from this checkout.
-
-| Library | Requirements | Installation or use | Lossy channel example |
-|---|---|---|---|
-| [Go](go/) | Go 1.23+ | Import `github.com/ANRGUSC/stateright-frontends/go` as `sr` | [Go](go/examples/channel/main.go) |
-| [C](c/) | C11, json-c | `make -C c install PREFIX="$HOME/.local"` | [C](c/channel.c) |
-| [C++](cpp/) | C++17, C11, json-c | `make -C cpp install PREFIX="$HOME/.local"` includes native library | [C++](cpp/channel.cpp) |
-| [Java](java/) | JDK 17+, Maven | `mvn -f java/pom.xml install` | [Java](java/Channel.java) |
-| [Python](python/) | Python 3.10+ | `python3 -m pip install ./python` in a virtual environment | [Python](python/channel.py) |
-| [JavaScript and TypeScript](javascript/) | Node 18+, ESM | `npm install ./javascript` | [JavaScript](javascript/channel.js) and [typed retry](javascript/retry.ts) |
-| [Rattle (experimental)](rattle/) | Linux x86-64, Python 3.11+, official Rattle or rattlec | [Prepare the compiler and set up the worker](rattle/README.md) | [Rattle](rattle/channel.rt) and [driver](rattle/channel.py) |
-
-For example, with the Python package and TL executable installed, a sender can drop the same packet forever. Weak fairness rules this out if delivery stays enabled.
-
-```python
-import stateright as sr
-
-sender = sr.Model([False], lambda done: [] if done else [
-    ("lose", False), ("deliver", True)
-])
-done = sr.atom("received", lambda s: s)
-send = sr.step("delivery", lambda s, a, t: a == "deliver")
-report = sender.check(
-    sr.invariant("delivery is final", lambda s: not s or not sender.next(s)),
-    sr.ltl("always arrives", done.eventually()),
-    sr.ltl("fair delivery", done.eventually(), sr.weak(send)),
-    backend="stateright-tl",
-)
-for result in report.results:
-    print(result.name, result.verdict, result.reason)
-    if result.trace is not None:
-        sender.replay(result.trace, report.mode)
-        print(result.trace.prefix, result.trace.cycle)
-```
-
-The three verdicts are **Verified**, **Violated** (repeat `lose`) and **Verified**. Change the backend to `stateright` to run the same queries upstream.
-
-## Model checking a Rattle program
-
-Follow the [Rattle quick start](rattle/README.md) to prepare the official compiler and both engines. From the repository root, with the engines on `PATH`:
-
-```sh
-export PYTHONPATH="$PWD/python"
-python3 rattle/channel.py stateright-tl Terminal 4 0
-python3 rattle/channel.py stateright Terminal 4 0
-python3 rattle/mailbox.py
-```
-
-The lossy channel exposes nine reachable states and thirteen completed edges in Terminal mode. Strong fairness forces eventual delivery in that finite model. The mailbox deliberately takes the newest queued message first, allowing message 2 to arrive before message 1. Both engines replay the ordering violation and check the FIFO variant.
-
-To exercise contracts during exploration, install [rattlec](https://github.com/ANRGUSC/rattlec) and select `RATTLE_COMPILER=guarded`. A supported precondition failure stops exploration before the invalid successor is accepted. Use `python3 rattle/compare_guards.py` with both compilers prepared for a comparison. The worker must explicitly describe its finite states and successor choices. The frontend does not extract arbitrary Rattle programs or prove their contracts.
 
 ## Faults, histories and branching time
 
