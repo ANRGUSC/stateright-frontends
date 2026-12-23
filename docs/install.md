@@ -2,7 +2,7 @@
 
 Start with **one engine installation and one language package**. Both engines run locally, and the host library owns the protocol callbacks. Use the latest [GitHub release](https://github.com/ANRGUSC/stateright-frontends/releases/latest) for prebuilt engines and language packages or build a checkout.
 
-Install the library and engine bundle from the same release. Version 0.5.0 uses `stateright/1`. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
+Install the library and engine bundle from the same release. Version 0.5.0 uses `stateright/1`. Later libraries use `stateright/2` and need an engine built from the same revision. Newer engines still accept `stateright/1` clients. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
 
 ## Install checker executables
 

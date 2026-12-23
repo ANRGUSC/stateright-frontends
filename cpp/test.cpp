@@ -68,6 +68,51 @@ int main() {
     } catch (const std::runtime_error &) {
     }
   }
+  for (auto b : {SR_TL, SR_UPSTREAM}) {
+    int attempts = 0;
+    Model<int> once(
+        {0},
+        [&](int i) -> vector<Transition<int>> {
+          if (i == 2 && ++attempts == 1)
+            throw std::range_error("once");
+          if (i == 4)
+            return {};
+          return {{"step", i + 1}};
+        },
+        [](int i) { return std::to_string(i); });
+    once.invariant("ok", [](int) { return true; });
+    sr_options o{};
+    o.backend = b;
+    try {
+      once.check(o);
+      assert(false);
+    } catch (const std::range_error &e) {
+      assert(attempts == 1 && std::string(e.what()) == "once");
+    }
+    assert(once.check(o).results[0].verdict == "Verified");
+  }
+  // An error past the state where a limit stops the search is not reported.
+  Model<int> chain(
+      {0},
+      [](int i) -> vector<Transition<int>> {
+        if (i == 6)
+          throw std::range_error("callback");
+        return {{"go", i + 1}, {"stay", i}};
+      },
+      [](int i) { return std::to_string(i); });
+  chain.invariant("ok", [](int) { return true; });
+  for (auto b : {SR_TL, SR_UPSTREAM}) {
+    sr_options o{};
+    o.backend = b;
+    o.states = 5;
+    assert(chain.check(o).results[0].verdict == "Inconclusive");
+    o.states = 0;
+    try {
+      chain.check(o);
+      assert(false);
+    } catch (const std::range_error &) {
+    }
+  }
   broken = true;
   try {
     m.check();

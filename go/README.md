@@ -126,7 +126,7 @@ The Go library uses Go equality for comparable states. For slices, maps or point
 2. The [upstream adapter](../engine-upstream/src/model.rs) caches successor rows from Go and calls Stateright’s `Model::checker().threads(1).spawn_bfs().join()` once per supported property. Each query gets its own fairness assumptions. The Go library checks the state count and re-requests trace rows before exporting them.
 3. The [Stateright-TL adapter](../engine/src/main.rs) requests Go rows during `Graph::explore`. It reuses that graph across queries and independently evaluates LTL violations and fairness on the returned cycles. With either backend, `Model.Replay` re-executes a trace against the Go implementation.
 
-This is an in-memory, single-process-per-check frontend. Its cost includes one round trip per expanded state, Go state storage, and the Rust graph and any LTL product. It checks explicitly modeled behaviors of Go code. It does not infer a state space from arbitrary goroutines or intercept a live deployment.
+This is an in-memory, single-process-per-check frontend. Its cost includes sending every transition to the checker in blocks, Go state storage, and the Rust graph and any LTL product. It checks explicitly modeled behaviors of Go code. It does not infer a state space from arbitrary goroutines or intercept a live deployment.
 
 ## Validation
 

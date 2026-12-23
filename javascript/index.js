@@ -6,7 +6,7 @@ const engines = new Map([
   ["stateright", "stateright-upstream"],
   ["stateright-tl", "stateright-engine"],
 ]);
-const version = "stateright/1";
+const version = "stateright/2";
 const requireValue = (ok, why) => {
   if (!ok) throw new Error(why);
 };
@@ -133,6 +133,49 @@ function truth(list, ...args) {
     if (b) out.push(id);
   }
   return out;
+}
+// A block ends early at this many words, so large rows do not pile up.
+const blockWords = 1 << 18;
+// Encodes blocks of rows. Rows name each distinct action and truth list by number.
+class Rows {
+  words = [];
+  #kinds = { states: new Map(), actions: new Map() };
+  #added = { states: [], actions: [] }; // Kinds the engine has not seen.
+  #kind(set, name, truth) {
+    // The suffix after the last NUL has digits and commas only.
+    const key = truth.length ? name + "\0" + truth : name + "\0";
+    let id = this.#kinds[set].get(key);
+    if (id === undefined) {
+      if (set === "actions") label(name);
+      id = this.#kinds[set].size;
+      this.#kinds[set].set(key, id);
+      this.#added[set].push(set === "actions" ? { name, truth } : truth);
+    }
+    return id;
+  }
+  start(truth, length) {
+    this.words.push(this.#kind("states", "", truth), length);
+  }
+  step(action, truth, to) {
+    label(action);
+    this.words.push(this.#kind("actions", action, truth), to);
+  }
+  encode(count) {
+    const { states, actions } = this.#added;
+    const text =
+      states.length || actions.length ? JSON.stringify(this.#added) : "";
+    this.#added = { states: [], actions: [] };
+    const size = Buffer.byteLength(text);
+    const out = Buffer.allocUnsafe(12 + size + 4 * this.words.length);
+    out.writeUInt32LE(count, 0);
+    out.writeUInt32LE(size, 4);
+    out.writeUInt32LE(this.words.length, 8);
+    out.write(text, 12);
+    let at = 12 + size;
+    for (const word of this.words) at = out.writeUInt32LE(word, at);
+    this.words.length = 0;
+    return out;
+  }
 }
 const pending = (row) => typeof row?.then === "function";
 // Same shape as the error that child_process reports for an aborted signal.
@@ -296,10 +339,21 @@ export class Model {
       error = e;
     });
     const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
-    const send = (x) => child.stdin.write(JSON.stringify(x) + "\n");
-    let msg;
+    const rows = new Rows();
+    const expand = async (s) => {
+      const next = this.next(s);
+      const row = [
+        ...(pending(next) ? await Promise.race([next, stopped]) : next),
+      ];
+      rows.start(truth(plan.state, s), row.length);
+      for (const { action, to } of row) {
+        const id = intern(to);
+        rows.step(action, truth(plan.step, s, action, to), id);
+      }
+    };
+    let msg, failed;
     try {
-      send(req);
+      child.stdin.write(JSON.stringify(req) + "\n");
       for await (const line of lines) {
         const x = JSON.parse(line);
         requireValue(x.version === version, "protocol mismatch");
@@ -307,15 +361,33 @@ export class Model {
           msg = x;
           break;
         }
-        const s = state(x.expand);
-        const next = this.next(s);
-        const row = pending(next) ? await Promise.race([next, stopped]) : next;
-        const actions = [...row].map(({ action, to }) => ({
-          name: label(action),
-          to: intern(to),
-          truth: truth(plan.step, s, action, to),
-        }));
-        send({ truth: truth(plan.state, s), actions });
+        const { expand: first, count } = x;
+        state(first);
+        requireValue(Number.isSafeInteger(count) && count > 0, "invalid count");
+        let n = 0;
+        while (
+          n < count &&
+          first + n < states.length &&
+          rows.words.length < blockWords
+        ) {
+          if (failed && first + n === failed.id) {
+            if (n) break;
+            throw failed.error;
+          }
+          const end = rows.words.length;
+          try {
+            await expand(states[first + n]);
+          } catch (e) {
+            if (!n || error || child.exitCode !== null || child.signalCode)
+              throw e;
+            // Retain even a one-time rejection until the engine needs this row.
+            failed = { id: first + n, error: e };
+            rows.words.length = end;
+            break;
+          }
+          n++;
+        }
+        child.stdin.write(rows.encode(n));
       }
       child.stdin.end();
       const code = await closed;
