@@ -2,17 +2,17 @@
 
 [Open the searchable documentation](https://anrgusc.github.io/stateright-frontends/) to switch languages within a lesson and replay example traces.
 
-Start with [installation](install.md), then read [modeling a protocol](guide.md) and [replaying a failure](replay.md). For a worked integration, try [the mixed-version Raft upgrade](../go/examples/raft/). See also [troubleshooting](troubleshooting.md), [time and memory](../benchmarks/README.md), [validation](../tests/README.md) and the [client protocol](../PROTOCOL.md).
+Start with [installation](install.md), then read [modeling a protocol](guide.md) and [replaying a failure](replay.md). For worked integrations, see the [case studies](https://anrgusc.github.io/stateright-frontends/#case-studies). See also [troubleshooting](troubleshooting.md), [time and memory](../benchmarks/README.md), [validation](../tests/README.md) and the [client protocol](../PROTOCOL.md).
 
 ## Follow one lab in six general-purpose clients
 
 | Language | Setup and API | Tested source |
 |---|---|---|
-| Python | [Guide](../python/) | [lab.py](../python/lab.py) |
+| Go | [Guide](../go/) | [main.go](../go/examples/lab/main.go) |
 | C | [Guide](../c/) | [lab.c](../c/lab.c) |
 | C++ | [Guide](../cpp/) | [lab.cpp](../cpp/lab.cpp) |
-| Go | [Guide](../go/) | [main.go](../go/examples/lab/main.go) |
 | Java | [Guide](../java/) | [Lab.java](../java/Lab.java) |
+| Python | [Guide](../python/) | [lab.py](../python/lab.py) |
 | JavaScript and TypeScript | [Guide](../javascript/) | [lab.js](../javascript/lab.js) and [retry.ts](../javascript/retry.ts) |
 
 The [release](https://github.com/ANRGUSC/stateright-frontends/releases/latest) includes the searchable site. Extract the documentation ZIP and open index.html. Switch languages on any lesson to see the corresponding code. Each lesson includes a working program, a switch that introduces a fault and an interactive counterexample.
@@ -47,6 +47,12 @@ On the searchable site, select Rattle under Languages for the dedicated walkthro
 ## TLA+ specifications
 
 The [TLA+ frontend](../tla/README.md) checks existing `.tla` and `.cfg` files with Stateright-TL and answers CTL* queries about them. It is a standalone command and is not part of the lab suite.
+
+## Smart contract frontends (experimental)
+
+The four experimental smart contract frontends run separate bounded application suites: [Solidity on the EVM](../evm/), [Rust on Stellar Soroban](../soroban/), [Aptos Move](../move/) and [Sui Move](../sui/). These guides describe the required runtime, example applications, modeled choices and scope. Explore all four on the [smart contract documentation pages](https://anrgusc.github.io/stateright-frontends/#smart-contracts).
+
+The contract suites complement the six-language lesson suite. A completed check concerns the declared finite histories and their assumptions.
 
 ## Build the offline site
 
