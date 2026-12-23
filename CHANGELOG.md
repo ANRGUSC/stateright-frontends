@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Update the engine to the current [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/0cb2ddade5936750b36696dcf88a4063c7b735a1). CTL* queries in all six languages now accept weak and strong fairness, which restricts every path quantifier. A violated universal claim may then include a fair path. Queries without fairness are unchanged.
 
