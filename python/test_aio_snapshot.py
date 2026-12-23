@@ -125,3 +125,37 @@ class Snapshots(unittest.TestCase):
             assert data == 1
 
         self.check_both_orders(run)
+
+    def test_newline_history(self):
+        async def run(w):
+            stream = io.StringIO(newline=None)
+            if await aio.choose(*w.choices) == 1:
+                stream.write("\n")
+            else:
+                stream.write("\r")
+            await asyncio.sleep(0)
+            assert stream.newlines == "\n"
+
+        self.check_both_orders(run)
+
+    def test_hidden_set_pop_cursor(self):
+        async def run(w):
+            items = {1, 2}
+            if await aio.choose(False, True):
+                items.add(items.pop())
+            await asyncio.sleep(0)
+            assert items.pop() == 1
+
+        self.assertEqual(aio.check(run)[aio.CRASH].verdict, "Violated")
+        with self.assertRaisesRegex(aio.Unsupported, "set.pop"):
+            aio.check(run, merge=True)
+        self.assertIsNone(sys.getprofile())
+
+    def test_pop_predicate(self):
+        import stateright as sr
+
+        async def run(w):
+            await asyncio.sleep(0)
+
+        with self.assertRaisesRegex(aio.Unsupported, "set.pop"):
+            aio.check(run, sr.invariant("pop", lambda w: {1}.pop() == 1), merge=True)

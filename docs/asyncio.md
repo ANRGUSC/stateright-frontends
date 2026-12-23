@@ -102,6 +102,7 @@ For a finite scenario, use `aio.check(scenario, timer_order="deadline")` to expl
 
 **Optional graph search** with `merge=True` uses Python task and future implementations and a fingerprint of the suspended program to close cycles. The report marks this mode with `report.merged`. Every conclusion in this mode assumes equal fingerprints give equal observations and future behavior. This is an unproved modeling assumption. Prefer tree search when possible. Pass the same `merge` setting to replay.
 
+* Graph search rejects observed Python calls to `set.pop()` because identical iteration order can hide different pop cursors. It uses the current thread’s profiling hook during exploration, so use tree search if a profiler is active. C extensions may bypass this hook. Avoid depending on hidden container layout in graph search.
 * Graph search tracks queue accounting by default. Set `ignore_queue_counts=True` only if accounting is irrelevant, including to subclasses, diagnostics and properties. Never use it with `join` or `task_done`.
 * `abstract={Metrics: lambda m: None}` similarly assumes the discarded data cannot influence behavior. Both options require graph search.
 * Many opaque types raise `aio.Unsupported`. Fingerprinting cannot recognize every hidden dependency. Avoid reflective code, identity tests, custom descriptors, weak-reference lifetimes, traceback inspection, dynamically generated code, mutable module state, and exact task or future type checks in graph search. Iteration order may depend on the process hash seed.

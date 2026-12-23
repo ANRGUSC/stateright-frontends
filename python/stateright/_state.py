@@ -237,6 +237,9 @@ class Fingerprint:
             self.add(x.closed)
             if not x.closed:
                 self.add(x.__getstate__())
+                if t is io.StringIO:
+                    # Universal newlines can normalize distinct input histories.
+                    self.add(x.newlines)
         elif isinstance(x, (io.IOBase, logging.Logger)):
             raise Unsupported(f"opaque stream or logger: {t.__qualname__}")
         elif t is contextvars.ContextVar:

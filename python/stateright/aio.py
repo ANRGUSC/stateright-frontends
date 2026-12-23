@@ -492,6 +492,37 @@ class _Run:
 
 
 @contextlib.contextmanager
+def _guard_set_pop(merge):
+    """The mutable set pop cursor is invisible to iteration and pickling."""
+    if not merge:
+        yield
+        return
+    if sys.getprofile() is not None:
+        raise Unsupported("graph search needs an unused profile hook. Use tree search")
+    observed = False
+
+    def monitor(frame, event, arg):
+        nonlocal observed
+        if (
+            event == "c_call"
+            and arg.__name__ == "pop"
+            and isinstance(arg.__self__, set)
+        ):
+            observed = True
+
+    # Cover setup, callbacks and predicates. Raise outside user code, so even
+    # a broad exception handler in the scenario cannot mask the rejection.
+    sys.setprofile(monitor)
+    try:
+        yield
+    finally:
+        intact = sys.getprofile() is monitor
+        sys.setprofile(None)
+    if not intact or observed:
+        raise Unsupported("cannot track set.pop() in graph search. Use tree search")
+
+
+@contextlib.contextmanager
 def _quiet():
     """Abandoning a run destroys suspended coroutines. Ignore the complaints."""
     hook, state = sys.unraisablehook, random.getstate()
@@ -664,7 +695,7 @@ class Program:
         self.queue_counts = not ignore_queue_counts
         if not merge and (abstract or ignore_queue_counts):
             raise ValueError("abstractions require merge=True")
-        with _quiet():
+        with _quiet(), _guard_set_pop(merge):
             self._explore(max_states, max_seconds)
 
     def _explore(self, max_states, max_seconds):
