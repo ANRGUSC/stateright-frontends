@@ -23,6 +23,22 @@ It finds two bugs that shipped in CPython's own `asyncio.Semaphore`, a starvatio
 
 Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.md) checks it with Stateright-TL as it stands. It adds branching-time queries that TLC cannot express, such as whether recovery always remains possible.
 
+## Smart contract examples
+
+These experimental adapters use the existing clients and both checkers. Each
+counter has a true invariant, a reachable target and a deliberately false
+claim that produces a replayable trace.
+
+| Frontend | What executes | What a completed check covers |
+|---|---|---|
+| [Solidity](evm/) | solc-js and EthereumJS EVM | One storage word under explicit assumptions, or bounded call histories with multiple slots |
+| [Soroban](soroban/) | Rust contract in Soroban SDK testutils | Native calls through a chosen depth, with a fresh environment per history |
+| [Aptos Move](move/) | Aptos CLI unit tests | A finite table of pure Move transitions, confirmed before exploration |
+
+Run `bash tests/contracts.sh` with both checkers on PATH, Node 22.13+,
+Rust 1.90, Python 3.10+ and Aptos CLI 9.7.0. See each example for the
+specific environment assumptions. None models an entire blockchain.
+
 ## Start with one library
 
 From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. These commands install locally into Cargo's bin directory.
