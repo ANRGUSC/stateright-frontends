@@ -1,13 +1,13 @@
 [package]
 name = "stateright-tla"
-version = "0.1.0"
+version = "0.1.1"
 license = "BSD-3-Clause"
 edition = "2021"
 publish = false
 
 [dependencies]
 # A commit that includes fair CTL* and shared fairness assumptions.
-stateright = { git = "https://github.com/ANRGUSC/stateright-tl", rev = "b94f0e6891f38a060b07da946fb80a2b7a5d9927", features = ["temporal"] }
+stateright = { git = "https://github.com/ANRGUSC/stateright-tl", rev = "745fecb263f17a43e65a6902ce5256d5dda312f0", features = ["temporal"] }
 # Stateright-TL pins tlx-live to 0.3.0. The tlx crates break compatibility in
 # patch releases, so pin all of them, including the two used only indirectly.
 tlx-base = "=0.3.0"
