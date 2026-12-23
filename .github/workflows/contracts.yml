@@ -1,0 +1,44 @@
+name: Smart contract frontends
+on:
+  push:
+    paths: ['evm/**', 'soroban/**', 'move/**', 'sui/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', 'tests/contract_matrix.py', '.github/workflows/contracts.yml']
+  pull_request:
+    paths: ['evm/**', 'soroban/**', 'move/**', 'sui/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', 'tests/contract_matrix.py', '.github/workflows/contracts.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Build both checkers
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup default 1.90.0
+          rustup target add wasm32v1-none
+          cargo build --locked --manifest-path engine/Cargo.toml
+          cargo build --locked --manifest-path engine-upstream/Cargo.toml
+          echo "$PWD/engine/target/debug" >> "$GITHUB_PATH"
+          echo "$PWD/engine-upstream/target/debug" >> "$GITHUB_PATH"
+      - name: Install Aptos CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/aptos-labs/aptos-core/releases/download/aptos-cli-v9.7.0/aptos-cli-9.7.0-Linux-x86_64.zip -o aptos.zip
+          echo 'dc75cbd6f60c98201e1f17d1ea0e431c8fb9d89e43b1b595debe0f20f6a5a787  aptos.zip' | sha256sum -c -
+          unzip aptos.zip aptos
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Install Sui CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/MystenLabs/sui/releases/download/mainnet-v1.86.1/sui-mainnet-v1.86.1-ubuntu-x86_64.tgz -o sui.tgz
+          echo '9a632333709e0b61703e0cf63def76082ebec2b14dbc33aedf734107d41139f0  sui.tgz' | sha256sum -c -
+          tar -xzf sui.tgz --wildcards --no-anchored 'sui'
+          rm sui.tgz
+      - run: bash tests/contracts.sh

@@ -23,6 +23,41 @@ It finds two bugs that shipped in CPython's own `asyncio.Semaphore`, a starvatio
 
 Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.md) checks it with Stateright-TL as it stands. It adds branching-time queries that TLC cannot express, such as whether recovery always remains possible.
 
+## Smart contract examples
+
+Run the [application suite](tests/contracts.sh) to check **16 original
+examples** across four runtimes. Both engines must agree on accounting,
+produce a reachable outcome and refute a deliberately false claim. The
+drivers replay the traces and require complete coverage of the declared
+finite trees. The [matrix check](tests/contract_matrix.py) fails if a
+platform or application is missing.
+
+| Application | Solidity | Soroban | Aptos Move | Sui Move |
+|---|---:|---:|---:|---:|
+| Escrow | 85 | 341 | 7 | 40 |
+| Token | 85 | 121 | 7 | 40 |
+| Auction | 341 | 341 | 13 | 40 |
+| Multisig | 156 | 781 | 15 | 341 |
+
+Cells count action histories including the empty history once per example.
+The examples share application themes and use platform-specific rules,
+choices and depths. Counts measure test scope. For example, Solidity
+models a losing bidder withdrawing a refund, while Sui records refunds
+when the next bid arrives. Neither count measures platform speed.
+
+| Frontend | What executes | What a completed check covers |
+|---|---|---|
+| [Solidity](evm/) | solc-js and EthereumJS VM | ABI calls from multiple synthetic senders, balances, events and reverts over bounded histories |
+| [Soroban](soroban/) | Soroban SDK host | Compiled Wasm or native Rust, integer arguments and explicit ledger advances |
+| [Aptos Move](move/) | Aptos CLI | Signed local ledger transactions, resources, gas and rollback, or pure finite tables |
+| [Sui Move](sui/) | Sui test_scenario | Object transfers across actors, checked against predicted observations for every bounded history |
+
+Run `bash tests/contracts.sh` with both checkers and stateright-both on PATH,
+Node 22.13+, Rust 1.90 with the wasm32v1-none target, Python 3.10+,
+Aptos CLI 9.7.0 and Sui CLI 1.86.1. The [workflow](.github/workflows/contracts.yml)
+includes Linux setup. See each example for its environment assumptions.
+A completed bounded check covers only the declared choices and depth.
+
 ## Start with one library
 
 From a checkout, install either or both checker executables with Rust 1.90, Cargo and Git. These commands install locally into Cargo's bin directory.

@@ -1,0 +1,6 @@
+[package]
+name = "Badge"
+edition = "2024"
+
+[addresses]
+demo = "0x0"

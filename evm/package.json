@@ -1,0 +1,23 @@
+{
+  "name": "stateright-evm-example",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test test.js",
+    "check": "node counter.js",
+    "applications": "node applications/check.js"
+  },
+  "dependencies": {
+    "@ethereumjs/block": "10.2.0",
+    "@ethereumjs/common": "10.2.0",
+    "@ethereumjs/evm": "10.2.0",
+    "@ethereumjs/tx": "10.2.0",
+    "@ethereumjs/util": "10.2.0",
+    "@ethereumjs/vm": "10.2.0",
+    "ethers": "6.15.0",
+    "solc": "0.8.30"
+  }
+}

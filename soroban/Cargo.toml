@@ -1,0 +1,41 @@
+[package]
+name = "soroban-counter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+soroban-sdk = "23"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+soroban-sdk = { version = "23", features = ["testutils"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = "symbols"
+
+[[example]]
+name = "escrow"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "token"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "auction"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "multisig"
+crate-type = ["cdylib"]
