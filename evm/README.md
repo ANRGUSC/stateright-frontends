@@ -102,3 +102,33 @@ The tree grows exponentially. A completed check covers the selected
 depth only. This models direct EVM calls in one fixed environment. Restrict
 contracts to persistent storage semantics without transaction-specific
 features such as transient storage or changing block context.
+
+## Four settlement scenarios
+
+After `npm ci --ignore-scripts`, run `npm run applications` from this directory
+with all three checker executables on PATH. The [driver](applications/check.js)
+uses the [Solidity fixtures](applications/Settlement.sol) and both engines.
+For every prefix, a separate JavaScript reference calculation uses just the
+ordered action labels to predict the getter values, success or revert and
+contract and user balances. The driver also checks accounting, requests a
+completion witness and deliberately tests a false invariant. It re-executes
+both returned traces and requires the exact size of the complete bounded tree.
+The emitted count includes the empty history.
+
+| Fixture | Choices × depth | Histories | Completion witness | Deliberately false claim |
+|---|---|---:|---|---|
+| Delivery escrow | 4 choices, depth 3 | 85 | Seller ships, buyer accepts | The deposit can never be refunded |
+| Store credit | 4 choices, depth 3 | 85 | A delegate spends two of three approved credits | The agent never holds three credits |
+| Timed auction | 4 choices, depth 4 | 341 | A higher bid wins, the first bidder withdraws and the seller settles | Settlement always empties the contract |
+| Joint payout | 5 choices, depth 3 | 156 | Two distinct signers approve and a recipient executes | A quorum immediately pays the recipient |
+
+For example, settlement can leave the losing bid in the auction contract
+until the losing bidder collects it. The accounting check includes that
+liability. The escrow and auction deadlines are 36 seconds after deployment.
+The third transaction reaches the deadline even when earlier calls reverted.
+
+These are original, reduced application fixtures. Each uses the fixed actors,
+amounts and method choices in the driver. Recipients are externally owned
+accounts. The store credit example models balances and delegated spending,
+and the joint payout models one fixed 2-of-3 decision. The results cover
+only these finite inputs and the transaction model described above.

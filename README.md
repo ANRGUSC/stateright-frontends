@@ -25,9 +25,25 @@ Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.m
 
 ## Smart contract examples
 
-These experimental adapters use the existing clients and both checkers. Each
-example includes a true invariant, a reachable target and a deliberately false
-claim that produces a replayable trace.
+Run the [application suite](tests/contracts.sh) to check **16 original
+examples** across four runtimes. Both engines must agree on accounting,
+produce a reachable outcome and refute a deliberately false claim. The
+drivers replay the traces and require complete coverage of the declared
+finite trees. The [matrix check](tests/contract_matrix.py) fails if a
+platform or application is missing.
+
+| Application | Solidity | Soroban | Aptos Move | Sui Move |
+|---|---:|---:|---:|---:|
+| Escrow | 85 | 341 | 7 | 40 |
+| Token | 85 | 121 | 7 | 40 |
+| Auction | 341 | 341 | 13 | 40 |
+| Multisig | 156 | 781 | 15 | 341 |
+
+Cells count action histories including the empty history once per example.
+The examples share application themes and use platform-specific rules,
+choices and depths. Counts measure test scope. For example, Solidity
+models a losing bidder withdrawing a refund, while Sui records refunds
+when the next bid arrives. Neither count measures platform speed.
 
 | Frontend | What executes | What a completed check covers |
 |---|---|---|

@@ -23,3 +23,19 @@ panic = "abort"
 lto = true
 codegen-units = 1
 strip = "symbols"
+
+[[example]]
+name = "escrow"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "token"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "auction"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "multisig"
+crate-type = ["cdylib"]

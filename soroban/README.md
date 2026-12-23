@@ -77,3 +77,41 @@ exploration. The harness models local calls and chosen ledger fields.
 Transaction fees, network execution, storage archival and restoration,
 and signer scheduling are outside the model. A completed check covers
 only the chosen depth and actions.
+
+## Four application contracts
+
+With the toolchain above and `stateright-both` on PATH, run the full
+application suite from the repository root.
+
+```sh
+bash soroban/applications.sh
+```
+
+The script builds four separate Wasm modules. For each, [applications.py](applications.py)
+explores every history through four actions, including repeated calls and
+the empty history. An independent Python accounting model predicts all
+four observed fields at every prefix. The checker requires agreement,
+a second accounting invariant, a reachable outcome and a counterexample
+to a deliberately overstrong claim. The driver compares both engines
+and replays both traces by executing the Wasm again.
+
+| Contract | Histories | Reachable outcome | Example of a false claim |
+|---|---:|---|---|
+| [Escrow](examples/escrow.rs) | 341 | A funded order expires at ledger 3 and the buyer reclaims the deposit | The seller never gets paid |
+| [Token](examples/token.rs) | 121 | Renewing the allowance permits two delegated transfers | An allowance always fits the remaining balance |
+| [Auction](examples/auction.rs) | 341 | The second bidder settles for six units | Bidder one wins every settled auction |
+| [Multisig](examples/multisig.rs) | 781 | Two of three members pay the proposal without member zero | Every payout requires unanimity |
+
+For example, approving six and transferring seven from an initial ten
+leaves an allowance of six and only three units in the owner's account.
+A delegated spend must satisfy both limits. The test checks this distinction
+without requiring the allowance to shrink after every direct transfer.
+
+These examples model local accounting with fixed participants and small
+integer balances. Bids, votes and calls represent chosen roles. Identity,
+signature checks, real asset transfers, fees and cross-contract calls are
+outside the examples. A business request with an unmet precondition leaves
+the state unchanged. A Wasm trap fails the check. The [observer](examples/common/mod.rs)
+packs four fields into one u32 and rejects any field above 255. The
+histories grow exponentially and the results cover the listed actions
+and depth only.

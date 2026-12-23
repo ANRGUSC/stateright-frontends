@@ -1,5 +1,6 @@
 module demo::machine;
 
+#[test_only]
 use sui::test_scenario as ts;
 
 public struct Badge has key {

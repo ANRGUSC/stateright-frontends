@@ -53,6 +53,32 @@ and transaction hashes. This harness does not advance epochs or model
 consensus, remote network state or arbitrary transaction ordering beyond
 the declared actions. The session commands are beta and tested with CLI 9.7.0.
 
+## Four signed application models
+
+Run `PYTHONPATH=python python3 move/test_applications.py` from the repository
+root using the same CLI and engines as the allocation example. Each test
+publishes the [application package](applications/sources/) into a fresh
+simulation. The [driver](test_applications.py) checks all action sequences
+through the stated depth, including retries and aborted calls. Both engines
+must agree on the state count and verdicts. Each case re-executes its witness
+and the counterexample to an intentionally false claim.
+
+| Model | Scenarios | Histories | Checks and example counterexample |
+|---|---|---:|---|
+| Escrow | Buyer releases or seller refunds, depth 2 | 7 | First settlement determines the only payout. Refund first refutes the claim that the seller never refunds. |
+| Token | Alice sends four or Bob returns two, depth 2 | 7 | Balances plus fees equal the eight issued units. Bob going first causes an abort that rolls back the fee. |
+| Auction | Alice bids four, Bob bids seven or publisher closes, depth 2 | 13 | Funds are conserved and the winning bid is held or paid out. Bob outbids Alice and her balance is restored. |
+| Multisig | Alice or Bob approves a payment, depth 3 | 15 | Two distinct approvals pay seven once. A repeated vote by one signer cannot trigger execution. |
+
+The contracts use integer accounting units stored in publisher resources.
+Simulated APT pays transaction gas separately. Each role is bound to its
+configured account by a temporary Move resource created under the actual
+signer and removed under the expected address in the same transaction.
+The tested actions use the assigned signers. The multisig is a two-of-two
+approval workflow for one proposal. The auction schedules include either
+outbidding or settlement within two steps. The suite does not cover arbitrary
+amounts or users, time-based expiry, or external token framework integration.
+
 ## Pure finite transition tables
 
 The [counter](counter.move) accepts two increments before it must reset. The
