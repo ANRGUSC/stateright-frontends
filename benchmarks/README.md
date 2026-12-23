@@ -38,18 +38,18 @@ Each table entry comes from one cold run in the same Linux environment as the ch
 
 ## Blocks against single rows
 
-[blocks.csv](results/blocks.csv) compares [`stateright/2`](../PROTOCOL.md#blocks-of-rows) with `stateright/1` on the million-state tree above. Each entry is the median of three cold runs, alternating between the revision before the change (5476ee6) and the one after it. This table shows Stateright-TL.
+[blocks.csv](results/blocks.csv) compares [`stateright/2`](../PROTOCOL.md#blocks-of-rows) with `stateright/1` on the million-state tree above. Each entry is the median of three cold runs, alternating between the revision before the change (54efe13) and the one after it. This table shows Stateright-TL.
 
 | Client | Idle, single rows | Idle, blocks | Speedup | Busy core, single rows | Busy core, blocks | Speedup | Peak, single rows | Peak, blocks |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Go | 27.5 s | 1.4 s | 20x | 12.2 s | 1.5 s | 8x | 700 MiB | 389 MiB |
-| C | 52.1 s | 1.0 s | 53x | 17.2 s | 1.1 s | 16x | 819 MiB | 341 MiB |
-| C++ | 50.4 s | 2.2 s | 22x | 18.8 s | 2.3 s | 8x | 889 MiB | 415 MiB |
-| Python | 48.7 s | 3.1 s | 16x | 18.3 s | 2.6 s | 7x | 714 MiB | 436 MiB |
-| JavaScript | 37.1 s | 2.0 s | 19x | 21.7 s | 1.9 s | 11x | 699 MiB | 429 MiB |
-| Java | 30.8 s | 1.3 s | 23x | 12.3 s | 1.3 s | 9x | 1125 MiB | 545 MiB |
+| Go | 29.6 s | 1.2 s | 25x | 10.5 s | 1.3 s | 8x | 710 MiB | 385 MiB |
+| C | 49.7 s | 1.0 s | 52x | 16.5 s | 0.9 s | 18x | 819 MiB | 341 MiB |
+| C++ | 55.6 s | 2.5 s | 23x | 18.1 s | 2.2 s | 8x | 889 MiB | 415 MiB |
+| Python | 49.3 s | 2.9 s | 17x | 17.2 s | 2.6 s | 7x | 714 MiB | 436 MiB |
+| JavaScript | 35.9 s | 1.7 s | 21x | 22.1 s | 1.9 s | 11x | 700 MiB | 429 MiB |
+| Java | 29.1 s | 1.4 s | 21x | 13.2 s | 1.4 s | 9x | 1125 MiB | 559 MiB |
 
-With original Stateright and a busy core, blocks are 6 to 15 times as fast.
+With original Stateright and a busy core, blocks are 6 to 12 times as fast.
 
 **Why there are two sets of times.** With single rows, most of the time goes into the two processes waking each other a million times. That costs more when the other core is asleep. The memory sampler of this benchmark keeps a core busy, which makes the old protocol 2 to 3 times as fast. The idle runs have no sampler. Blocks need only a few hundred exchanges, so their time hardly changes.
 
@@ -57,11 +57,11 @@ With original Stateright and a busy core, blocks are 6 to 15 times as fast.
 
 | Workload (Stateright-TL) | Client | Single rows | Blocks | Speedup |
 |---|---|---:|---:|---:|
-| Two-phase commit, 296,448 states, 2,744,705 edges, one invariant and one fair LTL query | Go | 16.8 s | 3.5 s | 4.8x |
-| | Python | 25.0 s | 6.2 s | 4.0x |
-| Two-phase commit, 8,832 states | Go | 0.39 s | 0.06 s | 6.1x |
-| | Python | 0.67 s | 0.17 s | 3.9x |
+| Two-phase commit, 296,448 states, 2,744,705 edges, one invariant and one fair LTL query | Go | 13.8 s | 1.8 s | 7.5x |
+| | Python | 23.8 s | 5.1 s | 4.7x |
+| Two-phase commit, 8,832 states | Go | 0.38 s | 0.04 s | 8.9x |
+| | Python | 0.77 s | 0.16 s | 4.9x |
 
-The larger model spends most of its remaining time in the client and in the checker's LTL product. On the 1,001-state channel workload above, startup dominates and blocks are 1.0 to 2.7 times as fast. The Rattle adapter starts one process per state, so blocks do not help it. A stand-in worker took 2.4 to 2.6 seconds for 1,001 states with both.
+The larger model spends most of its remaining time in the client and in the checker's LTL product. On the 1,001-state channel workload above, startup dominates and blocks are 1.0 to 1.6 times as fast. The Rattle adapter starts one process per state, so blocks do not help it. A stand-in worker took 2.4 to 2.6 seconds for 1,001 states with both.
 
 The host was a virtual machine with two cores, Ubuntu 24.04, Rust 1.97, Go 1.27.5, GCC 13, OpenJDK 21, Python 3.13 and Node 22.
