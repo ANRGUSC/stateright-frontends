@@ -2,7 +2,7 @@
 
 Start with **one engine installation and one language package**. Both engines run locally, and the host library owns the protocol callbacks. Use the latest [GitHub release](https://github.com/ANRGUSC/stateright-frontends/releases/latest) for prebuilt engines and language packages or build a checkout.
 
-Install the library and engine bundle from the same release. Version 0.4.0 uses `stateright/1`. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
+Install the library and engine bundle from the same release. Version 0.5.0 uses `stateright/1`. Later libraries use `stateright/2` and need an engine built from the same revision. Newer engines still accept `stateright/1` clients. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
 
 ## Install checker executables
 
@@ -31,7 +31,7 @@ cargo install --locked --path engine-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
-The v0.4.0 bundle includes Stateright-TL v0.4 and nested CTL* support through its `ctlstar` query. It accepts state predicates, without fairness on the CTL* query; original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
+The v0.5.0 bundle includes Stateright-TL v0.4 and nested CTL* support through its `ctlstar` query. It accepts state predicates, without fairness on the CTL* query (that needs a current source build); original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
 
 ## Pick your language
 
@@ -49,7 +49,7 @@ The shell examples use a Unix-like terminal. On macOS install json-c through Hom
 
 ## Install the Rattle worker adapter
 
-The experimental Rattle frontend is in the current source checkout. The v0.4.0 release predates it. Use the [Rattle guide](rattle.html) for the exact upstream compiler revision, required interfaces, engine commands and the optional guarded preview. The adapter compiles a Rattle model once and invokes it via Python for each successor request. It needs the Python client on `PYTHONPATH` or installed in your environment.
+The experimental Rattle frontend runs from a source checkout and is not one of the release packages. Use the [Rattle guide](rattle.html) for the exact upstream compiler revision, required interfaces, engine commands and the optional guarded preview. The adapter compiles a Rattle model once and invokes it via Python for each successor request. It needs the Python client on `PYTHONPATH` or installed in your environment.
 
 ## First comparison
 
@@ -63,4 +63,4 @@ The sender can keep losing its packet. The witness shows that delivery can happe
 
 ## Install from release files
 
-Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.4.0.jar -DpomFile=stateright-0.4.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.4.0` from a consumer module.
+Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.5.0.jar -DpomFile=stateright-0.5.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.5.0` from a consumer module.

@@ -355,8 +355,16 @@ fn temporal(spec: &Spec, args: &Args, queries: &[(&String, Query)]) -> Result<()
                 }
             }
         };
+    // Evaluate the fairness conditions once for all properties.
+    let mut assuming = g.assuming(&fairness);
     for (name, f) in spec.properties(&errors) {
-        report(&name, "Temporal property", g.check(&f, &fairness), &|t| {
+        let verdict = assuming.check(&f);
+        if errors.pending() {
+            // Do not reuse values from a failed evaluation. The next property
+            // then meets the same error and reports it too.
+            assuming = g.assuming(&fairness);
+        }
+        report(&name, "Temporal property", verdict, &|t| {
             let mut p = Printer::new(spec);
             p.trace(&g, t, None);
             p.text

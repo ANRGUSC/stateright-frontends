@@ -42,8 +42,6 @@ Options include `backend`, `mode`, `engine`, a [limits object](../PROTOCOL.md#wi
 
 ## Asynchronous transitions
 
-The v0.4.0 release predates asynchronous transitions and `replayAsync`. Until the next release, install the JavaScript client from the current source checkout.
-
 The transition callback may return a promise for its array. Use this to drive promise-based code. Resolve each response explicitly so that its timing is a choice in the model.
 
 ```js
@@ -67,4 +65,4 @@ The library defaults to Stateright-TL. Set `{backend: "both"}` to compare TL and
 
 ## Branching paths
 
-Import `ctlStar` and check `ctlStar("recoverable", done.eventually().exists().always().forAll())` with Stateright-TL. This asks whether a path to delivery exists from every reachable state. To require infinitely many visits to a state on one path, use `done.eventually().always().exists()`. CTL* accepts state atoms and explicit path quantifiers without fairness. Upstream reports `Inconclusive` for general CTL* queries. Use `alwaysReachable` for AG EF with both engines.
+Import `ctlStar` and check `ctlStar("recoverable", done.eventually().exists().always().forAll())` with Stateright-TL. This asks whether a path to delivery exists from every reachable state. To require infinitely many visits to a state on one path, use `done.eventually().always().exists()`. CTL* accepts state atoms and explicit path quantifiers. Add `weak(step)` or `strong(step)` arguments, as for `ltl`, to restrict every quantifier to fair paths. A violation may then include a path. Fairness on CTL* needs a client and engine from this source revision. v0.5.0 rejects it. Upstream reports `Inconclusive` for general CTL* queries. Use `alwaysReachable` for AG EF with both engines.

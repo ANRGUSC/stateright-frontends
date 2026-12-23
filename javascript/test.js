@@ -8,6 +8,8 @@ import {
   invariant,
   ltl,
   reachable,
+  step,
+  weak,
 } from "@anrgusc/stateright";
 
 for (const backend of ["stateright", "stateright-tl"])
@@ -73,7 +75,38 @@ for (const backend of ["stateright", "stateright-tl"])
         ? [...Array(4).fill("Inconclusive"), "Witness"]
         : ["Verified", "Violated", "Verified", "Violated", "Witness"],
     );
-    assert.throws(() => ctlStar("bad", a.exists(), []), /fairness/);
+
+    const retry = new Model([0], (s) =>
+      s
+        ? []
+        : [
+            { action: "wait", to: 0 },
+            { action: "recover", to: 1 },
+          ],
+    );
+    const certain = atom("done", (s) => s === 1)
+      .eventually()
+      .forAll();
+    const took = (name) => weak(step(name, (s, a) => a === name));
+    const fair = await retry.check(
+      [
+        ctlStar("unfair", certain),
+        ctlStar("fair", certain, took("recover")),
+        ctlStar("irrelevant", certain, took("wait")),
+      ],
+      { backend },
+    );
+    assert.deepEqual(
+      fair.results.map((x) => x.verdict),
+      backend === "stateright"
+        ? Array(3).fill("Inconclusive")
+        : ["Violated", "Verified", "Violated"],
+    );
+    if (backend === "stateright-tl")
+      assert.deepEqual(
+        fair.results.map((x) => x.trace?.cycle.length ?? null),
+        [0, null, 1],
+      );
   });
 
 for (const backend of ["stateright", "stateright-tl"])
@@ -112,6 +145,43 @@ for (const backend of ["stateright", "stateright-tl"])
     t.prefix[0].slot ^= 1;
     await assert.rejects(slow.replayAsync(t, r.mode), /invalid slot/);
   });
+test("a requested callback failure is never retried inside a check", async () => {
+  for (const backend of ["stateright", "stateright-tl"]) {
+    for (const asyncMode of [false, true]) {
+      let attempts = 0;
+      const error = new Error("once");
+      const next = (s) => {
+        if (s === 2 && ++attempts === 1) throw error;
+        return s < 4 ? [{ action: "step", to: s + 1 }] : [];
+      };
+      const m = new Model([0], asyncMode ? async (s) => next(s) : next);
+      const check = () => m.check([invariant("ok", () => true)], { backend });
+      await assert.rejects(check(), (e) => e === error);
+      assert.equal(attempts, 1);
+      assert.equal((await check()).results[0].verdict, "Verified");
+    }
+  }
+});
+
+test("report an error beyond a limit only when the search needs it", async () => {
+  const rows = (s) => {
+    if (s === 6) throw new RangeError("broken");
+    return [
+      { action: "go " + s, to: s + 1 },
+      { action: "stay", to: s },
+    ];
+  };
+  const p = invariant("ok", () => true);
+  for (const next of [rows, async (s) => rows(s)])
+    for (const backend of ["stateright", "stateright-tl"]) {
+      const m = new Model([0], next);
+      for (const limits of [{ states: 5 }, { depth: 5 }, { edges: 11 }]) {
+        const r = await m.check([p], { backend, limits });
+        assert.equal(r.results[0].verdict, "Inconclusive");
+      }
+      await assert.rejects(m.check([p], { backend }), RangeError);
+    }
+});
 test("reject failed and interrupted asynchronous transitions", async () => {
   const p = invariant("ok", () => true);
   await assert.rejects(
