@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Add `stateright.aio` to explore finite asyncio scenarios and check liveness with optional, assumption-dependent state merging. Common properties need no engine. See [the guide](docs/asyncio.md).
 - Accept promise-returning transitions in the JavaScript and TypeScript client and add `Model.replayAsync`. An abort signal or timeout interrupts a pending transition during exploration and trace replay. Synchronous models and `replay` are unchanged.
