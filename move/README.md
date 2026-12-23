@@ -1,5 +1,60 @@
 # Experimental Aptos Move frontend
 
+## Signed transactions in a local ledger
+
+[allocation.py](allocation.py) publishes a [Move package](allocation/sources/allocation.move)
+into an offline Aptos simulation. Alice and Bob compete for the final unit.
+Each claim increments an awards counter before checking the available supply.
+The losing transaction must roll back that write. A successful call stores
+a receipt under the signer's address.
+
+With Python 3.10+, Aptos CLI 9.7.0 and the three checker executables
+(`stateright-engine`, `stateright-upstream`, `stateright-both`) on PATH,
+run from the repository root.
+
+```sh
+PYTHONPATH=python python3 move/allocation.py both
+PYTHONPATH=python python3 -m unittest discover -s move -v
+```
+
+The seven histories include the initial ledger, each first claimant, and
+all four two-call schedules. Both engines check conservation and the award
+count. A second claim witnesses Move abort 7. Bob going first refutes the
+deliberately false claim that Alice always wins. Replay executes the VM
+transactions again from the saved predecessor sessions.
+
+### Reusing the ledger adapter
+
+Use `with ledger(...) as model` from [ledger.py](ledger.py) and complete all
+checks and replay inside the context. See [allocation.py](allocation.py) for
+a full example.
+
+- Supply a standalone package with `Move.toml` and `sources/`. Use the
+  named address `publisher` for its modules. Include that actor in your
+  account list. The CLI creates fresh temporary signers and funds each
+  with 10 simulated APT at local genesis. No external account is needed.
+- Supply setup calls, a dictionary mapping action names to `Call` values
+  and a depth. Each call names a signer and a `module::entry` function.
+  Arguments use CLI syntax such as `u64:1`. Use `address:@bob` to pass
+  Bob's generated address. Each action is offered at every nonterminal
+  history. Explicitly allow expected abort codes in the entry module.
+  Unexpected VM failures or discarded transactions stop the check.
+- List observations as ordered `(actor, "module::Resource")` pairs. Read
+  them with `state.resource(index)` (None if absent). The last transaction's
+  gas usage and allowed abort code are `state.gas` and `state.abort`.
+  Each state retains its complete action history. Matching resource views
+  alone cannot justify merging two ledgers.
+
+Each branch copies its parent's complete CLI simulation directory, including
+unobserved state. The cost grows exponentially with depth. Each check covers
+one local genesis, the sampled signer identities and the chosen finite
+schedules. Use deterministic contracts independent of wall time, randomness
+and transaction hashes. This harness does not advance epochs or model
+consensus, remote network state or arbitrary transaction ordering beyond
+the declared actions. The session commands are beta and tested with CLI 9.7.0.
+
+## Pure finite transition tables
+
 The [counter](counter.move) accepts two increments before it must reset. The
 [driver](counter.py) uses the existing Python client to check its finite graph
 and replay traces. With Python 3.10+, [Aptos CLI 9.7.0](https://github.com/aptos-labs/aptos-core/releases/tag/aptos-cli-v9.7.0)
@@ -14,7 +69,7 @@ PYTHONPATH=python python3 move/counter.py stateright
 
 Expect Verified, Witness and Violated. Two increments reach count 2 and
 disprove the intentionally false claim that the count stays below capacity.
-The two integration tests skip if Aptos is missing. The driver requires it.
+The pure integration tests skip if Aptos is missing. The driver requires it.
 
 ## Supply a different machine
 
@@ -37,6 +92,6 @@ This relies on the CLI's test output format and costs O(actions × states²)
 tests, so keep domains small.
 
 The checker and replay use the extracted table. The caller is responsible
-for encoding all relevant state and choices. This experiment covers pure
+for encoding all relevant state and choices. This table adapter covers pure
 Move functions without external dependencies. It does not simulate ledger
 transactions, storage, gas or signers, or produce a Move Prover proof.

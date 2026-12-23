@@ -26,18 +26,21 @@ Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.m
 ## Smart contract examples
 
 These experimental adapters use the existing clients and both checkers. Each
-counter has a true invariant, a reachable target and a deliberately false
+example includes a true invariant, a reachable target and a deliberately false
 claim that produces a replayable trace.
 
 | Frontend | What executes | What a completed check covers |
 |---|---|---|
-| [Solidity](evm/) | solc-js and EthereumJS EVM | One storage word under explicit assumptions, or bounded call histories with multiple slots |
-| [Soroban](soroban/) | Rust contract in Soroban SDK testutils | Native calls through a chosen depth, with a fresh environment per history |
-| [Aptos Move](move/) | Aptos CLI unit tests | A finite table of pure Move transitions, confirmed before exploration |
+| [Solidity](evm/) | solc-js and EthereumJS VM | ABI calls from multiple synthetic senders, balances, events and reverts over bounded histories |
+| [Soroban](soroban/) | Soroban SDK host | Compiled Wasm or native Rust, integer arguments and explicit ledger advances |
+| [Aptos Move](move/) | Aptos CLI | Signed local ledger transactions, resources, gas and rollback, or pure finite tables |
+| [Sui Move](sui/) | Sui test_scenario | Object transfers across actors, checked against predicted observations for every bounded history |
 
-Run `bash tests/contracts.sh` with both checkers on PATH, Node 22.13+,
-Rust 1.90, Python 3.10+ and Aptos CLI 9.7.0. See each example for the
-specific environment assumptions. None models an entire blockchain.
+Run `bash tests/contracts.sh` with both checkers and stateright-both on PATH,
+Node 22.13+, Rust 1.90 with the wasm32v1-none target, Python 3.10+,
+Aptos CLI 9.7.0 and Sui CLI 1.86.1. The [workflow](.github/workflows/contracts.yml)
+includes Linux setup. See each example for its environment assumptions.
+A completed bounded check covers only the declared choices and depth.
 
 ## Start with one library
 

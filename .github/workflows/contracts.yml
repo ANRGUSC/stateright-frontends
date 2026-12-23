@@ -1,9 +1,9 @@
 name: Smart contract frontends
 on:
   push:
-    paths: ['evm/**', 'soroban/**', 'move/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', '.github/workflows/contracts.yml']
+    paths: ['evm/**', 'soroban/**', 'move/**', 'sui/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', '.github/workflows/contracts.yml']
   pull_request:
-    paths: ['evm/**', 'soroban/**', 'move/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', '.github/workflows/contracts.yml']
+    paths: ['evm/**', 'soroban/**', 'move/**', 'sui/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', '.github/workflows/contracts.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,7 @@ jobs:
         run: |
           rustup toolchain install 1.90.0 --profile minimal
           rustup default 1.90.0
+          rustup target add wasm32v1-none
           cargo build --locked --manifest-path engine/Cargo.toml
           cargo build --locked --manifest-path engine-upstream/Cargo.toml
           echo "$PWD/engine/target/debug" >> "$GITHUB_PATH"
@@ -33,4 +34,11 @@ jobs:
           echo 'dc75cbd6f60c98201e1f17d1ea0e431c8fb9d89e43b1b595debe0f20f6a5a787  aptos.zip' | sha256sum -c -
           unzip aptos.zip aptos
           echo "$PWD" >> "$GITHUB_PATH"
+      - name: Install Sui CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/MystenLabs/sui/releases/download/mainnet-v1.86.1/sui-mainnet-v1.86.1-ubuntu-x86_64.tgz -o sui.tgz
+          echo '9a632333709e0b61703e0cf63def76082ebec2b14dbc33aedf734107d41139f0  sui.tgz' | sha256sum -c -
+          tar -xzf sui.tgz --wildcards --no-anchored 'sui'
+          rm sui.tgz
       - run: bash tests/contracts.sh

@@ -12,7 +12,10 @@ export PYTHONPATH="$PWD/python"
 )
 cargo test --locked --manifest-path soroban/Cargo.toml
 cargo build --locked --manifest-path soroban/Cargo.toml
+cargo build --locked --manifest-path soroban/Cargo.toml --lib --target wasm32v1-none --release
 python3 soroban/test_counter.py
 aptos --version
 python3 -m unittest discover -s move -v
 python3 move/counter.py both
+sui --version
+python3 sui/test_badge.py
