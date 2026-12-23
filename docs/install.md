@@ -33,23 +33,18 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 The v0.5.0 bundle includes Stateright-TL v0.4 and nested CTL* support through its `ctlstar` query. It accepts state predicates, without fairness on the CTL* query (that needs a current source build); original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
 
-## Pick your language
+## Pick your general-purpose language
 
 | Library | Quick start from the checkout | What the examples need |
 |---|---|---|
-| [Python](python.html) | `python3 -m pip install ./python` inside a virtual environment | Python 3.10+ |
 | [Go](go.html) | `go -C go run ./examples/lab delivery both 0` | Go 1.23+ |
 | [C](c.html) | `make -C c install PREFIX="$HOME/.local"` | C11, json-c and zlib for the lab |
 | [C++](cpp.html) | `make -C cpp install PREFIX="$HOME/.local"` | C++17, C11, json-c and zlib for the lab |
 | [Java](java.html) | `mvn -f java/pom.xml install` | JDK 17+, Maven |
+| [Python](python.html) | `python3 -m pip install ./python` inside a virtual environment | Python 3.10+ |
 | [JavaScript or TypeScript](javascript.html) | `npm install ./javascript` in the consuming project | Node 22.2+ for the lab, TypeScript for typed examples |
-| [Rattle (experimental)](rattle.html) | Follow the Rattle worker setup from the current checkout | Linux x86-64, Python 3.11+, prepared official Rattle or optional rattlec |
 
 The shell examples use a Unix-like terminal. On macOS install json-c through Homebrew. On Windows the native clients are tested under MSYS2 UCRT64 with GCC, json-c and zlib. Use a semicolon between Windows Java classpath entries.
-
-## Install the Rattle worker adapter
-
-The experimental Rattle frontend runs from a source checkout and is not one of the release packages. Use the [Rattle guide](rattle.html) for the exact upstream compiler revision, required interfaces, engine commands and the optional guarded preview. The adapter compiles a Rattle model once and invokes it via Python for each successor request. It needs the Python client on `PYTHONPATH` or installed in your environment.
 
 ## First comparison
 
@@ -64,3 +59,15 @@ The sender can keep losing its packet. The witness shows that delivery can happe
 ## Install from release files
 
 Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.5.0.jar -DpomFile=stateright-0.5.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.5.0` from a consumer module.
+
+## Install the Rattle worker adapter
+
+The experimental Rattle frontend runs from a source checkout and is not one of the release packages. Use the [Rattle guide](rattle.html) for the exact upstream compiler revision, required interfaces, engine commands and the optional guarded preview. The adapter compiles a Rattle model once and invokes it via Python for each successor request. It requires Linux x86-64, Python 3.11+, and the Python client on `PYTHONPATH` or installed in your environment.
+
+## TLA+ specifications (experimental)
+
+The [TLA+ frontend](tla.html) is a standalone source-checkout tool for existing specifications. It uses Stateright-TL, including branching-time queries, rather than the general-purpose language packages.
+
+## Smart contract frontends (experimental)
+
+Start with the current source checkout and follow the runtime-specific guides for [Solidity](evm.html), [Soroban (Rust)](soroban.html), [Aptos Move](move.html) and [Sui Move](sui.html). The guides identify the required runtime versions, compiler setup and bounded application examples. These are separate from the six-language lesson suite. Checks cover the declared finite histories and their assumptions.
