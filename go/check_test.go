@@ -280,3 +280,23 @@ func TestCTLStar(t *testing.T) {
 		expect(t, r, sr.Verified, sr.Violated, sr.Verified, sr.Violated, sr.Witness)
 	}
 }
+
+func TestFairCTLStar(t *testing.T) {
+	m := machine([]edge{{Action: "wait", To: 0}, {Action: "recover", To: 1}}, nil)
+	took := func(name string) sr.Fairness[int] {
+		return sr.Weak(name, func(_ int, a string, _ int) bool { return a == name })
+	}
+	certain := sr.Atom("done", func(s int) bool { return s == 1 }).Eventually().ForAll()
+	r := check(t, m, sr.Options{},
+		sr.CTLStar("unfair", certain),
+		sr.CTLStar("fair", certain, took("recover")),
+		sr.CTLStar("irrelevant", certain, took("wait")))
+	if r.Backend == "stateright" {
+		expect(t, r, sr.Inconclusive, sr.Inconclusive, sr.Inconclusive)
+		return
+	}
+	expect(t, r, sr.Violated, sr.Verified, sr.Violated)
+	if len(r.Results[0].Trace.Cycle) != 0 || len(r.Results[2].Trace.Cycle) == 0 {
+		t.Fatal("only the fair violation should carry a path")
+	}
+}

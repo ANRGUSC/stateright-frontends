@@ -3,6 +3,11 @@
 ## Unreleased
 
 - Send successor rows in binary blocks with the new [`stateright/2`](PROTOCOL.md#blocks-of-rows) protocol in all six libraries. A million-state model takes 1 to 3 seconds instead of 28 to 52, with about half the memory. [Denser models gain about 4 to 6 times](benchmarks/README.md#blocks-against-single-rows). **Upgrade libraries and engines together.** New libraries need an engine from the same revision. New engines still accept `stateright/1` clients, and saved evidence keeps its format.
+- Update the engine to the current [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/745fecb263f17a43e65a6902ce5256d5dda312f0). CTL* queries in all six languages now accept weak and strong fairness, which restricts every path quantifier. A violated universal claim may then include a fair path. Queries without fairness are unchanged.
+- Speed up liveness checking in the TLA+ frontend, about twofold on two tlabench models, and build it with full optimization.
+
+## 0.5.0
+
 - Add `stateright.aio` to explore finite asyncio scenarios and check liveness with optional, assumption-dependent state merging. Common properties need no engine. See [the guide](docs/asyncio.md).
 - Accept promise-returning transitions in the JavaScript and TypeScript client and add `Model.replayAsync`. An abort signal or timeout interrupts a pending transition during exploration and trace replay. Synchronous models and `replay` are unchanged.
 - Add a [React example](examples/react/README.md) that finds a stale response in a mounted component and verifies the fix.

@@ -409,7 +409,7 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 		case Verified, Unreachable:
 			ok = msg.Complete != nil && x.Trace == nil && (x.Verdict == Unreachable) == (p.kind == "reach")
 		case Witness, Violated:
-			ok = msg.Complete != nil && x.Trace != nil && (x.Verdict == Witness) == (p.kind == "reach") && (len(x.Trace.Cycle) > 0) == (p.kind == "ltl")
+			ok = msg.Complete != nil && x.Trace != nil && (x.Verdict == Witness) == (p.kind == "reach") && p.cycleAllowed(len(x.Trace.Cycle) > 0)
 		}
 		if !ok {
 			return nil, fmt.Errorf("stateright: invalid result for %q", p.name)

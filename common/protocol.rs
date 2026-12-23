@@ -436,10 +436,8 @@ impl<M> Request<M> {
             let n = self.nodes.get(q.root).ok_or("invalid query root")?;
             match q.kind {
                 Kind::Ltl if !linear[q.root] => return Err("path quantifier inside LTL".into()),
-                Kind::CtlStar if !state[q.root] || !q.fair.is_empty() => {
-                    return Err(
-                        "CTL* requires a state formula without step atoms or fairness".into(),
-                    )
+                Kind::CtlStar if !state[q.root] => {
+                    return Err("CTL* requires a state formula without step atoms".into())
                 }
                 Kind::Ltl | Kind::CtlStar => (),
                 _ if n.op != "state" || !q.fair.is_empty() => {

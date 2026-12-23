@@ -45,9 +45,24 @@ public class Checks {
         throw new AssertionError("expected the failing initial state");
     }
     var wait = step("wait", (Integer s, String a, Integer t) -> a.equals("wait"));
+    var ack = step("ack", (Integer s, String a, Integer t) -> a.equals("ack"));
+    var certain = done.eventually().forAll();
+    var fair =
+        m.check(
+                new Options(Backend.TL),
+                List.of(
+                    ctlStar("unfair", certain),
+                    ctlStar("fair", certain, weak(ack)),
+                    ctlStar("irrelevant", certain, weak(wait))))
+            .results();
+    if (!fair.stream()
+            .map(Result::verdict)
+            .toList()
+            .equals(List.of(Verdict.Violated, Verdict.Verified, Verdict.Violated))
+        || !fair.get(0).trace().cycle().isEmpty()
+        || fair.get(2).trace().cycle().isEmpty()) throw new AssertionError(fair);
     expectFailure(() -> ctlStar("unbound", recovery.and(done.eventually())));
     expectFailure(() -> ctlStar("step", wait.next().exists()));
-    expectFailure(() -> new Property<>("ctlstar", "fair", recovery, List.of(weak(wait))));
     expectFailure(() -> ltl("quantified", recovery));
   }
 

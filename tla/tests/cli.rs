@@ -120,6 +120,25 @@ fn linear_time_uses_fairness() {
     );
 }
 
+/// Properties share the fairness values, but not those of a failed evaluation.
+#[test]
+fn every_property_reports_a_fairness_error() {
+    let body = "VARIABLE x
+Next == x' = 1 - x
+Spec == x = 0 /\\ [][Next]_x /\\ WF_x(Next /\\ 1 \\div x' = 1)
+First == []<>(x = 0)
+Second == []<>(x = 1)";
+    let c = Case::new(body, &format!("{SPEC}PROPERTIES First Second"));
+    c.expect(
+        &[],
+        75,
+        &[
+            "evaluation failed in Temporal property First",
+            "evaluation failed in Temporal property Second",
+        ],
+    );
+}
+
 /// tlx drops fairness when the configuration lists no temporal PROPERTY.
 #[test]
 fn queries_use_fairness_without_a_property() {

@@ -79,6 +79,9 @@ impl Errors {
     pub fn take(&self) -> Option<String> {
         self.0.borrow_mut().take()
     }
+    pub fn pending(&self) -> bool {
+        self.0.borrow().is_some()
+    }
     fn unwrap(&self, r: Result<bool, String>) -> bool {
         r.unwrap_or_else(|e| {
             self.0.borrow_mut().get_or_insert(e);

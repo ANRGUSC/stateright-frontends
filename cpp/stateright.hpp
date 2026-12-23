@@ -190,7 +190,10 @@ public:
   void always_reachable(const string &name, Pred f) {
     add(name, SR_RECOVER, atom(name, std::move(f)));
   }
-  void ctlstar(const string &name, Formula f) { add(name, SR_CTLSTAR, f); }
+  void ctlstar(const string &name, Formula f,
+               const vector<Fairness> &fair = {}) {
+    add(name, SR_CTLSTAR, f, fair);
+  }
   void ltl(const string &name, Formula f, const vector<Fairness> &fair = {}) {
     add(name, SR_LTL, f, fair);
   }

@@ -39,6 +39,32 @@ def closure(g, starts, allowed):
     return seen
 
 
+def recurrent_sets(g, order, fair):
+    """Vertex sets that some fair execution can visit forever.
+
+    Any subset admitting a strongly connected closed walk qualifies. Walk all
+    its internal edges to satisfy every possible fairness obligation.
+    """
+    recurrent = []
+    for size in range(1, len(order) + 1):
+        for part in itertools.combinations(order, size):
+            s = set(part)
+            if size == 1 and not any(t in s for t, _ in g[part[0]]):
+                continue
+            if any(closure(g, [v], s) != s for v in part):
+                continue
+            for i, strong in fair:
+                flag = 1 << (i - 2)
+                enabled = [any(mask & flag for _, mask in g[v]) for v in s]
+                if (any if strong else all)(enabled) and not any(
+                    t in s and mask & flag for v in s for t, mask in g[v]
+                ):
+                    break
+            else:
+                recurrent.append(s)
+    return recurrent
+
+
 def build(c):
     graph = c["graph"]
     mode = c["mode"]
@@ -78,25 +104,7 @@ def build(c):
         for s, row in enumerate(graph)
     ]
     reachable = set(order)
-    # Any subset admitting a strongly connected closed walk can be visited forever.
-    # Walk all its internal edges to satisfy every possible fairness obligation.
-    recurrent = []
-    for size in range(1, len(order) + 1):
-        for part in itertools.combinations(order, size):
-            s = set(part)
-            if size == 1 and not any(t in s for t, _ in g[part[0]]):
-                continue
-            if any(closure(g, [v], s) != s for v in part):
-                continue
-            for i, strong in fair:
-                flag = 1 << (i - 2)
-                enabled = [any(mask & flag for _, mask in g[v]) for v in s]
-                if (any if strong else all)(enabled) and not any(
-                    t in s and mask & flag for v in s for t, mask in g[v]
-                ):
-                    break
-            else:
-                recurrent.append(s)
+    recurrent = recurrent_sets(g, order, fair)
     if c["neg"] & 1:
         P = add("not", P)
         p = allstates - p

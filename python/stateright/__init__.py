@@ -123,9 +123,13 @@ def ltl(name, f, *fair):
     return Property("ltl", name, f, fair)
 
 
-def ctlstar(name, f):
-    """Check a CTL* state formula at every initial state."""
-    return Property("ctlstar", name, f)
+def ctlstar(name, f, *fair):
+    """Check a CTL* state formula at every initial state.
+
+    Every path quantifier ranges over the paths that satisfy all the fairness
+    assumptions.
+    """
+    return Property("ctlstar", name, f, fair)
 
 
 @dataclass(frozen=True)
@@ -202,8 +206,8 @@ def _plan(props):
     for p in props:
         root = visit(p.formula)
         if p.kind == "ctlstar":
-            if p.formula in with_steps or p.fair:
-                raise ValueError("CTL* requires state atoms and no fairness")
+            if p.formula in with_steps:
+                raise ValueError("CTL* requires state atoms")
             if p.formula in paths:
                 raise ValueError("CTL* paths require exists() or forall()")
         elif p.formula in quantified:
@@ -464,7 +468,10 @@ class Model(Generic[S]):
                 raise CheckerError("invalid verdict")
             if t is not None:
                 t = Trace(state(t["start"]), hops(t["prefix"]), hops(t["cycle"]))
-                if bool(t.cycle) != (p.kind == "ltl"):
+                # A fair CTL* violation may include a path. Other branching
+                # violations only name the failing state.
+                optional = p.kind == "ctlstar" and p.fair
+                if not optional and bool(t.cycle) != (p.kind == "ltl"):
                     raise CheckerError("invalid cycle")
                 self.replay(t, mode)
             results.append(Result(p.name, v, reason, t))
