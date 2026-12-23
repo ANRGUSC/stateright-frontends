@@ -1,3 +1,5 @@
+import { alice, bob, contributions } from "./contributions.js";
+import { transactionModel } from "./transactions.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -74,4 +76,42 @@ test("equal observations preserve different future behavior", async () => {
   assert.deepEqual(full.words, [7n]);
   assert.deepEqual((await model.next(b.to))[1].to.words, [0n]);
   assert.deepEqual(await model.next(full), []);
+});
+
+
+test("two callers, dynamic calldata, logs and rollback with nonce progression", async () => {
+  const model = await contributions();
+  const [first, second] = await model.next(model.initial[0]);
+  assert.deepEqual(first.to.observations.map(BigInt), [2n, 0n]);
+  assert.deepEqual(second.to.observations.map(BigInt), [0n, 1n]);
+  assert.equal(first.to.last.logs.length, 1);
+  assert.equal(BigInt(first.to.last.logs[0][1][1]), BigInt(alice));
+  assert.equal(BigInt(first.to.last.data), 2n);
+  assert.ok(first.to.last.gas > 21000n);
+  const [rejected, accepted] = await model.next(first.to);
+  assert.equal(rejected.to.last.reverted, true);
+  assert.deepEqual(rejected.to.last.logs, []);
+  assert.deepEqual(rejected.to.observations, first.to.observations);
+  assert.equal(rejected.to.balance, 2n);
+  assert.deepEqual(rejected.to.users[alice], { balance: 8n, nonce: 3n });
+  assert.deepEqual(accepted.to.users[bob], { balance: 9n, nonce: 1n });
+  assert.deepEqual(accepted.to.observations.map(BigInt), [2n, 1n]);
+  assert.equal(accepted.to.balance, 3n);
+  assert.deepEqual(await model.next(accepted.to), []);
+  const [other] = await model.next(second.to);
+  assert.deepEqual(other.to.words, accepted.to.words);
+  assert.notEqual(model.key(other.to), model.key(accepted.to));
+});
+
+test("transaction inputs, probe failures and VM errors stop exploration", async () => {
+  const call = { from: alice, method: "go()", label: "call" };
+  const model = options => transactionModel(
+    "contract M { uint256 n; function go() external { n++; } }", "M", {
+      accounts: { [alice]: 1n }, deployer: alice, depth: 1, actions: [call], ...options,
+    });
+  await assert.rejects(model({ actions: [call, call] }), /unique/);
+  await assert.rejects(model({ actions: [{ ...call, from: bob }] }), /unknown sender/);
+  await assert.rejects(model({ reads: [call] }), /observation failed/);
+  const limited = await model({ actions: [{ ...call, gasLimit: 22000n }] });
+  await assert.rejects(limited.next(limited.initial[0]), /out of gas/i);
 });

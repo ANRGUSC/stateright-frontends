@@ -1,3 +1,4 @@
+import { alice, bob, contributions } from "./contributions.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -41,3 +42,19 @@ assert.deepEqual(
   report.results.map((r) => r.verdict),
   ["Verified", "Witness", "Violated", "Violated", "Verified"],
 );
+
+const ledger = await contributions();
+const transactions = await ledger.check([
+  invariant("accounting", s =>
+    s.balance === s.words[0] &&
+    s.balance === BigInt(s.observations[0]) + BigInt(s.observations[1]) &&
+    s.balance + s.users[alice].balance + s.users[bob].balance === 20n),
+  reachable("cap reached", s => s.balance === 3n),
+  invariant("all calls succeed", s => !s.last?.reverted),
+], { backend: process.argv[2] ?? "stateright-tl" });
+assert.equal(transactions.complete.states, 7);
+assert.deepEqual(transactions.results.map(r => r.verdict), ["Verified", "Witness", "Violated"]);
+for (const { name, verdict, trace } of transactions.results) {
+  if (trace) await ledger.replayAsync(trace, transactions.mode);
+  console.log(name, verdict, trace?.prefix.map(h => h.action) ?? []);
+}

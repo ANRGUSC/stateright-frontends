@@ -1,46 +1,60 @@
-use soroban_sdk::{contract, contractimpl, symbol_short, Env, Symbol};
+use soroban_counter::Counter;
+use soroban_sdk::{testutils::Ledger, Env, IntoVal, Symbol, Val, Vec};
 
-const COUNT: Symbol = symbol_short!("COUNT");
-
-#[contract]
-pub struct Counter;
-
-#[contractimpl]
-impl Counter {
-    pub fn read(env: Env) -> u32 {
-        env.storage().instance().get(&COUNT).unwrap_or(0)
-    }
-
-    pub fn inc(env: Env) {
-        let next = Self::read(env.clone()).checked_add(1).unwrap();
-        env.storage().instance().set(&COUNT, &next);
-    }
-
-    pub fn reset(env: Env) {
-        env.storage().instance().remove(&COUNT);
-    }
+fn number(raw: &str) -> Result<u32, String> {
+    raw.parse().map_err(|_| format!("expected u32: {raw}"))
 }
 
-fn run(actions: impl IntoIterator<Item = String>) -> Result<u32, String> {
+// Each process runs a complete prefix. The observation is made only at the end.
+fn run(wasm: Option<&[u8]>, read: &str, actions: &[String]) -> Result<u32, String> {
     let mut env = Env::default();
     env.set_config(soroban_sdk::testutils::EnvTestConfig {
         capture_snapshot_at_drop: false,
         ..Default::default()
     });
-    let id = env.register(Counter, ());
-    let client = CounterClient::new(&env, &id);
+    env.ledger().set_sequence_number(1);
+    env.ledger().set_timestamp(0);
+    let id = match wasm {
+        Some(bytes) => env.register(bytes, ()),
+        None => env.register(Counter, ()),
+    };
     for action in actions {
-        match action.as_str() {
-            "inc" => client.inc(),
-            "reset" => client.reset(),
-            _ => return Err(format!("unknown action {action}")),
+        if let Some(raw) = action.strip_prefix("@advance:") {
+            let steps = number(raw)?;
+            let ledger = env.ledger();
+            let seq = ledger
+                .sequence()
+                .checked_add(steps)
+                .ok_or("ledger overflow")?;
+            let time = ledger.timestamp() + u64::from(steps) * 5;
+            ledger.set_sequence_number(seq);
+            ledger.set_timestamp(time);
+            continue;
         }
+        let mut fields = action.split(':');
+        let name = fields.next().unwrap();
+        if wasm.is_none() && !matches!(name, "inc" | "reset" | "add_after") {
+            return Err(format!("unknown action {action}"));
+        }
+        let mut args = Vec::<Val>::new(&env);
+        for field in fields {
+            args.push_back(number(field)?.into_val(&env));
+        }
+        env.invoke_contract::<Val>(&id, &Symbol::new(&env, name), args);
     }
-    Ok(client.read())
+    Ok(env.invoke_contract::<u32>(&id, &Symbol::new(&env, read), Vec::new(&env)))
 }
 
 fn main() -> Result<(), String> {
-    println!("{}", run(std::env::args().skip(1))?);
+    let args: std::vec::Vec<_> = std::env::args().skip(1).collect();
+    let result = match args.as_slice() {
+        [flag, path, read, calls @ ..] if flag == "--wasm" => {
+            let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+            run(Some(&bytes), read, calls)
+        }
+        calls => run(None, "read", calls),
+    };
+    println!("{}", result?);
     Ok(())
 }
 
@@ -50,9 +64,22 @@ mod tests {
 
     #[test]
     fn instance_storage_and_isolation() {
-        assert_eq!(run(["inc", "inc"].map(String::from)), Ok(2));
-        assert_eq!(run([]), Ok(0));
-        assert_eq!(run(["inc", "reset"].map(String::from)), Ok(0));
-        assert!(run(["invalid".to_string()]).is_err());
+        let check = |calls: &[&str]| {
+            run(
+                None,
+                "read",
+                &calls
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect::<std::vec::Vec<_>>(),
+            )
+        };
+        assert_eq!(check(&["inc", "inc"]), Ok(2));
+        assert_eq!(check(&[]), Ok(0));
+        assert_eq!(check(&["inc", "reset"]), Ok(0));
+        assert_eq!(check(&["add_after:4:2"]), Ok(0));
+        assert_eq!(check(&["@advance:1", "add_after:4:2"]), Ok(4));
+        assert!(check(&["@advance:4294967295"]).is_err());
+        assert!(check(&["invalid"]).is_err());
     }
 }

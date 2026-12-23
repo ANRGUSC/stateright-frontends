@@ -12,7 +12,7 @@ import { Model } from "../javascript/index.js";
 const slot = new Uint8Array(32);
 
 // For self-contained contracts with one uint256 and no constructor arguments.
-function compile(source, name) {
+export function compile(source, name) {
   const input = {
     language: "Solidity",
     sources: { "Model.sol": { content: source } },

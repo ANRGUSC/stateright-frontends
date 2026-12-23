@@ -30,7 +30,50 @@ two, then replays each returned trace. The expected verdicts are:
 | returns to zero repeatedly | Violated | Repeating increment at capacity leaves the counter at two. |
 | with fair reset | Verified | Weak fairness forces the continuously enabled reset to recur. |
 
-## Scope
+## Multiple callers and payable transactions
+
+[Contributions.sol](Contributions.sol) accepts a dynamic string and funds up to
+a constructor-defined cap. [The harness](contributions.js) supplies two accounts
+and actions. Both commands above also check these seven histories through
+depth two and replay the traces. The sum of mapping credits matches the
+contract balance and total, and funds across all three accounts remain constant.
+Alice adding two wei and Bob adding one reaches the cap. Alice adding twice
+causes a revert on her second payment. The rollback preserves her funds and
+credit while consuming her nonce.
+
+Use [transactionModel](transactions.js) with a self-contained Solidity source,
+contract name and options object.
+
+- Set `accounts` to a map of hex addresses to initial wei balances. Set
+  `deployer`, optional `constructorArgs` and optional `endowment`.
+- Give a finite `depth` and ordered `actions`. Each action has a unique
+  `label`, a `from` account, an ABI `method` signature and optional `args`,
+  `value` and `gasLimit`. Use bigint for wei amounts, gas and slot IDs.
+  Ethers encodes arguments, including dynamic types and tuples.
+- Set `reads` to an ordered list of ABI getter calls with `from`, `method`
+  and optional `args`. Each runs in isolation under static execution.
+  Use `slots` for raw storage words.
+- Inspect `history`, contract `balance`, `words`, raw ABI `observations`
+  and `users[address]` with lowercase addresses for balances and nonces.
+  The `last` field starts as null, then records `reverted`, gas spent,
+  raw return or revert `data`, and logs as address, topics and data triples.
+
+Each state replays the complete history in a fresh EthereumJS VM using
+`runTx` for deployment and every transaction. The state key includes the
+history so that hidden changes in mappings or other contracts survive.
+Reverts remain observable. Invalid transactions, failed probes, deployment
+errors and exceptional halts such as out-of-gas stop exploration.
+
+This is a bounded tree with exponential cost. It uses one entry contract,
+synthetic unsigned senders, Shanghai rules, zero transaction fees and one
+transaction per synthetic block beginning at block one and timestamp
+1700000000, advancing by twelve seconds. Deployment gets five million gas,
+and calls default to one million. The harness omits consensus, historical
+block hashes, fee markets, and external network state. Use it for contracts
+whose behavior fits those assumptions. The older direct-call APIs below
+remain available for smaller models.
+
+## Single storage word
 
 Pass a self-contained source string, contract name and ordered list of
 zero-argument signatures to `await singleWordModel(source, name, actions)`.
