@@ -34,6 +34,16 @@ def validate(rows, inventory):
     expected = {(suite, name) for suite in inventory for name in inventory[suite]}
     if expected != seen:
         raise ValueError(f"inventory changed {expected ^ seen}")
+    solidity = [r for r in rows if r["suite"] == "solidity"]
+    if solidity:
+        for row in solidity:
+            if row["generatedWithoutHints"] is not True:
+                raise ValueError(f"ABI generation required hints for {row['id']}")
+            default = row["methodSelection"] is None and row["fundingHint"] is False
+            if row["executedWithoutHints"] is not default:
+                raise ValueError(f"inconsistent hint metadata for {row['id']}")
+        if sum(r["executedWithoutHints"] for r in solidity) < 27:
+            raise ValueError("fewer than 27 Solidity contracts ran with defaults")
     if len(seen) < 25:
         raise ValueError("need at least 25 distinct contracts")
 

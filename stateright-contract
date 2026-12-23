@@ -39,5 +39,7 @@ if args.action == "init":
         cmd.append(str(args.root.resolve()))
 else:
     cmd.append(str(plan))
+if args.platform in ("aptos", "sui"):
+    cmd.extend(["--chain", args.platform])
 os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(root / "python"), os.getenv("PYTHONPATH")]))
 os.execvp(cmd[0], cmd)

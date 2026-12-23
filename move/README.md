@@ -121,3 +121,73 @@ The checker and replay use the extracted table. The caller is responsible
 for encoding all relevant state and choices. This table adapter covers pure
 Move functions without external dependencies. It does not simulate ledger
 transactions, storage, gas or signers, or produce a Move Prover proof.
+
+## Generated tests for eight upstream Move examples
+
+Run from the repository root with Python 3.10+, GNU tar, curl, Aptos CLI
+9.7.0, Sui CLI 1.86.1 and all three checker executables on PATH.
+
+```sh
+bash move/upstream.sh
+```
+
+The script streams two source archives into a temporary directory. It
+extracts only the example sources and local framework trees from
+[aptos-core](https://github.com/aptos-labs/aptos-core/tree/0db62748b7f8bc5d3466f6d20b7e30dff9260918/aptos-move/move-examples)
+and [sui](https://github.com/MystenLabs/sui/tree/a303423c935923b65499483aaf0a6c53b376cf37/examples/move).
+[upstream.sha256](upstream.sha256) pins every subject file. Each JSON line
+reports one module, its source digest, generated histories and both traces.
+No live ledger or wallet is required.
+
+| Chain | Upstream module | What the generated Move test checks |
+|---|---|---|
+| Aptos | Basic coin | Both balances after transferring one or two units out of eight |
+| Aptos | Ring deque | Length and pop order after front and back insertions |
+| Aptos | NFT DAO bucket table | Length and removed values for distinct keys |
+| Aptos | Post-mint NFT big vector | Length and last-in-first-out order across two-element buckets |
+| Sui | Shared counter | Creator and value after increments and owner writes |
+| Sui | Object basics | Sender inventory and stored value after writes and transfers |
+| Sui | Color object | All RGB channels after direct writes and copies |
+| Sui | Simple warrior | ID of the last sword returned after equipping and replacing swords |
+
+These are upstream educational and library modules. Each has a reviewed
+two-action recipe in [profiles.py](profiles.py) or
+[profiles_sui.py](../sui/profiles_sui.py). [conformance.py](conformance.py)
+recognizes a supported module and checks public names. The Move compiler
+checks types and visibility against the unmodified source. A new module
+needs its own setup, actions and expected observations. The generated
+unit tests cover the empty history and all schedules through depth three,
+15 per module and 120 total. The driver requires a successful CLI exit and
+exactly one pass per generated test. Upstream tests do not count toward
+the total.
+
+Both engines traverse the confirmed history table. The integer observation
+is the transferred amount or sum of inserted values on Aptos. On Sui it is
+the counter, twice the owner index plus the stored bit, a color index, or
+the number of successful equips. The check requires an observation between
+zero and twice the history length, a mixed-action witness and a violation
+of a deliberately false claim that the observation stays zero. The driver
+replays both traces per module against the table, 16 traces in all.
+The tests check selected API behavior within these bounds. They omit
+deployment, fees, consensus and unselected entry points.
+
+To keep a fresh checkout for individual runs, supply an empty directory.
+The following commands run the benchmark once, generate a plan for the
+counter, then check and reproduce its recorded result.
+
+```sh
+tree=$(mktemp -d)
+bash move/upstream.sh "$tree"
+export PYTHONPATH=python
+python3 move/conformance.py init "$tree/examples/move/basics/sources/counter.move" "$tree/counter.json" --chain sui
+python3 move/conformance.py check "$tree/counter.json" --chain sui
+python3 move/conformance.py replay "$tree/counter.json" --chain sui
+python3 -m unittest discover -s move -p test_conformance.py
+```
+
+Use `--chain aptos` for Aptos sources. Keep the tree in place. The plan
+records absolute source and framework paths. Check writes a sibling
+`.result.json` file. Replay validates the plan, reruns the CLI and both
+engines and compares the regenerated traces with that file. To repeat
+all checks against retained sources use
+`PYTHONPATH=python python3 move/conformance.py benchmark "$tree"`.

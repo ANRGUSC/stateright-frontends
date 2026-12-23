@@ -16,6 +16,19 @@ class Coverage(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(self.rows[:-1], self.inventory)
 
+    def test_default_coverage(self):
+        rows = [dict(self.rows[0], suite="solidity", id=str(i), source=f"{i}.sol",
+                     generatedWithoutHints=True, executedWithoutHints=True,
+                     fundingHint=False, methodSelection=None) for i in range(27)]
+        inventory = {"solidity": [r["id"] for r in rows]}
+        validate(rows, inventory)
+        rows[0]["fundingHint"] = True
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            validate(rows, inventory)
+        rows[0]["executedWithoutHints"] = False
+        with self.assertRaisesRegex(ValueError, "fewer than 27"):
+            validate(rows, inventory)
+
     def test_duplicate_or_partial(self):
         for change in (dict(id="1"), dict(source="1.sol"), dict(histories=True),
                        dict(histories=1), dict(executed=False), dict(replayed="false")):

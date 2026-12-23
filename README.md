@@ -119,6 +119,8 @@ Already have a TLA+ specification? The [experimental TLA+ frontend](tla/README.m
 
 ## Smart contract examples
 
+[Generate a harness](contracts/) from Solidity source or Soroban Wasm, or use a supported Aptos or Sui Move module. The [upstream benchmark](contracts/inventory.json) covers 28 published Solidity contracts and 18 SDK examples across the other three platforms. Both checkers explore 921 bounded histories and replay witnesses.
+
 [Browse the four guides](https://anrgusc.github.io/stateright-frontends/#smart-contracts) · [Smart contract CI](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/contracts.yml)
 
 Run the [application suite](tests/contracts.sh) to check **16 original

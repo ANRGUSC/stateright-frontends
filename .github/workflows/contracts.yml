@@ -1,16 +1,16 @@
 name: Smart contract frontends
 on:
   push:
-    paths: ['evm/**', 'soroban/**', 'move/**', 'sui/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', 'tests/contract_matrix.py', '.github/workflows/contracts.yml']
+    paths: ['contracts/**', 'stateright-contract', 'evm/**', 'soroban/**', 'move/**', 'sui/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', 'tests/contract_matrix.py', '.github/workflows/contracts.yml']
   pull_request:
-    paths: ['evm/**', 'soroban/**', 'move/**', 'sui/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', 'tests/contract_matrix.py', '.github/workflows/contracts.yml']
+    paths: ['contracts/**', 'stateright-contract', 'evm/**', 'soroban/**', 'move/**', 'sui/**', 'javascript/**', 'python/**', 'engine*/**', 'tests/contracts.sh', 'tests/contract_matrix.py', '.github/workflows/contracts.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   contracts:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -42,3 +42,17 @@ jobs:
           tar -xzf sui.tgz --wildcards --no-anchored 'sui'
           rm sui.tgz
       - run: bash tests/contracts.sh
+      - name: Check generated harnesses and replay upstream contracts
+        env:
+          PYTHONPATH: python
+        run: |
+          python3 -m unittest discover -s contracts -v
+          python3 contracts/temporal.py
+          python3 contracts/benchmark.py benchmark-results.json
+          python3 soroban/test_generate.py
+          bash contracts/smoke.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: generated-contract-histories
+          path: benchmark-results.json
+          if-no-files-found: error

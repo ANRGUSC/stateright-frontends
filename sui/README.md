@@ -56,3 +56,14 @@ increasing amounts. Invalid requests leave the object unchanged. Sender
 addresses come from the test transaction context. The examples omit
 coin transfers, fees, real signatures and consensus. A quorum in the vault
 allows a separate execution action. Multiple executions can pay only once.
+
+## Generated tests for upstream Sui modules
+
+Run `bash move/upstream.sh` from the repository root to exercise the upstream
+shared counter, transferable object, color object and warrior examples
+alongside four Aptos examples. Each Sui recipe in
+[profiles_sui.py](profiles_sui.py) uses a local scenario. The compiler and
+VM check 60 Sui histories. Both engines check the resulting history trees
+and replay the witness and negative control for each module. See the
+[shared driver instructions](../move/README.md#generated-tests-for-eight-upstream-move-examples)
+for tool versions, source pins, individual plans and replay.
