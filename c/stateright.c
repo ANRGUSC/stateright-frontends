@@ -197,7 +197,7 @@ int sr_query(sr_model *m, const char *name, sr_kind k, int root,
   if (!m)
     return -1;
   if (!name || !*name || (unsigned)k > SR_CTLSTAR || !valid(m, root) ||
-      (k < SR_LTL && !m->preds[root].state) || (n && (!fs || k != SR_LTL)) ||
+      (k < SR_LTL && !m->preds[root].state) || (n && (!fs || k < SR_LTL)) ||
       (k == SR_LTL && (m->preds[root].flags & HAS_QUANTIFIER)) ||
       (k == SR_CTLSTAR && (m->preds[root].flags & (HAS_STEP | NEEDS_PATH))))
     return invalid(m, "invalid query");
@@ -369,6 +369,8 @@ static int decode(sr_model *m, sr_options o) {
       y->reason = "";
     const char *kind = text(field(at(m->queries, i), "kind"));
     int reach = eq(kind, "reach");
+    // A fair CTL* violation may include a path. Other branching ones do not.
+    int fair = eq(kind, "ctlstar") && len(field(at(m->queries, i), "fair"));
     if (eq(y->verdict, "Inconclusive")) {
       if (j || !*y->reason)
         return fail(m, "missing inconclusive reason");
@@ -385,7 +387,7 @@ static int decode(sr_model *m, sr_options o) {
       t->start = state(m, field(j, "start"));
       if (decode_hops(m, field(j, "prefix"), &t->prefix, &t->prefix_len) ||
           decode_hops(m, field(j, "cycle"), &t->cycle, &t->cycle_len) ||
-          !!t->cycle_len != eq(kind, "ltl"))
+          (t->cycle_len ? !eq(kind, "ltl") && !fair : eq(kind, "ltl")))
         return fail(m, "malformed trace");
       if (sr_replay(m, o.mode, t))
         return -1;

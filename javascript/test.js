@@ -8,6 +8,8 @@ import {
   invariant,
   ltl,
   reachable,
+  step,
+  weak,
 } from "@anrgusc/stateright";
 
 for (const backend of ["stateright", "stateright-tl"])
@@ -73,7 +75,38 @@ for (const backend of ["stateright", "stateright-tl"])
         ? [...Array(4).fill("Inconclusive"), "Witness"]
         : ["Verified", "Violated", "Verified", "Violated", "Witness"],
     );
-    assert.throws(() => ctlStar("bad", a.exists(), []), /fairness/);
+
+    const retry = new Model([0], (s) =>
+      s
+        ? []
+        : [
+            { action: "wait", to: 0 },
+            { action: "recover", to: 1 },
+          ],
+    );
+    const certain = atom("done", (s) => s === 1)
+      .eventually()
+      .forAll();
+    const took = (name) => weak(step(name, (s, a) => a === name));
+    const fair = await retry.check(
+      [
+        ctlStar("unfair", certain),
+        ctlStar("fair", certain, took("recover")),
+        ctlStar("irrelevant", certain, took("wait")),
+      ],
+      { backend },
+    );
+    assert.deepEqual(
+      fair.results.map((x) => x.verdict),
+      backend === "stateright"
+        ? Array(3).fill("Inconclusive")
+        : ["Violated", "Verified", "Violated"],
+    );
+    if (backend === "stateright-tl")
+      assert.deepEqual(
+        fair.results.map((x) => x.trace?.cycle.length ?? null),
+        [0, null, 1],
+      );
   });
 
 for (const backend of ["stateright", "stateright-tl"])

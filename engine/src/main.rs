@@ -215,7 +215,10 @@ fn main() -> Result<()> {
             Kind::Reach => g.reach(p),
             Kind::Recover => g.always_reachable(p),
             Kind::Ltl => g.check(f, &fs),
-            Kind::CtlStar => g.check_ctl_star(&stars[q.root]),
+            // Without assumptions a violation is only the failing initial state,
+            // which v0.4 clients require. With them it may include a fair path.
+            Kind::CtlStar if fs.is_empty() => g.check_ctl_star(&stars[q.root]),
+            Kind::CtlStar => g.check_fair_ctl_star(&stars[q.root], &fs),
         };
         results.push(match v {
             Verdict::Verified => json!({"verdict":"Verified"}),
@@ -227,6 +230,9 @@ fn main() -> Result<()> {
                     && (!g.fair(&t, &fs) || g.holds(&t, f) != Some(false))
                 {
                     return Err("failed independent lasso check".into());
+                }
+                if matches!(q.kind, Kind::CtlStar) && !t.cycle.is_empty() && !g.fair(&t, &fs) {
+                    return Err("CTL* evidence is not a fair path".into());
                 }
                 json!({"verdict":"Violated","trace":trace(&g,&t)?})
             }

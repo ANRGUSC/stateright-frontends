@@ -221,8 +221,7 @@ public final class Stateright {
       Objects.requireNonNull(formula);
       fair = List.copyOf(fair);
       if ("ctlstar".equals(kind)) {
-        if (formula.hasStep || !fair.isEmpty())
-          throw new IllegalArgumentException("CTL* requires state atoms and no fairness");
+        if (formula.hasStep) throw new IllegalArgumentException("CTL* requires state atoms");
         if (formula.path)
           throw new IllegalArgumentException("CTL* paths require exists() or forAll()");
       } else if (formula.quantified) {
@@ -243,9 +242,13 @@ public final class Stateright {
     return new Property<>("recover", name, atom(name, p), List.of());
   }
 
-  /** Check a CTL* state formula at every initial state. */
-  public static <S> Property<S> ctlStar(String name, Formula<S> f) {
-    return new Property<>("ctlstar", name, f, List.of());
+  /**
+   * Check a CTL* state formula at every initial state. Every path quantifier ranges over the paths
+   * that satisfy all the fairness assumptions.
+   */
+  @SafeVarargs
+  public static <S> Property<S> ctlStar(String name, Formula<S> f, Fairness<S>... fair) {
+    return new Property<>("ctlstar", name, f, List.of(fair));
   }
 
   @SafeVarargs
@@ -412,7 +415,10 @@ public final class Stateright {
                     states.get(a.get("start").getAsInt()),
                     hops(a.getAsJsonArray("prefix")),
                     hops(a.getAsJsonArray("cycle")));
-            if (t.cycle.isEmpty() == p.kind.equals("ltl")) throw new IOException("invalid cycle");
+            // A fair CTL* violation may include a path. Other branching ones do not.
+            boolean optional = p.kind.equals("ctlstar") && !p.fair.isEmpty();
+            if (!optional && t.cycle.isEmpty() == p.kind.equals("ltl"))
+              throw new IOException("invalid cycle");
             replay(t, o.mode);
           }
           boolean reach = p.kind.equals("reach");

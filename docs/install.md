@@ -31,7 +31,7 @@ cargo install --locked --path engine-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
-The v0.5.0 bundle includes Stateright-TL v0.4 and nested CTL* support through its `ctlstar` query. It accepts state predicates, without fairness on the CTL* query; original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
+The v0.5.0 bundle includes Stateright-TL v0.4 and nested CTL* support through its `ctlstar` query. It accepts state predicates, without fairness on the CTL* query (that needs a current source build); original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
 
 ## Pick your language
 
