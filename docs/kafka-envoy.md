@@ -1,114 +1,151 @@
-# When Correct Components Fail to Recover Together
+# Kafka detected the wrong broker. Why did the write still fail?
 
-### Compositional Model Checking of Kafka Producer Recovery Through Envoy
+### A recovery gap between Apache Kafka and Envoy—and how we might close it
 
-**TL;DR:** Even when Apache Kafka correctly elects a new leader and a producer refreshes its metadata, a write can still fail if the surrounding networking infrastructure hasn't recovered. Using **Stateright-TL** and **Stateright Frontends** alongside experiments on real Kafka and Envoy binaries, we examined how routing consistency, retry behavior, and recovery assumptions interact to determine end-to-end reliability.
-
----
-
-## Reliability Is a System-Level Property
-
-Consider an application writing records to Apache Kafka through an Envoy proxy. Kafka manages replicated partitions, elects leaders, and supports producer retries, while Envoy handles network connectivity between clients and brokers.
-
-Ultimately, the application cares about a single property that spans both components: **when a broker fails, will a pending write eventually succeed?** Answering this requires looking past individual components to understand how replication, producer state, routing, and network recovery mechanisms interact.
-
-<figure class="case-figure" aria-labelledby="case-architecture-caption">
-<div class="case-kicker">01 / Verification boundary</div>
-<div class="case-diagram">
-<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="24" height="17" rx="3"/><path d="M12 27h8m-4-5v5M10 13l3 3-3 3m6 0h6"/></svg></div><strong>Application</strong><span>Producer and pending write</span></div>
-<span class="case-arrow" aria-hidden="true">→</span>
-<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="5" width="16" height="22" rx="3"/><path d="M3 12h14m-4-4 4 4-4 4M29 20H15m4-4-4 4 4 4"/></svg></div><strong>Envoy</strong><span>Network connectivity</span></div>
-<span class="case-arrow" aria-hidden="true">→</span>
-<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="24" height="6" rx="2"/><rect x="4" y="13" width="24" height="6" rx="2"/><rect x="4" y="22" width="24" height="6" rx="2"/><path d="M9 7h.1M9 16h.1M9 25h.1m6-18h8m-8 9h8m-8 9h8"/></svg></div><strong>Kafka brokers</strong><span>Replication and leadership</span></div>
-</div>
-<div class="case-band"><strong>Recovery coordination</strong><span>Service discovery · routing consistency · leader readiness</span></div>
-<figcaption id="case-architecture-caption">The application’s successful write depends on the combined behavior of the producer, proxy, broker group and their recovery environment.</figcaption>
-</figure>
+**TL;DR:** We found that even after a Kafka cluster successfully replaces a failed leader, a healthy producer can repeatedly be sent to the wrong broker by its Envoy proxy until its write times out. Kafka 4.4.0's new broker identity check catches the misrouting before the write reaches the wrong broker, but it does not correct the route. We demonstrated a recovery mechanism that restores the route while the write is still pending. It works when the producer can rediscover the cluster; it fails when its only bootstrap address is unavailable. This suggests a concrete improvement: an optional Kafka-aware identity health check in Envoy, together with redundant bootstrap addresses.
 
 ---
 
-## What We Observed
+## The failure: the new leader is healthy, but the producer cannot reach it
 
-We tested three behaviors: duplicate suppression, broker failover, and the broker identity checking introduced in Kafka’s [**KIP-1242**](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/399278683/KIP-1242%2BDetection%2Band%2Bhandling%2Bof%2Bmisrouted%2Bconnections).
+A Kafka producer writes records to a partition, whose leader is responsible for accepting writes. When a broker fails, Kafka can elect a replacement and inform the producer of the new leader's identity and address. Envoy, acting as a TCP proxy, connects the producer to the configured upstream destination.
 
-| Scenario | Recorded Result |
-| --- | --- |
-| **Lost acknowledgment (idempotence enabled)** | One record stored |
-| **Lost acknowledgment (idempotence disabled)** | Two records stored, as expected |
-| **Failover with correct routing** | Write completed |
-| **Failover with an injected configuration fault** | Write timed out |
-| **Restoration of correct routing** | Pending write completed |
-| **Kafka 4.4 identity checking** | Detected routing inconsistency; recovery still depended on networking infrastructure |
+Imagine that broker 2 is now the leader. Kafka's metadata correctly directs the producer toward broker 2, but the proxy's routing map points that logical destination at broker 3 instead. Broker 3 is alive and reachable, but it is a follower.
 
-We observed the Kafka 3.x failover outcomes across four Kafka–Envoy version combinations, then extended the study to Kafka 4.4 to evaluate what identity checking adds. The takeaway is clear: **detecting a routing inconsistency is not the same as restoring the conditions required for a write to succeed.**
-
----
-
-## Safety vs. Liveness
-
-These experiments highlight two distinct reliability properties:
-
-* **Safety (Duplicate Suppression):** Can a retried write create an unintended duplicate? In our lost-acknowledgment tests, Kafka's idempotent producer prevented duplicates within the tested session.
-* **Liveness (Recovery):** Does every pending write eventually reach an outcome—and more specifically, does it eventually succeed?
-
-Assuming time advances, a delivery deadline guarantees *eventual resolution* (either an acknowledgment or a timeout). Guaranteeing *eventual success*, however, requires explicit assumptions about infrastructure availability and recovery.
-
-<figure class="case-figure" aria-labelledby="case-properties-caption">
-<div class="case-kicker">02 / Two kinds of guarantee</div>
+<figure class="case-figure" aria-labelledby="case-route-caption">
 <div class="case-comparison">
 <div class="case-panel">
-<div class="case-label">Safety</div>
-<strong>Duplicate suppression</strong>
-<div class="case-outcome case-success">At most one stored copy</div>
-<p>Within the tested producer session.</p>
+<div class="case-label">Correct routing</div>
+<strong>Producer requests broker 2</strong>
+<div class="case-outcome case-success">Envoy → Broker 2 (leader)</div>
+<p>The write can be acknowledged.</p>
 </div>
 <div class="case-panel">
-<div class="case-label">Liveness</div>
-<strong>Eventual resolution</strong>
-<div class="case-outcomes"><span class="case-outcome case-success">Acknowledgment</span><span class="case-outcome case-neutral">Timeout</span></div>
-<p>A deadline can bound pending work when time advances.</p>
+<div class="case-label">Incorrect routing</div>
+<strong>Producer requests broker 2</strong>
+<div class="case-outcome case-neutral">Envoy → Broker 3 (follower)</div>
+<p>The write cannot succeed on this route.</p>
 </div>
 </div>
-<figcaption id="case-properties-caption">Resolution and success are distinct properties: both outcomes resolve the pending write in the deadline model, while acknowledgment meets the success goal.</figcaption>
+<figcaption id="case-route-caption">The metadata is correct in both cases. The difference is where Envoy actually forwards the connection.</figcaption>
 </figure>
+
+The result is an availability failure at the application boundary. Retrying and refreshing metadata do not necessarily help: the producer already knows the correct leader. The missing step is repairing the proxy's route.
+
+This is a deliberately injected configuration fault, not evidence that Envoy spontaneously swaps its destinations or that Kafka's leader election is defective. The finding is that the composed system lacks automatic recovery from this kind of routing inconsistency.
 
 ---
 
-## Combining Real Executions with Temporal Model Checking
+## What Kafka 4.4.0 fixed—and what it did not fix
 
-We ran real Kafka and Envoy binaries to observe broker elections, producer retries, delivery outcomes, and routing behavior. Those observations informed finite-state models that we analyzed using two tools:
+In our earlier Kafka 3.x experiments, the producer reached the wrong broker and received a rejection when it attempted a write. Kafka 4.4.0 introduced [KIP-1242: Detection and handling of misrouted connections](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/399278683/KIP-1242%2BDetection%2Band%2Bhandling%2Bof%2Bmisrouted%2Bconnections).
 
-* **Stateright Frontends**, which allows externally implemented transition models to participate in state exploration.
-* **Stateright-TL**, which checks temporal properties across those models.
+Once a producer knows the expected cluster and broker identities, it can include them in its initial protocol exchange. A broker that does not match can respond with `REBOOTSTRAP_REQUIRED`, directing the producer to rediscover the cluster rather than continue using that connection.
 
-<figure class="case-figure" aria-labelledby="case-evidence-caption">
-<div class="case-kicker">03 / From observations to model results</div>
+This is a useful improvement in detection, but it is not a repair mechanism. In our experiment, the producer rediscovered the correct leader, yet the incorrect proxy mapping persisted. The next connection encountered the same inconsistency and recovery made no progress. The pending write ultimately timed out.
+
+<figure class="case-figure" aria-labelledby="case-loop-caption">
 <div class="case-diagram">
-<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="22" height="24" rx="3"/><path d="M10 11h12m-12 5h12m-12 5h7"/></svg></div><strong>Real executions</strong><span>Recorded behavior</span></div>
+<div class="case-node"><strong>Rediscover</strong><span>Kafka reports the correct leader</span></div>
 <span class="case-arrow" aria-hidden="true">→</span>
-<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="16" cy="6" r="3"/><circle cx="6" cy="25" r="3"/><circle cx="26" cy="25" r="3"/><path d="M14.5 9 7.5 22m10-13 7 13M9 25h14"/></svg></div><strong>Finite-state model</strong><span>Explicit assumptions</span></div>
+<div class="case-node"><strong>Reconnect</strong><span>Proxy reaches the wrong broker</span></div>
 <span class="case-arrow" aria-hidden="true">→</span>
-<div class="case-node"><div class="case-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="22" height="24" rx="3"/><path d="m10 14 3 3 7-7M10 23h12"/></svg></div><strong>Temporal checking</strong><span>Scoped property verdicts</span></div>
+<div class="case-node"><strong>Reject</strong><span>Identity check detects mismatch</span></div>
 </div>
-<div class="case-band"><strong>Consistency evidence</strong><span>Compare modeled properties with observed outcomes; keep the abstraction boundary explicit.</span></div>
-<figcaption id="case-evidence-caption">Stateright Frontends connects the supplied transition model to the checker. The evidence from executions informs the model, and Stateright-TL checks its temporal claims.</figcaption>
+<div class="case-band"><strong>↻ Retry without route repair</strong><span>Discovery repeats, but the routing inconsistency remains. The real producer eventually times out.</span></div>
+<figcaption id="case-loop-caption">Correct metadata and early error detection cannot substitute for correcting the underlying route.</figcaption>
 </figure>
-
-Assuming eventual leader readiness, stable connectivity restoration, reachable service discovery, and completing protocol steps, we verified **eventual acknowledgment** in our untimed recovery model. In the timed model, assuming time advances, **eventual resolution** held, with timeout as a valid outcome.
-
-Real-world experiments test actual implementations under controlled conditions, whereas models abstract away internal scheduling and networking to systematically explore possible executions. Agreement between the two provides consistency evidence for the scenarios we studied, though a general implementation-level guarantee would require establishing that the real system conforms to the model.
 
 ---
 
-## Takeaways for System Designers
+## Evidence from real Kafka and Envoy binaries
 
-Modern distributed systems are built from independently developed databases, brokers, proxies, service meshes, and orchestrators. End-to-end reliability emerges from how these pieces interact, and compositional model checking provides a systematic way to test those seams.
+We studied a three-broker replicated Kafka 4.4.0 cluster and five producers, each with its own Envoy proxy. We confirmed that the replacement leader was elected and both surviving replicas were in sync. We compared correct and incorrect routes, broker identity checking, and coordinated route repair under controlled laboratory conditions.
 
-* **Specify recovery at the application boundary**, where successful completion actually matters.
-* **Include networking infrastructure and service discovery** inside your verification boundary.
-* **Make assumptions explicit** regarding connectivity, readiness, recovery coordination, and delivery deadlines.
-* **Pair controlled experiments with systematic exploration** to uncover edge cases in cross-component recovery.
+The following results were observed locally with both Envoy 1.33.2 and 1.34.1.
 
-While we deliberately injected configuration faults to test infrastructure resilience, the broader engineering opportunity is clear: we need better guidance and verification coverage for cross-component recovery.
+| Condition | What happened | Pending write |
+| --- | --- | --- |
+| Correct route, identity check enabled | No rejection | **Succeeded** |
+| Incorrect route, identity check disabled | 35 write rejections | **Timed out** |
+| Incorrect route, identity check enabled | 16 connection rejections | **Timed out** |
+| Route repaired, reachable bootstrap | 2 mismatches before recovery | **Succeeded** |
+| Route repaired, sole bootstrap unavailable | 1 mismatch, then no recovery | **Timed out** |
 
-**Further reading:** [Stateright Frontends](https://anrgusc.github.io/stateright-frontends/) · [Stateright-TL](https://github.com/ANRGUSC/stateright-tl) · [Apache Kafka KIP-1242](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/399278683/KIP-1242%2BDetection%2Band%2Bhandling%2Bof%2Bmisrouted%2Bconnections)
+These counts describe the two local runs, not fixed retry limits. The delivery deadline was 12 seconds; metadata discovery also had a separate blocking limit. Consumer readback confirmed all five initial records and exactly the two subsequent records whose writes succeeded. A timeout alone is not generally proof that a record was never stored.
+
+The important comparison is between the second and third rows: **identity checking changed where the failure was detected, not whether the write succeeded.** Only restoring the conditions needed for recovery changed the application-level outcome.
+
+For the earlier Kafka 3.x experiments and supporting evidence, see [the project report](https://github.com/ANRGUSC/kafka-envoy-mc/blob/main/FAILOVER.md). Our separate lost-acknowledgment controls also found the expected one stored record with idempotence enabled and two without it. Duplicate suppression is a different property; it does not solve this recovery problem.
+
+---
+
+## A prototype that recovered the original pending write
+
+We built an external recovery coordinator to test whether correcting the networking configuration would suffice. On detecting a broker identity mismatch, the coordinator restored the affected proxy to a previously verified routing map. Kafka then handled reconnection and retries itself.
+
+When bootstrap was reachable, the original pending write completed successfully, without a second application-level send. When the producer's only bootstrap address was unavailable, correcting the route did not restore discovery and the pending write still timed out.
+
+<figure class="case-figure" aria-labelledby="case-repair-caption">
+<div class="case-comparison">
+<div class="case-panel">
+<div class="case-label">Route repaired + reachable bootstrap</div>
+<strong>Kafka rediscovers the cluster</strong>
+<div class="case-outcome case-success">Original write succeeds</div>
+<p>No application resend needed in this experiment.</p>
+</div>
+<div class="case-panel">
+<div class="case-label">Route repaired + unavailable bootstrap</div>
+<strong>Kafka cannot rediscover the cluster</strong>
+<div class="case-outcome case-neutral">Original write times out</div>
+<p>Fixing the route alone is insufficient.</p>
+</div>
+</div>
+<figcaption id="case-repair-caption">Recovery requires both a usable route and discovery of the cluster. Repairing only one dependency may leave the application unavailable.</figcaption>
+</figure>
+
+The coordinator was a proof of concept, not a patch to Envoy. It used a trusted, known-good configuration in a local plaintext test environment. It did not discover arbitrary new broker addresses, implement production service discovery or inspect encrypted traffic.
+
+---
+
+## Proposed fix: make Envoy aware of broker identity
+
+A successful TCP connection demonstrates that something is listening at an address. It does not establish that the destination is the Kafka broker the producer intends to reach.
+
+We propose exploring an **optional Kafka-aware health checker in Envoy** that adaptively selects routes from trusted service-discovery information:
+
+1. **Validate identity, not just connectivity.** Compare a destination's Kafka cluster and broker identity against the identity expected for that logical route.
+2. **Recover the route.** Prefer a verified destination, exclude mismatches, and retire obsolete connections so clients can reconnect. If there is no verified destination, surface the failure rather than silently continuing to route to the wrong broker. Kafka remains responsible for write retries.
+3. **Preserve discovery.** Deploy redundant reachable bootstrap addresses so a client can rediscover brokers after a failure.
+
+Before proposing code upstream, we would need to work with Envoy maintainers on integration, trusted discovery, encrypted connections, bounded recovery behavior, and operational overhead. We would evaluate the design against all five cases above, including cases where configuration updates or leader readiness are delayed.
+
+**Status:** This is a proposed design direction. The external recovery experiment is implemented; a native Envoy health checker has not been implemented or submitted upstream as part of this study.
+
+---
+
+## What model checking tells us about recovery
+
+The experiments show that a finite retry deadline can end in failure even when the replacement leader is healthy. We used [Stateright Frontends](https://github.com/ANRGUSC/stateright-frontends) and [Stateright-TL](https://github.com/ANRGUSC/stateright-tl) to investigate the stronger property: *will every pending write eventually succeed?*
+
+Our finite-state recovery model distinguishes three cases:
+
+- **Persistent incorrect routing:** the untimed model admits a repeating recovery cycle that never acknowledges the write.
+- **Coordinated repair:** every modeled execution eventually acknowledges in the absence of a deadline, assuming eventual leader readiness, stable route repair, reachable bootstrap and completing protocol steps.
+- **Finite delivery deadline:** even eventual route repair does not guarantee success before the deadline. Acknowledgment or timeout satisfies eventual resolution, but only acknowledgment satisfies eventual success.
+
+The real software exhibited finite retries ending in timeout; we did not observe an infinite loop in the actual binaries. The infinite cycle is a counterexample in the untimed model.
+
+The models abstract network forwarding and internal scheduling and represent a stable successor leader. We have not proved that arbitrary Kafka and Envoy implementations refine these models. The value here is complementary: real executions establish the failure and demonstrate a concrete repair strategy, while temporal model checking makes the conditions required for eventual recovery explicit.
+
+---
+
+## Why this matters
+
+Kafka's broker identity check is working as intended. The elected broker is healthy. Envoy can maintain a valid TCP connection to a live upstream. Yet the application's pending write fails.
+
+This is precisely why recovery needs to be specified and verified across software boundaries. **Detecting a fault is not the same as recovering from it.** The practical next step is to develop and evaluate an identity-aware repair mechanism for the proxy, backed by resilient bootstrap configuration, rather than relying on repeated retries to correct a condition that retries alone cannot change.
+
+**Evidence and further reading:** [Kafka–Envoy experiment repository](https://github.com/ANRGUSC/kafka-envoy-mc) · [Kafka 4.4.0 observations and model results](https://github.com/ANRGUSC/kafka-envoy-mc/blob/main/KIP1242.md) · [CI evidence](https://github.com/ANRGUSC/kafka-envoy-mc/actions/workflows/check.yml) · [Kafka KIP-1242](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/399278683/KIP-1242%2BDetection%2Band%2Bhandling%2Bof%2Bmisrouted%2Bconnections) · [Stateright-TL](https://github.com/ANRGUSC/stateright-tl)
+
+*Original study: December 18, 2026. Article revised December 23, 2026.*
