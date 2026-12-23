@@ -6,6 +6,8 @@ Write a finite-state verification harness in your own language. Keep the impleme
 
 **General-purpose languages:** [Go](https://anrgusc.github.io/stateright-frontends/go.html) · [C](https://anrgusc.github.io/stateright-frontends/c.html) · [C++](https://anrgusc.github.io/stateright-frontends/cpp.html) · [Java](https://anrgusc.github.io/stateright-frontends/java.html) · [Python](https://anrgusc.github.io/stateright-frontends/python.html) · [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html). Follow eight runnable lessons in any of the six general-purpose client libraries.
 
+**[Python asyncio](https://anrgusc.github.io/stateright-frontends/asyncio.html)** runs existing coroutines under different I/O and timer schedules. Check for lost updates, deadlocks, unhandled exceptions and starvation on CPython 3.11–3.13.
+
 **Experimental language and specification frontends:** [Rattle](https://anrgusc.github.io/stateright-frontends/rattle.html) uses native workers through the Python client with either checker. The [TLA+ frontend](tla/README.md) checks existing TLA+ specifications with Stateright-TL, including CTL* queries.
 
 **Experimental smart contract frontends:** [Solidity on the EVM](evm/) · [Rust on Stellar Soroban](soroban/) · [Aptos Move](move/) · [Sui Move](sui/). Explore [16 bounded application examples](#smart-contract-examples) with either checker.
@@ -62,16 +64,37 @@ for result in report.results:
 
 The three verdicts are **Verified**, **Violated** (repeat `lose`) and **Verified**. Change the backend to `stateright` to run the same queries upstream.
 
-## Python: check real asyncio code, without a model
+## Check existing Python asyncio code
 
-Point `stateright.aio` at existing async functions. It explores simulated I/O and timer completions. Finite scenarios use an unmerged tree by default. For endless scenarios, optional state merging assumes that matching fingerprints preserve behavior. Common properties need only Python.
+From a checkout, run `python3 -m pip install ./python` with CPython 3.11–3.13. Common safety and liveness checks run without Rust or a separate checker. Replace external operations with `aio.io` or `aio.choose`.
+
+Two tasks read a counter before either finishes its write. This example explores the possible completion orders and prints a schedule that loses an increment.
 
 ```python
-served = sr.ltl("bob is served again and again", bob_holds_lock.eventually().always())
-aio.verify(scenario, served, merge=True)     # In any test. Fails with a loop that repeats forever.
+import asyncio
+from stateright import aio
+
+async def scenario(w):
+    w.count = 0
+
+    async def increment():
+        before = w.count
+        await aio.io("write")
+        w.count = before + 1
+
+    await asyncio.gather(increment(), increment())
+    assert w.count == 2
+
+report = aio.check(scenario)
+print(report)
 ```
 
-It finds two bugs that shipped in CPython's own `asyncio.Semaphore`, a starvation in 3.10.2 after exploring 9 states and a deadlock in 3.10.4. [Start here](docs/asyncio.md), or run `python3 python/asyncio_demo.py` from a checkout.
+The report shows **Violated**. Both tasks read zero and write one. Move the read after the await so each task executes `w.count += 1` without suspending. Run the check again to see **Verified** for this scenario.
+
+* **Finite scenarios** use native tasks and futures by default. Timers can fire in any order. Use `timer_order="deadline"` for an ideal clock that respects deadlines.
+* **Endless scenarios** can use `merge=True` to check recurring progress under fairness assumptions. Results depend on the fingerprint capturing all relevant state. Use tree search when hidden state can affect behavior.
+
+[Read the asyncio guide](https://anrgusc.github.io/stateright-frontends/asyncio.html) for replay, exceptions and timing assumptions. Run the [starvation demo](python/asyncio_demo.py) or [reproduce two historical CPython semaphore bugs](python/asyncio_history.py).
 
 ## Model checking a Rattle program
 

@@ -9,6 +9,39 @@ python3 python/asyncio_demo.py
 
 No checker executable is needed for the properties on this page unless stated.
 
+## Find and replay a lost update
+
+Two tasks read a counter before either finishes its write. This example explores the possible completion orders and prints a schedule that loses an increment.
+
+```python
+import asyncio
+from stateright import aio
+
+async def scenario(w):
+    w.count = 0
+
+    async def increment():
+        before = w.count
+        await aio.io("write")
+        w.count = before + 1
+
+    await asyncio.gather(increment(), increment())
+    assert w.count == 2
+
+report = aio.check(scenario)
+print(report)
+```
+
+The report shows **Violated**. Both tasks read zero and write one. Move the read after the await so each task executes `w.count += 1` without suspending. Run the check again to see **Verified** for this scenario.
+
+To inspect the failing execution, run the following after the original check. Replay raises the same assertion. Use `aio.verify(scenario)` in a test suite to fail on violations and inconclusive searches.
+
+```python
+failure = report[aio.CRASH]
+if failure.verdict == "Violated":
+    aio.replay(scenario, failure.token)
+```
+
 ## A lock that starves
 
 Two clients poll until a lock is free. The code never deadlocks and each critical section is safe.
@@ -102,7 +135,7 @@ For a finite scenario, use `aio.check(scenario, timer_order="deadline")` to expl
 
 **Optional graph search** with `merge=True` uses Python task and future implementations and a fingerprint of the suspended program to close cycles. The report marks this mode with `report.merged`. Every conclusion in this mode assumes equal fingerprints give equal observations and future behavior. This is an unproved modeling assumption. Prefer tree search when possible. Pass the same `merge` setting to replay.
 
-* Graph search rejects observed Python calls to `set.pop()` because identical iteration order can hide different pop cursors. It uses the current thread’s profiling hook during exploration, so use tree search if a profiler is active. C extensions may bypass this hook. Avoid depending on hidden container layout in graph search.
+* Graph search rejects observed Python calls to `set.pop()` because identical iteration order can hide different pop cursors. It uses the current thread’s profiling hook during exploration, so use tree search if a profiler is active. Indirect calls through C can bypass this hook. For example, `operator.methodcaller("pop")(items)` can produce a false **Verified** in graph search. Use the default tree search for such code. Avoid depending on hidden container layout in graph search.
 * Graph search tracks queue accounting by default. Set `ignore_queue_counts=True` only if accounting is irrelevant, including to subclasses, diagnostics and properties. Never use it with `join` or `task_done`.
 * `abstract={Metrics: lambda m: None}` similarly assumes the discarded data cannot influence behavior. Both options require graph search.
 * Many opaque types raise `aio.Unsupported`. Fingerprinting cannot recognize every hidden dependency. Avoid reflective code, identity tests, custom descriptors, weak-reference lifetimes, traceback inspection, dynamically generated code, mutable module state, and exact task or future type checks in graph search. Iteration order may depend on the process hash seed.

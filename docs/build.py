@@ -225,6 +225,12 @@ def language_pages():
         body = tabs(lang) + md(
             "Start with [the engine setup](install.html), then use the library in a project of your own. All commands on this page assume the repository root unless stated otherwise."
         )
+        if lang == "python":
+            body += md(
+                "### Checking existing coroutines?\n\n"
+                "[Try the asyncio guide](asyncio.html) on CPython 3.11–3.13. "
+                "The lost-update example runs without a checker executable."
+            )
         body += "<h2>Eight experiments</h2>" + toc(lang)
         body += "<h2>Installation and API</h2>" + local(lang + "/README.md")
         if lang == "javascript":
@@ -310,6 +316,11 @@ def home():
     <section class="cards" aria-labelledby="case-studies">{study_cards}</section>
     <h2 id="general-purpose-languages">General-purpose languages</h2><p>Follow eight runnable experiments in any of the six client libraries.</p>
     <section class="cards" aria-labelledby="general-purpose-languages">{cards}</section>
+    <h2 id="python-asyncio">Can two coroutines lose an update?</h2>
+    <p>Run existing Python asyncio code under different I/O and timer schedules.
+    Replay a failing assertion, compare arbitrary and deadline-ordered timers, or check
+    whether a lock can starve a client. Start with CPython 3.11–3.13.</p>
+    <div class="actions">{link("asyncio","Try the asyncio examples →",'class="primary"')}</div>
     <h2 id="experimental-frontends">Experimental language and specification frontends</h2>
     <section class="cards" aria-labelledby="experimental-frontends">
     <a href="rattle.html"><strong>Rattle</strong><small>Native workers · Python adapter <span>→</span></small></a>

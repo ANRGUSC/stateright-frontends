@@ -44,7 +44,15 @@ with sync_playwright() as p:
                 assert guide.locator('a[href$="/rattle/channel.rt"]').count() >= 1
                 assert guide.locator('a[href$="/rattle/mailbox.py"]').count() >= 1
                 assert guide.locator('.switch a[aria-current="page"]').inner_text() == "Rattle"
-            elif f.name == "index.html":
+            if f.name in ("index.html", "python.html"):
+                tab.locator('main a[href="asyncio.html"]').first.click()
+                tab.wait_for_url("**/asyncio.html", timeout=5000)
+                guide = tab.locator("main").inner_text()
+                assert "Find and replay a lost update" in guide
+                assert 'timer_order="deadline"' in guide
+                assert "operator.methodcaller" in guide
+                tab.goto(f.as_uri())
+            if f.name == "index.html":
                 assert tab.locator('main a[href="#smart-contracts"]').count() == 1
                 for slug in ("evm", "soroban", "move", "sui"):
                     assert tab.locator(f'main .contracts a[href="{slug}.html"]').count() == 1

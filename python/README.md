@@ -1,6 +1,6 @@
 # Python 3.10+
 
-**To check existing `asyncio` code without writing a model, see [stateright.aio](../docs/asyncio.md).** It needs CPython 3.11 to 3.13 and no checker executable. The rest of this page covers explicit models.
+**To check existing `asyncio` code without writing a model, see [stateright.aio](../docs/asyncio.md).** It needs CPython 3.11–3.13. Common checks run entirely in Python. General LTL and CTL* queries need Stateright-TL. Start with the default finite tree search. Use `timer_order="deadline"` for ideal deadlines or `merge=True` for conditional graph exploration of endless scenarios. The rest of this page covers explicit models.
 
 Install one [checker](../README.md#start-with-one-library). From the repository root, use a virtual environment.
 

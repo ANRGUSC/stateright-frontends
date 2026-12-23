@@ -4,6 +4,10 @@
 
 Start with [installation](install.md), then read [modeling a protocol](guide.md) and [replaying a failure](replay.md). For worked integrations, see the [case studies](https://anrgusc.github.io/stateright-frontends/#case-studies). See also [troubleshooting](troubleshooting.md), [time and memory](../benchmarks/README.md), [validation](../tests/README.md) and the [client protocol](../PROTOCOL.md).
 
+## Check Python coroutines
+
+[Run the asyncio examples](asyncio.md) on CPython 3.11–3.13. Replay a lost update, compare timer orders and check whether a client can starve.
+
 ## Follow one lab in six general-purpose clients
 
 | Language | Setup and API | Tested source |
