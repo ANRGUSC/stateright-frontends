@@ -31,7 +31,7 @@ jobs:
           python3 examples/tokenspeed-disk-drain/check.py --backend both --full | tee results.jsonl
   existing-native-regressions:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
@@ -59,3 +59,25 @@ jobs:
           echo "PYO3_PYTHON=$(which python)" >> "$GITHUB_ENV"
       - name: Run upstream regression tests without changing upstream code
         run: bash examples/tokenspeed-disk-drain/run-native-regressions.sh upstream
+      - name: Compile the test-only implementation exploration oracle
+        run: |
+          set -euo pipefail
+          python3 examples/tokenspeed-disk-drain/native/build.py upstream --out native-binary.txt
+      - name: Build the model-checking engines
+        run: make engines
+      - name: Explore actual TokenSpeed executions and replay witnesses
+        run: |
+          set -euo pipefail
+          export PATH="$PWD/engine/target/release:$PWD/engine-upstream/target/release:$PATH"
+          export PYTHONPATH="$PWD/python"
+          python3 examples/tokenspeed-disk-drain/native/explore.py \
+            --binary "$(cat native-binary.txt)" --backend both
+      - name: Save measured observations and verdicts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: tokenspeed-native-exploration
+          path: |
+            native-observations.jsonl
+            native-summary.json
+          if-no-files-found: warn

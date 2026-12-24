@@ -151,3 +151,12 @@ calls, checking every selected schedule against a state oracle and
 replaying the generated schedules deterministically. FIFO and exception
 handling must be encoded from the implementation rather than inferred
 from this model. Keep the upstream tests as an independent baseline.
+
+## Native schedule exploration extension
+
+See [native/README.md](native/README.md) for the next campaign: the
+Python frontend uses actual executions of the pinned Rust Holder to
+obtain state observations for 127 controlled schedule prefixes. Two
+test-only probes observe reply and guard-drop events, without changing
+production behavior. Native results are deliberately recorded separately
+from the earlier abstract model matrix.
