@@ -1,0 +1,61 @@
+name: TokenSpeed pilot
+on:
+  pull_request:
+    paths:
+      - "examples/tokenspeed-disk-drain/**"
+      - ".github/workflows/tokenspeed-pilot.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build both checkers
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup default 1.90.0
+          make engines
+      - name: Explore and replay the bounded lifecycle abstraction
+        run: |
+          set -euo pipefail
+          export PATH="$PWD/engine/target/release:$PWD/engine-upstream/target/release:$PATH"
+          export PYTHONPATH="$PWD/python"
+          python3 examples/tokenspeed-disk-drain/check.py --backend both --full | tee results.jsonl
+  existing-native-regressions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lightseekorg/tokenspeed
+          ref: 6efc6e782a2ee7f674e49338a0da2849d0d861e7
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Prepare upstream CPU build prerequisites
+        working-directory: upstream/tokenspeed-engine
+        run: |
+          set -euo pipefail
+          sudo apt-get update -o Acquire::Retries=5
+          sudo apt-get install -y --no-install-recommends ccache libssl-dev
+          requirements=$(python ../test/ci_system/engine_cache.py --build-requirements)
+          mapfile -t build_requirements <<< "$requirements"
+          python -m pip install "${build_requirements[@]}" numpy pytest prometheus-client
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          echo "PYO3_PYTHON=$(which python)" >> "$GITHUB_ENV"
+      - name: Run upstream regression tests without changing upstream code
+        run: bash examples/tokenspeed-disk-drain/run-native-regressions.sh upstream
