@@ -56,5 +56,5 @@ m.ctlstar("some path drops forever", (!done).always().exists());
 Supply a state formula built from state atoms. Pass fairness as a third argument,
 as for `ltl`, to restrict every path quantifier to fair paths. A violation
 identifies a failing initial state, and under fairness may add a path with a
-repeating cycle. Fairness on CTL* needs a library and engine from this
-source revision. v0.5.0 rejects it. The upstream backend returns `Inconclusive` for CTL* queries.
+repeating cycle. Fairness on CTL* needs a library and engine from v0.6.0
+or later. The upstream backend returns `Inconclusive` for CTL* queries.

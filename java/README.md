@@ -52,6 +52,6 @@ var result = m.check(new Options(Backend.TL), List.of(
 
 The results are `Verified`, `Violated` and `Verified`. Each `exists()` or `forAll()` binds the whole path formula to its left. Use only state atoms in the formula. The checker tests every initial state. A violation identifies a failing initial state in `trace().start()`. The prefix and cycle are empty because a branching claim can depend on several continuations.
 
-Pass `weak(step)` or `strong(step)` after the formula to restrict every path quantifier to fair paths. A violated universal claim may then include a path with a repeating cycle. Fairness on CTL* needs a client and engine from this source revision. v0.5.0 rejects it.
+Pass `weak(step)` or `strong(step)` after the formula to restrict every path quantifier to fair paths. A violated universal claim may then include a path with a repeating cycle. Fairness on CTL* needs a client and engine from v0.6.0 or later.
 
 Use `alwaysReachable("recover", (Boolean s) -> s)` for a direct AG EF check on both engines. General `ctlStar` queries return `Inconclusive` on the upstream and comparison backends.

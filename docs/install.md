@@ -2,7 +2,7 @@
 
 Start with **one engine installation and one language package**. Both engines run locally, and the host library owns the protocol callbacks. Use the latest [GitHub release](https://github.com/ANRGUSC/stateright-frontends/releases/latest) for prebuilt engines and language packages or build a checkout.
 
-Install the library and engine bundle from the same release. Version 0.5.0 uses `stateright/1`. Later libraries use `stateright/2` and need an engine built from the same revision. Newer engines still accept `stateright/1` clients. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
+Install the library and engine bundle from the same release. Version 0.6.0 libraries use `stateright/2`, which v0.5.0 and older engines reject. The v0.6.0 engines still accept `stateright/1` clients, including the v0.5.0 libraries. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
 
 ## Install checker executables
 
@@ -31,7 +31,7 @@ cargo install --locked --path engine-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
-The v0.5.0 bundle includes Stateright-TL v0.4 and nested CTL* support through its `ctlstar` query. It accepts state predicates, without fairness on the CTL* query (that needs a current source build); original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
+The v0.6.0 bundle includes a [Stateright-TL revision newer than v0.4](https://github.com/ANRGUSC/stateright-tl/tree/745fecb263f17a43e65a6902ce5256d5dda312f0) and nested CTL* support through its `ctlstar` query. It accepts state predicates, with optional weak and strong fairness; original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
 
 ## Pick your general-purpose language
 
@@ -58,7 +58,7 @@ The sender can keep losing its packet. The witness shows that delivery can happe
 
 ## Install from release files
 
-Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.5.0.jar -DpomFile=stateright-0.5.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.5.0` from a consumer module.
+Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.6.0.jar -DpomFile=stateright-0.6.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.6.0` from a consumer module.
 
 ## Install the Rattle worker adapter
 

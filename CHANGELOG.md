@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
-- Send successor rows in binary blocks with the new [`stateright/2`](PROTOCOL.md#blocks-of-rows) protocol in all six libraries. A million-state model takes 1 to 3 seconds instead of 29 to 56, with about half the memory. [Denser models gain about 5 to 9 times](benchmarks/README.md#blocks-against-single-rows). **Upgrade libraries and engines together.** New libraries need an engine from the same revision. New engines still accept `stateright/1` clients, and saved evidence keeps its format.
+- Send successor rows in binary blocks with the new [`stateright/2`](PROTOCOL.md#blocks-of-rows) protocol in all six libraries. A million-state model takes 1 to 3 seconds instead of 29 to 56, with about half the memory. [Denser models gain about 5 to 9 times](benchmarks/README.md#blocks-against-single-rows). **Upgrade libraries and engines together.** v0.5.0 and older engines reject the new libraries. New engines still accept `stateright/1` clients, and saved evidence keeps its format.
 - Update the engine to the current [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/745fecb263f17a43e65a6902ce5256d5dda312f0). CTL* queries in all six languages now accept weak and strong fairness, which restricts every path quantifier. A violated universal claim may then include a fair path. Queries without fairness are unchanged.
 - Speed up liveness checking in the TLA+ frontend, about twofold on two tlabench models, and build it with full optimization.
+- Add experimental frontends for [Solidity](evm/README.md), [Soroban](soroban/README.md), [Aptos Move](move/README.md) and [Sui Move](sui/README.md). They run local contract code, with escrow, token, auction and multisig examples. They run from a source checkout.
+- Add `timer_order="deadline"` to `stateright.aio`, which fires timers in deadline order on an ideal clock. It needs tree search. Arbitrary order stays the default.
+- Correct several `stateright.aio` cases. A child exception that stays unretrieved at a deadlock or around a fair cycle now gives `Inconclusive`. Simultaneous timers or executor jobs of one task have separate progress obligations. Graph search (`merge=True`) distinguishes more hidden state and refuses observed `set.pop()` calls. See [the limits](docs/asyncio.md).
 
 ## 0.5.0
 
