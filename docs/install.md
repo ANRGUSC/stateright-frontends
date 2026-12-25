@@ -58,7 +58,16 @@ The sender can keep losing its packet. The witness shows that delivery can happe
 
 ## Install from release files
 
-Pass the downloaded wheel to `python3 -m pip install` or the npm tarball to `npm install`. The native source bundles contain Makefiles. Keep the sibling C directory in the C++ bundle when installing. For Java, save both the JAR and the POM in the current directory and use `mvn install:install-file -Dfile=stateright-0.6.0.jar -DpomFile=stateright-0.6.0.pom`. For Go, use `go get github.com/ANRGUSC/stateright-frontends/go@v0.6.0` from a consumer module.
+Keep the downloaded files in one directory and run these commands there. Each language is independent.
+
+- **Python:** `python3 -m pip install ./stateright_frontends-0.6.0-py3-none-any.whl` inside a virtual environment.
+- **JavaScript or TypeScript:** `npm install /path/to/anrgusc-stateright-0.6.0.tgz` in the consuming project.
+- **Java:** `mvn install:install-file "-Dfile=stateright-0.6.0.jar" "-DpomFile=stateright-0.6.0.pom"`, which needs both the JAR and the POM. Then declare `org.anrgusc:stateright:0.6.0` as a dependency.
+- **C:** `tar -xzf stateright-c-0.6.0.tar.gz && make -C c install PREFIX="$HOME/.local"`.
+- **C++:** `tar -xzf stateright-cpp-0.6.0.tar.gz && make -C cpp install PREFIX="$HOME/.local"`. This bundle also holds the C directory that it needs. Extract it in a directory of its own.
+- **Go:** `go get github.com/ANRGUSC/stateright-frontends/go@v0.6.0` from a consumer module. To use the source tarball instead, extract it and run `go mod edit -replace=github.com/ANRGUSC/stateright-frontends/go=/path/to/go`, then `go mod tidy`.
+
+On macOS the compiler does not search Homebrew's directories by default. Add `CPPFLAGS="$(pkg-config --cflags json-c)"` to the `make` commands and compile your harness with `$(pkg-config --cflags --libs json-c)`. On Windows run the C and C++ commands in the MSYS2 UCRT64 shell, with its `make` package installed.
 
 ## Install the Rattle worker adapter
 

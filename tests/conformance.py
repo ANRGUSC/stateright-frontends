@@ -22,6 +22,8 @@ PROGRAMS = {
     "javascript": ["node", "javascript/channel.js"],
 }
 NAMES = "safe backoff lossless live weak strong response stable recurs first until operators recover".split()
+MODES = ("Terminal", "Tlc")
+CASES = [(1, 0), (4, 9), (4, 8)]  # Packets and state bound.
 
 
 def validate(stdout, backend, mode, n, limit):
@@ -66,8 +68,8 @@ def matrix():
     count = paired = 0
     # Limits, traces and verdicts must not depend on the block size.
     sizes = itertools.cycle([None, "1", "2", "3", "7"])
-    for mode in ("Terminal", "Tlc"):
-        for n, limit in [(1, 0), (4, 9), (4, 8)]:
+    for mode in MODES:
+        for n, limit in CASES:
             for language, cmd in PROGRAMS.items():
                 outputs = []
                 for backend in BACKENDS:
