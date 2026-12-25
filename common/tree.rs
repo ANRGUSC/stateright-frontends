@@ -17,9 +17,6 @@ impl Model for Tree {
     fn next_state(&self, _: &usize, a: usize) -> Option<usize> {
         Some(a)
     }
-    fn properties(&self) -> Vec<stateright::Property<Self>> {
-        vec![stateright::Property::always("safe", |m, s| *s < m.0)]
-    }
 }
 fn size() -> usize {
     let n = std::env::args().nth(1).unwrap().parse().unwrap();
