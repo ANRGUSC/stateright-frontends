@@ -46,7 +46,8 @@ jobs:
       - name: Benchmark all language and backend pairs
         run: |
           export PATH="$PWD/engine/target/release:$PWD/engine-upstream/target/release:$PATH"
-          python3 benchmarks/run.py --repeat 2 > measurements.csv
+          # With fewer packets the engine can exit before its memory is sampled.
+          python3 benchmarks/run.py --repeat 2 --packets 5000 > measurements.csv
           cat measurements.csv
       - uses: actions/upload-artifact@v6
         with:
