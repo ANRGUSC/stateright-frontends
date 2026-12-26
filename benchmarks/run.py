@@ -60,7 +60,7 @@ def trial(cmd, backend, n):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--packets", type=int, default=500)
+    parser.add_argument("--packets", type=int, default=5000)
     parser.add_argument("--repeat", type=int, default=3)
     args = parser.parse_args()
     if args.packets < 1 or args.repeat < 1 or not Path("/proc/self/statm").exists():

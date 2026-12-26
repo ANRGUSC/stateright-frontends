@@ -1,6 +1,6 @@
 use super::{protocol::*, Graph, STUTTER};
 use serde_json::{json, Value};
-use stateright::{Checker, Fairness, Model, Path, Property};
+use stateright::{BfsChecker, Fairness, Model, Path, Property, Specification, Verdict};
 use std::{collections::HashSet, sync::Arc};
 
 const NAME: &str = "query";
@@ -27,7 +27,7 @@ pub(super) struct Check {
 
 // Use source and outgoing slot as the action. This preserves parallel edges
 // and permits state-dependent client fairness even though the upstream callback
-// receives only a model and action. None is a private edge used only for FG.
+// receives only an action. None is a private edge used only for FG.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct Edge {
     from: usize,
@@ -58,9 +58,6 @@ impl Check {
                 Err("Unsupported: expected a state predicate")
             }
         };
-        if q.fair.len() > CLASSES.len() {
-            return Err("Unsupported: at most 16 fairness classes");
-        }
         if q.fair
             .iter()
             .any(|f| nodes.get(f.id).is_none_or(|a| a.op != "step"))
@@ -126,10 +123,10 @@ impl Check {
         }
     }
 
-    fn class<const I: usize>(&self, e: &Edge) -> bool {
+    fn takes(&self, taken: &[bool], e: &Edge) -> bool {
         e.slot.is_some_and(|k| {
             let kind = self.graph.rows.steps(e.from)[k].kind;
-            kind != STUTTER && self.taken[I][kind as usize]
+            kind != STUTTER && taken[kind as usize]
         })
     }
 
@@ -147,19 +144,57 @@ impl Check {
     pub(super) fn run(self) -> Result<Value> {
         let expected = self.graph.rows.count() + usize::from(self.stable());
         let reach = matches!(self.test, Test::Reach(_));
-        let c = self.checker().threads(1).spawn_bfs().join();
+        let goal = |s: &usize| self.goal(s);
+        let trigger = |s: &usize| self.trigger(s);
+        let query = match self.test {
+            Test::Invariant(_) => Property::always(NAME, &goal),
+            Test::Reach(_) => Property::sometimes(NAME, &goal),
+            Test::Recover(_) => Property::always_reachable(NAME, &goal),
+            Test::Eventually(_) | Test::Stable(_) => Property::eventually(NAME, &goal),
+            Test::Always(_) | Test::Recur(_) | Test::LeadsTo(_, _) => {
+                Property::leads_to(NAME, &trigger, &goal)
+            }
+        };
+        let check = &self;
+        let classes: Vec<_> = self
+            .taken
+            .iter()
+            .map(|taken| move |e: &Edge| check.takes(taken, e))
+            .collect();
+        let bad_or_exit = |e: &Edge| self.bad_or_exit(e);
+        let mut assuming: Vec<Fairness<Edge>> = Vec::new();
+        for (f, class) in self.fair.iter().zip(&classes) {
+            assuming.push(if f.strong {
+                Fairness::strong(class)
+            } else {
+                Fairness::weak(class)
+            });
+        }
+        if self.stable() {
+            assuming.push(Fairness::weak(&bad_or_exit))
+        }
+        let report = BfsChecker::default().check(
+            &self,
+            &Specification {
+                properties: &[query, Property::always("coverage", &|_| true)],
+                assuming: &assuming,
+            },
+        );
         // The coverage invariant keeps BFS running after a query discovery.
         // Never certify a search where upstream's fingerprints merged IDs.
-        if c.unique_state_count() != expected {
+        if report.unique_state_count() != expected {
             return Ok(super::inconclusive(
                 "Upstream state count differs from exact client IDs",
             ));
         }
-        match c.discovery(NAME) {
+        match report.discovery(NAME) {
             Some(path) => {
                 let verdict = if reach { "Witness" } else { "Violated" };
-                let trace = c.model().trace(path)?;
+                let trace = self.trace(path)?;
                 Ok(json!({"verdict":verdict,"trace":trace}))
+            }
+            None if report.verdict(NAME) == Verdict::Unknown => {
+                Ok(super::inconclusive("Upstream left the query unresolved"))
             }
             None => Ok(json!({"verdict":if reach {"Unreachable"} else {"Verified"}})),
         }
@@ -197,28 +232,6 @@ impl Check {
     }
 }
 
-// Upstream takes fn pointers, not captured closures. Each const-generic
-// predicate looks up one independent client fairness class on this query.
-type Class = fn(&Check, &Edge) -> bool;
-const CLASSES: [Class; 16] = [
-    Check::class::<0>,
-    Check::class::<1>,
-    Check::class::<2>,
-    Check::class::<3>,
-    Check::class::<4>,
-    Check::class::<5>,
-    Check::class::<6>,
-    Check::class::<7>,
-    Check::class::<8>,
-    Check::class::<9>,
-    Check::class::<10>,
-    Check::class::<11>,
-    Check::class::<12>,
-    Check::class::<13>,
-    Check::class::<14>,
-    Check::class::<15>,
-];
-
 impl Model for Check {
     type State = usize;
     type Action = Edge;
@@ -241,31 +254,5 @@ impl Model for Check {
             Some(k) => self.graph.rows.steps(from)[k].to as usize,
             None => self.graph.rows.count(),
         })
-    }
-    fn properties(&self) -> Vec<Property<Self>> {
-        let p = match self.test {
-            Test::Invariant(_) => Property::always(NAME, Self::goal),
-            Test::Reach(_) => Property::sometimes(NAME, Self::goal),
-            Test::Recover(_) => Property::always_reachable(NAME, Self::goal),
-            Test::Eventually(_) | Test::Stable(_) => Property::eventually(NAME, Self::goal),
-            Test::Always(_) | Test::Recur(_) | Test::LeadsTo(_, _) => {
-                Property::leads_to(NAME, Self::trigger, Self::goal)
-            }
-        };
-        vec![p, Property::always("coverage", |_, _| true)]
-    }
-    fn fairness(&self) -> Vec<Fairness<Self>> {
-        let mut fs = Vec::new();
-        for (f, callback) in self.fair.iter().zip(CLASSES) {
-            fs.push(if f.strong {
-                Fairness::strong(callback)
-            } else {
-                Fairness::weak(callback)
-            });
-        }
-        if self.stable() {
-            fs.push(Fairness::weak(Self::bad_or_exit))
-        }
-        fs
     }
 }

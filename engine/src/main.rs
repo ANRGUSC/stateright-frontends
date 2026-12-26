@@ -5,7 +5,11 @@ pub mod protocol;
 use protocol::*;
 use serde::Serialize;
 use serde_json::{json, Value};
-use stateright::{temporal::*, Model};
+use stateright::{
+    // Not a glob, because `Step` is the client's here and also a type there.
+    temporal::{CtlStar, Fairness, Formula, Graph, Limits, Mode, Reason, Trace, Verdict},
+    Model,
+};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,

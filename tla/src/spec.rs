@@ -13,7 +13,7 @@ use std::{
 
 use stateright::{
     temporal::{CtlStar, Fairness, Formula},
-    Model, Property,
+    Model,
 };
 use tlx_eval::{model::State as Values, Interp, InterpModel};
 use tlx_front::cfg::Config;
@@ -523,8 +523,5 @@ impl Model for Spec {
     }
     fn next_state(&self, _: &State, a: Step) -> Option<State> {
         Some(a.to)
-    }
-    fn properties(&self) -> Vec<Property<Self>> {
-        vec![Property::always("no fault", |m, s| m.fault(s).is_none())]
     }
 }

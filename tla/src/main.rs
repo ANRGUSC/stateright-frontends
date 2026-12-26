@@ -15,7 +15,7 @@ use query::Query;
 use spec::{Errors, Fault, Options, Spec, State, Step};
 use stateright::{
     temporal::{CtlStar, Fairness, Graph, Limits, Mode, PathWitness, Trace, Verdict},
-    Checker, Model,
+    BfsChecker, Property, Specification,
 };
 use std::{path::PathBuf, process::ExitCode};
 
@@ -183,7 +183,7 @@ fn run(args: &Args) -> Result<(), Failure> {
     if spec.is_temporal() || args.max_states.is_some() {
         temporal(&spec, args, &queries)
     } else {
-        safety(spec, args.workers)
+        safety(&spec, args.workers)
     }
 }
 
@@ -196,13 +196,17 @@ fn counts(generated: usize, distinct: usize) {
 }
 
 /// Invariants, action properties and deadlock need no stored graph.
-fn safety(spec: Spec, workers: usize) -> Result<(), Failure> {
-    let done = spec.checker().threads(workers).spawn_bfs().join();
+fn safety(spec: &Spec, workers: usize) -> Result<(), Failure> {
+    let sound = |s: &State| spec.fault(s).is_none();
+    let done = BfsChecker::default().threads(workers).check(
+        spec,
+        &Specification::new(&[Property::always("no fault", &sound)]),
+    );
     let Some(path) = done.discovery("no fault") else {
+        done.assert_exhaustive();
         completed(done.state_count(), done.unique_state_count());
         return Ok(());
     };
-    let spec = done.model();
     let steps = path.into_vec();
     let last = &steps.last().expect("a path has a state").0;
     let fault = spec.fault(last).expect("the last state is at fault");

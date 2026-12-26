@@ -120,6 +120,21 @@ fn linear_time_uses_fairness() {
     );
 }
 
+/// `x = "a"` has no value. The order of the operands must not hide that.
+#[test]
+fn undefined_conditions_are_errors_in_any_order() {
+    let body = format!(
+        "{COUNTER}
+Guarded == [](x < 4 \\/ <>(x = \"a\"))
+Hidden == [](<>(x = \"a\") \\/ x < 4)"
+    );
+    for name in ["Guarded", "Hidden"] {
+        let c = Case::new(&body, &format!("{SPEC}PROPERTIES {name} Returns"));
+        let error = format!("evaluation failed in Temporal property {name}");
+        c.expect(&[], 75, &[&error, "Holds: Returns"]);
+    }
+}
+
 /// Properties share the fairness values, but not those of a failed evaluation.
 #[test]
 fn every_property_reports_a_fairness_error() {

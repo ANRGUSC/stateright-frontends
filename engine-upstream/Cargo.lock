@@ -316,7 +316,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 [[package]]
 name = "stateright"
 version = "0.31.0"
-source = "git+https://github.com/stateright/stateright?rev=82a0b9433b314999f80e02574ff8bef6229533e8#82a0b9433b314999f80e02574ff8bef6229533e8"
+source = "git+https://github.com/stateright/stateright?rev=5cea78f232c199244bf50dcc12b5f1c420b49060#5cea78f232c199244bf50dcc12b5f1c420b49060"
 dependencies = [
  "ahash",
  "choice",
