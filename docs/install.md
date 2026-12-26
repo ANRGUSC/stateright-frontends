@@ -2,7 +2,7 @@
 
 Start with **one engine installation and one language package**. Both engines run locally, and the host library owns the protocol callbacks. Use the latest [GitHub release](https://github.com/ANRGUSC/stateright-frontends/releases/latest) for prebuilt engines and language packages or build a checkout.
 
-Install the library and engine bundle from the same release. Version 0.6.0 libraries use `stateright/2`, which v0.5.0 and older engines reject. The v0.6.0 engines still accept `stateright/1` clients, including the v0.5.0 libraries. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
+Install the library and engine bundle from the same release. Libraries from v0.6.0 on use `stateright/2`, which v0.5.0 and older engines reject. Newer engines still accept `stateright/1` clients. The v0.5.0 and v0.6.0 libraries are tested with the v0.7.0 engines. Rebuild local harnesses and generate fresh evidence when upgrading from an earlier version.
 
 ## Install checker executables
 
@@ -31,7 +31,7 @@ cargo install --locked --path engine-upstream
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
-The v0.6.0 bundle includes a [Stateright-TL revision newer than v0.4](https://github.com/ANRGUSC/stateright-tl/tree/745fecb263f17a43e65a6902ce5256d5dda312f0) and nested CTL* support through its `ctlstar` query. It accepts state predicates, with optional weak and strong fairness; original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
+The v0.7.0 bundle includes a [Stateright-TL revision newer than v0.4](https://github.com/ANRGUSC/stateright-tl/tree/76d1be335c93623762902beef56d3dcf3889b50d) and nested CTL* support through its `ctlstar` query. It accepts state predicates, with optional weak and strong fairness; original Stateright does not implement that query. The same bundle includes `stateright-history`. Keep all comparison executables at the same Frontends revision.
 
 ## Pick your general-purpose language
 
@@ -60,12 +60,12 @@ The sender can keep losing its packet. The witness shows that delivery can happe
 
 Keep the downloaded files in one directory and run these commands there. Each language is independent.
 
-- **Python:** `python3 -m pip install ./stateright_frontends-0.6.0-py3-none-any.whl` inside a virtual environment.
-- **JavaScript or TypeScript:** `npm install /path/to/anrgusc-stateright-0.6.0.tgz` in the consuming project.
-- **Java:** `mvn install:install-file "-Dfile=stateright-0.6.0.jar" "-DpomFile=stateright-0.6.0.pom"`, which needs both the JAR and the POM. Then declare `org.anrgusc:stateright:0.6.0` as a dependency.
-- **C:** `tar -xzf stateright-c-0.6.0.tar.gz && make -C c install PREFIX="$HOME/.local"`.
-- **C++:** `tar -xzf stateright-cpp-0.6.0.tar.gz && make -C cpp install PREFIX="$HOME/.local"`. This bundle also holds the C directory that it needs. Extract it in a directory of its own.
-- **Go:** `go get github.com/ANRGUSC/stateright-frontends/go@v0.6.0` from a consumer module. To use the source tarball instead, extract it and run `go mod edit -replace=github.com/ANRGUSC/stateright-frontends/go=/path/to/go`, then `go mod tidy`.
+- **Python:** `python3 -m pip install ./stateright_frontends-0.7.0-py3-none-any.whl` inside a virtual environment.
+- **JavaScript or TypeScript:** `npm install /path/to/anrgusc-stateright-0.7.0.tgz` in the consuming project.
+- **Java:** `mvn install:install-file "-Dfile=stateright-0.7.0.jar" "-DpomFile=stateright-0.7.0.pom"`, which needs both the JAR and the POM. Then declare `org.anrgusc:stateright:0.7.0` as a dependency.
+- **C:** `tar -xzf stateright-c-0.7.0.tar.gz && make -C c install PREFIX="$HOME/.local"`.
+- **C++:** `tar -xzf stateright-cpp-0.7.0.tar.gz && make -C cpp install PREFIX="$HOME/.local"`. This bundle also holds the C directory that it needs. Extract it in a directory of its own.
+- **Go:** `go get github.com/ANRGUSC/stateright-frontends/go@v0.7.0` from a consumer module. To use the source tarball instead, extract it and run `go mod edit -replace=github.com/ANRGUSC/stateright-frontends/go=/path/to/go`, then `go mod tidy`.
 
 On macOS the compiler does not search Homebrew's directories by default. Add `CPPFLAGS="$(pkg-config --cflags json-c)"` to the `make` commands and compile your harness with `$(pkg-config --cflags --libs json-c)`. On Windows run the C and C++ commands in the MSYS2 UCRT64 shell, with its `make` package installed.
 
