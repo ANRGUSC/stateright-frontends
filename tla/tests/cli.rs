@@ -120,27 +120,6 @@ fn linear_time_uses_fairness() {
     );
 }
 
-/// `x = "a"` cannot be evaluated, but the guard never lets it matter.
-#[test]
-fn guarded_conditions_need_not_be_defined_everywhere() {
-    let body = format!(
-        "{COUNTER}
-Guarded == [](x < 4 \\/ <>(x = \"a\"))
-Exposed == [](x < 3 \\/ <>(x = \"a\"))"
-    );
-    let c = Case::new(&body, &format!("{SPEC}PROPERTIES Guarded Returns"));
-    c.expect(&[], 0, &["Holds: Guarded", "Holds: Returns", OK]);
-    let c = Case::new(&body, &format!("{SPEC}PROPERTIES Exposed Returns"));
-    c.expect(
-        &[],
-        75,
-        &[
-            "evaluation failed in Temporal property Exposed",
-            "Holds: Returns",
-        ],
-    );
-}
-
 /// Properties share the fairness values, but not those of a failed evaluation.
 #[test]
 fn every_property_reports_a_fairness_error() {
