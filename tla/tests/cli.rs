@@ -120,25 +120,19 @@ fn linear_time_uses_fairness() {
     );
 }
 
-/// `x = "a"` cannot be evaluated, but the guard never lets it matter.
+/// `x = "a"` has no value. The order of the operands must not hide that.
 #[test]
-fn guarded_conditions_need_not_be_defined_everywhere() {
+fn undefined_conditions_are_errors_in_any_order() {
     let body = format!(
         "{COUNTER}
 Guarded == [](x < 4 \\/ <>(x = \"a\"))
-Exposed == [](x < 3 \\/ <>(x = \"a\"))"
+Hidden == [](<>(x = \"a\") \\/ x < 4)"
     );
-    let c = Case::new(&body, &format!("{SPEC}PROPERTIES Guarded Returns"));
-    c.expect(&[], 0, &["Holds: Guarded", "Holds: Returns", OK]);
-    let c = Case::new(&body, &format!("{SPEC}PROPERTIES Exposed Returns"));
-    c.expect(
-        &[],
-        75,
-        &[
-            "evaluation failed in Temporal property Exposed",
-            "Holds: Returns",
-        ],
-    );
+    for name in ["Guarded", "Hidden"] {
+        let c = Case::new(&body, &format!("{SPEC}PROPERTIES {name} Returns"));
+        let error = format!("evaluation failed in Temporal property {name}");
+        c.expect(&[], 75, &[&error, "Holds: Returns"]);
+    }
 }
 
 /// Properties share the fairness values, but not those of a failed evaluation.

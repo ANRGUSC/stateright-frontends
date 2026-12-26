@@ -362,13 +362,8 @@ fn temporal(spec: &Spec, args: &Args, queries: &[(&String, Query)]) -> Result<()
     // Evaluate the fairness conditions once for all properties.
     let mut assuming = g.assuming(&fairness);
     for (name, f) in spec.properties(&errors) {
-        let mut verdict = assuming.check(&f);
+        let verdict = assuming.check(&f);
         if errors.pending() {
-            // The checker evaluates every condition in every state first. The
-            // older search evaluates only what it needs, so a condition that is
-            // undefined where another one guards it does not fail there.
-            errors.take();
-            verdict = g.check_parallel(&f, &fairness, 2);
             // Do not reuse values from a failed evaluation. The next property
             // then meets the same error and reports it too.
             assuming = g.assuming(&fairness);
