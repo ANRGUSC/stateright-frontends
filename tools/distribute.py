@@ -1,19 +1,13 @@
 """Build a self-contained engine archive and verify it with every host runtime."""
 
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
-import os, platform, subprocess, shutil, sys, tempfile
+from zipfile import ZipFile
+import os, subprocess, sys, tempfile
 
-from notices import write_notices
+from bundle import SUFFIX as suffix, bundle
 
 root = Path.cwd()
-stage = root / "bin" / "stage"
-stage.mkdir(exist_ok=True, parents=True)
-Path("dist").mkdir(exist_ok=True)
-suffix = ".exe" if os.name == "nt" else ""
-for name in ["stateright-engine", "stateright-upstream", "stateright-both", "stateright-history"]:
-    package = "engine-upstream" if name == "stateright-upstream" else "engine"
-    shutil.copy2(root / package / "target" / "release" / (name + suffix), stage)
+stage, archive = bundle(root)
 os.environ["PATH"] = str(stage) + os.pathsep + os.environ["PATH"]
 cp = os.pathsep.join(
     [
@@ -50,19 +44,6 @@ for cmd in [[str(root / "bin" / (f + suffix))] for f in ["lab", "lab-c", "lab-cp
         print(cmd[0], line.strip())
         if ("safe=" + ("Verified" if bug == "0" else "Violated")) not in line:
             raise ValueError(line)
-arch = {"amd64": "x86_64", "aarch64": "arm64"}.get(
-    platform.machine().lower(), platform.machine().lower()
-)
-system = {"Darwin": "macos"}.get(platform.system(), platform.system().lower())
-archive = Path(f"dist/stateright-{system}-{arch}.zip")
-with ZipFile(archive, "w", ZIP_DEFLATED) as out:
-    for f in sorted(stage.glob("stateright-*")):
-        out.write(f, f.name)
-    for d in ["engine", "engine-upstream"]:
-        out.write(d + "/Cargo.lock", d + "/Cargo.lock")
-    out.write("README.md")
-    out.write("LICENSE")
-    write_notices(out)
 
 # Exercise the same bytes users extract from the ZIP, not a source-tree fallback.
 with tempfile.TemporaryDirectory() as directory:

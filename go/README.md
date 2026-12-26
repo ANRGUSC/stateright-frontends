@@ -7,7 +7,7 @@ Write distributed models, failure scenarios and properties entirely in Go. This 
 Install the [Rust executable](../README.md#start-with-one-library) you want to use. From an existing Go module, fetch the library.
 
 ```sh
-go get github.com/ANRGUSC/stateright-frontends/go@v0.3.0
+go get github.com/ANRGUSC/stateright-frontends/go@v0.6.0
 ```
 
 For a local checkout, add `go mod edit -replace github.com/ANRGUSC/stateright-frontends/go=/absolute/path/to/stateright-frontends/go`, import the package as `sr` and run `go mod tidy`. Only the Raft example uses etcd dependencies.
