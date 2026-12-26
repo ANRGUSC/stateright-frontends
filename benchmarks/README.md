@@ -1,13 +1,24 @@
 # Time and memory
 
-[linux.csv](linux.csv) contains a local reference run with 500 packets, 1,001 reachable states, 1,501 completed edges and three fresh processes per combination. The host was an x86-64 Debian 13 sandbox reporting an AMD EPYC 9V74. Toolchains were Rust 1.90 (release profile), Go 1.24.6, GCC/G++ 14.2 with -O2, OpenJDK 21, Python 3.12 and Node 24. The hosted CI run uploads its own CSV with two repetitions.
+[linux.csv](linux.csv) contains a local reference run with 5,000 packets, 10,001 reachable states, 15,001 completed edges and three fresh processes per combination. [channel-v0.6.0.csv](results/channel-v0.6.0.csv) has the same workload on the engines of v0.6.0, measured on the same machine just before. The host was a virtual machine with four cores, Ubuntu 24.04, Rust 1.90 (release profile), Go 1.27.5, GCC/G++ 13.3 with -O2, OpenJDK 21, Python 3.13 and Node 22. The hosted CI run uploads its own CSV with two repetitions.
+
+| Client, Stateright-TL | v0.6.0 engine | Current engine | Peak, v0.6.0 | Peak, current |
+|---|---:|---:|---:|---:|
+| Go | 1,380 ms | 52 ms | 70 MiB | 16 MiB |
+| C | 1,793 ms | 46 ms | 75 MiB | 12 MiB |
+| C++ | 1,921 ms | 58 ms | 72 MiB | 14 MiB |
+| Java | 992 ms | 275 ms | 250 MiB | 71 MiB |
+| Python | 1,896 ms | 131 ms | 81 MiB | 24 MiB |
+| JavaScript | 2,064 ms | 128 ms | 122 MiB | 67 MiB |
+
+Times with original Stateright changed by at most 17%, within the spread of so few runs.
 
 To change the workload on Linux with procfs, run the following from the root.
 
 ```sh
 make examples
 export PATH="$PWD/engine/target/release:$PWD/engine-upstream/target/release:$PATH"
-python3 benchmarks/run.py --packets 500 --repeat 5 > results.csv
+python3 benchmarks/run.py --packets 5000 --repeat 5 > results.csv
 ```
 
 Each trial starts a new client, which launches one Rust executable, evaluates [the 13 channel queries](../tests/README.md) with Terminal completion, replays returned traces and exits. A wrong verdict, incomplete run, missing child observation or nonzero exit invalidates the trial. Build and package installation time are excluded.
@@ -62,6 +73,6 @@ With original Stateright and a busy core, blocks are 6 to 12 times as fast.
 | Two-phase commit, 8,832 states | Go | 0.38 s | 0.04 s | 8.9x |
 | | Python | 0.77 s | 0.16 s | 4.9x |
 
-The larger model spends most of its remaining time in the client and in the checker's LTL product. On the 1,001-state channel workload above, startup dominates and blocks are 1.0 to 1.6 times as fast. The Rattle adapter starts one process per state, so blocks do not help it. A stand-in worker took 2.4 to 2.6 seconds for 1,001 states with both.
+The larger model spends most of its remaining time in the client and in the checker's LTL product. On the channel workload with 1,001 states, startup dominates and blocks are 1.0 to 1.6 times as fast. The Rattle adapter starts one process per state, so blocks do not help it. A stand-in worker took 2.4 to 2.6 seconds for 1,001 states with both.
 
 The host was a virtual machine with two cores, Ubuntu 24.04, Rust 1.97, Go 1.27.5, GCC 13, OpenJDK 21, Python 3.13 and Node 22.

@@ -1,0 +1,13 @@
+language,backend,states,edges,runs,median_ms,max_sampled_tree_rss_KiB
+go,stateright,10001,15001,3,1122.1,43300
+go,stateright-tl,10001,15001,3,1380.0,71948
+c,stateright,10001,15001,3,1433.07,41412
+c,stateright-tl,10001,15001,3,1793.22,76904
+cpp,stateright,10001,15001,3,1512.6,43120
+cpp,stateright-tl,10001,15001,3,1921.28,73816
+java,stateright,10001,15001,3,1005.1,179252
+java,stateright-tl,10001,15001,3,992.43,255780
+python,stateright,10001,15001,3,1558.2,51124
+python,stateright-tl,10001,15001,3,1896.49,82736
+javascript,stateright,10001,15001,3,1530.93,95168
+javascript,stateright-tl,10001,15001,3,2064.48,125260

@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-- Update the engine to the current [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/76d1be335c93623762902beef56d3dcf3889b50d). Serial LTL and fairness checks now run its [checker proved correct in Lean](https://github.com/ANRGUSC/stateright-tl/blob/76d1be335c93623762902beef56d3dcf3889b50d/docs/temporal/verified.md). The proof covers the decision on the explored graph, not your model, the client, the wire protocol or this adapter. CTL* and the other queries are outside it.
+- Update the engine to the current [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/76d1be335c93623762902beef56d3dcf3889b50d). Serial LTL and fairness checks now run its [checker proved correct in Lean](https://github.com/ANRGUSC/stateright-tl/blob/76d1be335c93623762902beef56d3dcf3889b50d/docs/temporal/verified.md). The proof covers the decision on the explored graph. It does not cover your model, the client, the wire protocol, this adapter, or how Stateright-TL explores and tabulates the graph. CTL* and the other queries are outside it.
 - Update the comparison engine to original Stateright [5cea78f](https://github.com/stateright/stateright/tree/5cea78f232c199244bf50dcc12b5f1c420b49060), the revision that Stateright-TL includes. It now accepts any number of fairness classes per query instead of 16.
-- The protocol, the libraries and saved evidence are unchanged. A counterexample can take a different path than before.
+- Check temporal properties much faster with Stateright-TL. The [13-query channel workload](benchmarks/README.md) with 10,001 states takes 0.05 seconds in Go instead of 1.4, with a quarter of the memory. Other models gain less when most of the time goes into the client.
+- The protocol, the libraries and saved evidence are unchanged. A counterexample can take a different path, and product limits can stop a query at a different point.
+- The TLA+ frontend now evaluates every condition of a temporal property in every state. A condition that is undefined in some reachable state is an evaluation error, wherever it stands in the formula. Before, some orders of the operands hid it.
 
 ## 0.6.0
 
