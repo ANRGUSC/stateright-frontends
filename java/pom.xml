@@ -3,7 +3,7 @@
  <modelVersion>4.0.0</modelVersion>
  <groupId>org.anrgusc</groupId>
  <artifactId>stateright</artifactId>
- <version>0.6.0</version>
+ <version>0.7.0</version>
  <licenses><license>
   <name>BSD-3-Clause</name>
   <url>https://github.com/ANRGUSC/stateright-frontends/blob/main/LICENSE</url>
@@ -11,6 +11,8 @@
  <properties>
   <maven.compiler.release>17</maven.compiler.release>
   <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  <!-- A constant entry date in the JAR makes equal sources give equal bytes. -->
+  <project.build.outputTimestamp>1980-01-01T00:00:02Z</project.build.outputTimestamp>
  </properties>
  <dependencies>
   <dependency>

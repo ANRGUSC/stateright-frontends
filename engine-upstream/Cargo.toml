@@ -1,6 +1,6 @@
 [package]
 name = "stateright-upstream"
-version = "0.6.0"
+version = "0.7.0"
 license = "BSD-3-Clause"
 edition = "2021"
 publish = false
@@ -8,4 +8,4 @@ publish = false
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-stateright = { git = "https://github.com/stateright/stateright", rev = "82a0b9433b314999f80e02574ff8bef6229533e8" }
+stateright = { git = "https://github.com/stateright/stateright", rev = "5cea78f232c199244bf50dcc12b5f1c420b49060" }

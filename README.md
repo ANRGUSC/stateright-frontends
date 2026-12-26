@@ -2,7 +2,7 @@
 
 [![Frontend verification](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml) [![Rattle conformance](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml)
 
-Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/745fecb263f17a43e65a6902ce5256d5dda312f0) for exploration and verification. Both return concrete, replayable paths and cycles.
+Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/5cea78f232c199244bf50dcc12b5f1c420b49060) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/76d1be335c93623762902beef56d3dcf3889b50d) for exploration and verification. Both return concrete, replayable paths and cycles.
 
 **General-purpose languages:** [Go](https://anrgusc.github.io/stateright-frontends/go.html) · [C](https://anrgusc.github.io/stateright-frontends/c.html) · [C++](https://anrgusc.github.io/stateright-frontends/cpp.html) · [Java](https://anrgusc.github.io/stateright-frontends/java.html) · [Python](https://anrgusc.github.io/stateright-frontends/python.html) · [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html). Follow eight runnable lessons in any of the six general-purpose client libraries.
 
@@ -196,7 +196,7 @@ SR_REPLAY=commit.json python3 python/lab.py commit both 1
 | Nested CTL and CTL* through the ctlstar query, state predicates only | Inconclusive | Yes, with optional fairness over real transitions |
 | F p, G p, GF p, FG p, G(p → F q) for Boolean state predicates | Yes | Yes |
 | General LTL including X, U, W, R and transition atoms | Inconclusive outside the supported fragment | Yes |
-| Weak and strong fairness on classes of real transitions | Up to 16 classes per LTL query | Yes |
+| Weak and strong fairness on classes of real transitions | Yes, on the LTL forms above | Yes |
 | State, completed-edge and depth bounds | Yes | Yes |
 | LTL and CTL* product node and edge bounds | No product is built | Yes |
 

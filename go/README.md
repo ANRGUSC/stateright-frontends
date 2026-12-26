@@ -1,13 +1,13 @@
 # Stateright for Go
 
-Write distributed models, failure scenarios and properties entirely in Go. This module runs the same Go code against [upstream Stateright](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/4542ae35e7bb785c661d6b23a88b645dae63da11). Both return concrete Go traces for replay. The upstream binary builds independently of the fork.
+Write distributed models, failure scenarios and properties entirely in Go. This module runs the same Go code against [upstream Stateright](https://github.com/stateright/stateright/tree/5cea78f232c199244bf50dcc12b5f1c420b49060) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/76d1be335c93623762902beef56d3dcf3889b50d). Both return concrete Go traces for replay. The upstream binary builds independently of the fork.
 
 ## Install in a Go module
 
 Install the [Rust executable](../README.md#start-with-one-library) you want to use. From an existing Go module, fetch the library.
 
 ```sh
-go get github.com/ANRGUSC/stateright-frontends/go@v0.3.0
+go get github.com/ANRGUSC/stateright-frontends/go@v0.7.0
 ```
 
 For a local checkout, add `go mod edit -replace github.com/ANRGUSC/stateright-frontends/go=/absolute/path/to/stateright-frontends/go`, import the package as `sr` and run `go mod tidy`. Only the Raft example uses etcd dependencies.

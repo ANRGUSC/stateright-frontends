@@ -31,6 +31,27 @@ class Checks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     model.replay(bad)
 
+    def test_many_fairness_classes(self):
+        # From the center, every spoke is reached only if its own class is fair.
+        spokes = range(1, 21)
+        model = sr.Model(
+            [0], lambda s: [("back", 0)] if s else [(f"to {i}", i) for i in spokes]
+        )
+        classes = [
+            sr.strong(sr.step(f"to {i}", lambda _s, a, _t, i=i: a == f"to {i}"))
+            for i in spokes
+        ]
+        last = sr.atom("last", lambda s: s == 20).eventually()
+        for b in sr.ENGINES:
+            r = model.check(
+                sr.ltl("all", last, *classes),
+                sr.ltl("all but the last", last, *classes[:-1]),
+                backend=b,
+            )
+            self.assertEqual(
+                [x.verdict for x in r.results], ["Verified", "Violated"], b
+            )
+
     def test_failures(self):
         prop = sr.invariant("ok", lambda s: True)
 

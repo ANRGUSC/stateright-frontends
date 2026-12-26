@@ -1,6 +1,6 @@
 # Go models on upstream Stateright
 
-The [upstream adapter](src/model.rs) implements `stateright::Model` against the unmodified [master revision 82a0b94](https://github.com/stateright/stateright/tree/82a0b9433b314999f80e02574ff8bef6229533e8). The Git revision matters because the crate's version field alone does not identify these APIs. This binary uses its own Cargo manifest and lockfile. Only the [wire definitions](../common/protocol.rs) are shared with the other adapter.
+The [upstream adapter](src/model.rs) implements `stateright::Model` against the unmodified [master revision 5cea78f](https://github.com/stateright/stateright/tree/5cea78f232c199244bf50dcc12b5f1c420b49060). The Git revision matters because the crate's version field alone does not identify these APIs. This binary uses its own Cargo manifest and lockfile. Only the [wire definitions](../common/protocol.rs) are shared with the other adapter.
 
 From the checkout root, run `make demo-upstream` to see the Raft example. Inspect the exact dependency with `cargo tree --locked --manifest-path engine-upstream/Cargo.toml --depth 1`. The Go package needs no Rust bindings, and the upstream repository needs no changes.
 
@@ -24,8 +24,8 @@ Here `p` and `q` are state atoms or Boolean combinations of them. Temporal expre
 ## What the adapter does
 
 - Go interns states and supplies predicates on the source state and real transitions. The adapter collects reachable rows once, in discovery order, before starting upstream's BFS and liveness threads. The threads can then access immutable data concurrently.
-- Each native action contains a source ID and outgoing slot. This preserves parallel transitions and lets an action-only upstream callback look up a Go predicate on the source, action and target. Synthetic stutters have no action labels and satisfy no user fairness class.
-- Each supported query runs a separate native checker over the same cached graph. This isolates fairness assumptions between queries. Upstream takes function pointers, so the adapter supplies 16 indexed callbacks for independently selected classes. Exceeding that number returns `Inconclusive`.
+- Each native action contains a source ID and outgoing slot. This preserves parallel transitions and lets an action-only upstream predicate look up a Go predicate on the source, action and target. Synthetic stutters have no action labels and satisfy no user fairness class.
+- Each supported query runs a separate native checker over the same cached graph. This isolates fairness assumptions between queries. Each check passes its property and fairness classes in a `Specification`, whose predicates capture the query. The number of classes has no fixed limit.
 - The state, edge and depth limits apply to the cached graph. Upstream does not construct an LTL product, so product limits only apply to Stateright-TL. A true invariant keeps BFS running through the entire graph. A mismatch between the native unique-state count and the expected number of Go IDs, including any helper, yields `Inconclusive`.
 - Native `Path::loop_start` separates the finite prefix from the repeating cycle. The bridge asks Go to reproduce each distinct trace row and checks equality before returning it. An upstream `always_reachable` failure has a finite path ending in a state from which the goal is unreachable. Replay checks that path. Establishing unreachability still requires the checker.
 
@@ -45,4 +45,4 @@ In the overlap scenario, stop node 2 and restart it on the newer version. Stop n
 
 ## Integration questions for maintainers
 
-Would a small external example of a foreign-language `Model` be useful alongside the Rust examples? Two API details influence the design. A callback that could capture a class ID would remove the fixed array of fairness functions. A way to scope fairness by property would allow a single native checker run to cover more queries. The current bridge handles both constraints without patching Stateright.
+Would a small external example of a foreign-language `Model` be useful alongside the Rust examples? A way to scope fairness by property would allow a single native checker run to cover more queries. The current bridge runs one check per query without patching Stateright.

@@ -39,6 +39,8 @@ jobs:
         run: make react
       - name: Exhaustive comparisons, randomized oracle, malformed inputs and TLC
         run: make exhaustive randomized faults tlc
+      - name: Run the clients of earlier releases with these engines
+        run: bash tests/compat.sh v0.6.0 v0.5.0
       - name: Smoke test independent installations
         run: |
           mvn --batch-mode -f java/pom.xml install
@@ -46,7 +48,8 @@ jobs:
       - name: Benchmark all language and backend pairs
         run: |
           export PATH="$PWD/engine/target/release:$PWD/engine-upstream/target/release:$PATH"
-          python3 benchmarks/run.py --repeat 2 > measurements.csv
+          # With fewer packets the engine can exit before its memory is sampled.
+          python3 benchmarks/run.py --repeat 2 --packets 5000 > measurements.csv
           cat measurements.csv
       - uses: actions/upload-artifact@v6
         with:
@@ -73,8 +76,101 @@ jobs:
   native:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     uses: ./.github/workflows/platforms.yml
-  release:
+  install:
+    # Skipped together with native. The packages must work before they are released.
     needs: [check, native]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # No caches: everything a new user downloads is downloaded here.
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24.6'
+          cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: bash tools/ubuntu-deps.sh libjson-c-dev
+      - if: runner.os == 'macOS'
+        run: brew list json-c || brew install json-c
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-json-c mingw-w64-ucrt-x86_64-pkgconf
+      - uses: actions/download-artifact@v7
+        with:
+          name: libraries
+          path: packages
+      - uses: actions/download-artifact@v7
+        with:
+          name: engines-${{ matrix.os }}
+          path: packages
+      - if: runner.os != 'Windows'
+        name: Install the packages and check all six languages
+        run: python tests/packages.py packages --commit "$GITHUB_SHA"
+      - if: runner.os == 'Windows'
+        name: Install the packages and check all six languages on Windows
+        shell: msys2 {0}
+        run: python tests/packages.py packages --commit "$GITHUB_SHA"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: install-evidence-${{ matrix.os }}
+          path: install-evidence.json
+          if-no-files-found: error
+  reproducible:
+    needs: [check, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          name: libraries
+          path: packages
+      - uses: actions/download-artifact@v7
+        with:
+          name: engines-ubuntu-24.04
+          path: packages
+      - name: Rebuild on another machine and compare every byte
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup default 1.90.0
+          python3 -m pip install -r docs/requirements.txt
+          bash tests/reproduce.sh packages
+  release:
+    needs: [check, native, install]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
     runs-on: ubuntu-24.04
     permissions:

@@ -1,9 +1,11 @@
 include!("../../common/tree.rs");
-use stateright::Checker;
+use stateright::{Property, Specification, Verdict};
 fn main() {
     let n = size();
-    let c = Tree(n).checker().threads(1).spawn_bfs().join();
-    assert_eq!(c.unique_state_count(), n);
-    assert!(c.discovery("safe").is_none());
+    let safe = |s: &usize| *s < n;
+    let tree = Tree(n);
+    let report = tree.check(&Specification::new(&[Property::always("safe", &safe)]));
+    assert_eq!(report.unique_state_count(), n);
+    assert_eq!(report.verdict("safe"), Verdict::Satisfied);
     println!("{n} Verified");
 }
