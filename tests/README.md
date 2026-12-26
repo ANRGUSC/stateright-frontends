@@ -30,7 +30,7 @@ The suite runs N=1 unrestricted and N=4 with limits 9 and 8. At 8, exploration m
 
 ## Release packages
 
-[packages.py](packages.py) checks the files that a release publishes, not the checkout. Put the engine ZIP for your system and the language packages in one directory, for example with `gh release download v0.6.0 --dir packages`, and run `python3 tests/packages.py packages`. It needs the toolchains of all six languages, `make`, json-c and pkg-config.
+[packages.py](packages.py) checks the files that a release publishes, not the checkout. Put the engine ZIP for your system and the language packages in one directory, for example with `gh release download v0.7.0 --dir packages`, and run `python3 tests/packages.py packages`. It needs the toolchains of all six languages, `make`, json-c and pkg-config.
 
 The script works in a temporary directory with a new home directory and an environment that names no path in the checkout. It checks `SHA256SUMS` if present and that the C, C++ and Go tarballs record the same commit. It then installs each package as the [installation guide](../docs/install.md) describes and runs the channel contract above with the executables from the ZIP. That gives 936 verdicts per system. A missing package, language or verdict is a failure, and so is a client that answers without an engine. The Python, npm and Java packages contain no example, so their channel programs come from the checkout, as do the expected answers.
 
