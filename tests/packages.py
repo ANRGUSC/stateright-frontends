@@ -116,6 +116,10 @@ class Machine:
     def install_engines(self):
         with ZipFile(self.dist / zip_name()) as bundle:
             bundle.extractall(self.engines)
+            # Python drops the modes that unzip restores.
+            modes = {x.filename: x.external_attr >> 16 for x in bundle.infolist()}
+        plain = [n for n in ENGINES if not SUFFIX and modes[n] & 0o111 != 0o111]
+        require(not plain, f"Not marked as executable in the ZIP: {plain}")
         for name in ENGINES:
             path = self.engines / (name + SUFFIX)
             path.chmod(0o755)
@@ -134,10 +138,13 @@ class Machine:
             *([f"CPPFLAGS={' '.join(compile_flags)}"] if MAC else []),
             cwd=bundle,
         )
-        program = self.base / f"channel-{language}{SUFFIX}"
+        # Beside its source, the program would find the header without an install.
+        user = self.directory(f"{language}-user")
+        shutil.copy(bundle / language / source, user)
+        program = user / f"channel{SUFFIX}"
         self.run(
             *(compiler, f"-std={standard}", f"-I{prefix / 'include'}", *compile_flags),
-            *(bundle / language / source, f"-L{prefix / 'lib'}", "-lstateright"),
+            *(user / source, f"-L{prefix / 'lib'}", "-lstateright"),
             *(config("--libs") or ["-ljson-c"]),
             *("-o", program),
         )
@@ -251,8 +258,22 @@ def check_files(dist, version, commit):
     return hashes, sums.exists(), built
 
 
+def check_without_engines(machine, command):
+    """A client that answers without an engine would make every verdict worthless."""
+    env = dict(machine.env)
+    machine.env["PATH"] = os.pathsep.join(env["PATH"].split(os.pathsep)[1:])
+    try:
+        machine.run(*command, BACKENDS[0], MODES[0], *CASES[0], timeout=60)
+    except RuntimeError:
+        return
+    finally:
+        machine.env = env
+    raise RuntimeError("The client answers without an engine")
+
+
 def check_language(machine, language):
     command, results = getattr(machine, language)(), []
+    check_without_engines(machine, command)
     for backend in BACKENDS:
         for mode in MODES:
             for packets, limit in CASES:
@@ -306,6 +327,7 @@ def toolchains(machine):
 
 
 def main():
+    require(__debug__, "The expected answers are assertions. Run without -O.")
     parser = argparse.ArgumentParser()
     parser.add_argument("dist", type=Path)
     parser.add_argument(

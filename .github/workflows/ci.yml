@@ -39,6 +39,8 @@ jobs:
         run: make react
       - name: Exhaustive comparisons, randomized oracle, malformed inputs and TLC
         run: make exhaustive randomized faults tlc
+      - name: Run the clients of earlier releases with these engines
+        run: bash tests/compat.sh v0.6.0 v0.5.0
       - name: Smoke test independent installations
         run: |
           mvn --batch-mode -f java/pom.xml install

@@ -32,11 +32,13 @@ The suite runs N=1 unrestricted and N=4 with limits 9 and 8. At 8, exploration m
 
 [packages.py](packages.py) checks the files that a release publishes, not the checkout. Put the engine ZIP for your system and the language packages in one directory, for example with `gh release download v0.6.0 --dir packages`, and run `python3 tests/packages.py packages`. It needs the toolchains of all six languages, `make`, json-c and pkg-config.
 
-The script works in a temporary directory with a new home directory and an environment that names no path in the checkout. It checks `SHA256SUMS` if present and that the C, C++ and Go tarballs record the same commit. It then installs each package as the [installation guide](../docs/install.md) describes and runs the channel contract above with the executables from the ZIP. That gives 936 verdicts per system. A missing package, language or verdict is a failure. The Python, npm and Java packages contain no example, so their channel programs come from the checkout, as do the expected answers.
+The script works in a temporary directory with a new home directory and an environment that names no path in the checkout. It checks `SHA256SUMS` if present and that the C, C++ and Go tarballs record the same commit. It then installs each package as the [installation guide](../docs/install.md) describes and runs the channel contract above with the executables from the ZIP. That gives 936 verdicts per system. A missing package, language or verdict is a failure, and so is a client that answers without an engine. The Python, npm and Java packages contain no example, so their channel programs come from the checkout, as do the expected answers.
 
 `install-evidence.json` records the commit, system, toolchain versions, SHA-256 of every package and executable, and each verdict. CI runs the script on Linux, macOS and Windows with the packages of the same run, and a release waits for all three.
 
-[reproduce.sh](reproduce.sh) rebuilds everything from a fresh clone in another directory and requires the same bytes as the given files. CI does this on Linux, on a second machine. The result holds for the same toolchains and Cargo home directory. The Python build uses the newest setuptools, which writes its version into the wheel, so a later rebuild of the wheel can differ. Rebuilds on macOS and Windows are not checked.
+[compat.sh](compat.sh) runs the conformance and lesson suites of v0.6.0 and v0.5.0, with their own six clients, against the current engines. The v0.5.0 clients speak `stateright/1`.
+
+[reproduce.sh](reproduce.sh) rebuilds everything from a fresh clone in another directory and requires the same bytes as the given files. CI does this on Linux, on a second machine. The result holds for the same toolchains, Cargo home directory and umask. A release does not wait for this check. The Python build uses the newest setuptools, which writes its version into the wheel, so a later rebuild of the wheel can differ. Rebuilds on macOS and Windows are not checked.
 
 ## Rattle conformance
 
