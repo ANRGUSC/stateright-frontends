@@ -1,6 +1,6 @@
 # Check bounded client histories
 
-Use `tools/histories.py` when a client-visible result depends on how several operations overlap. Supply a complete `sr-evidence/1` recording from `stateright-both` or a Property Scout `scout/1` graph. The exporter walks real actions and translates their labels to client events. It preserves different paths that arrive at the same state.
+Use `tools/histories.py` when a client-visible result depends on how several operations overlap. Supply a complete `sr-evidence/1` recording from `stateright-both`, `stateright-engine`, or `stateright-upstream`, or a Property Scout `scout/1` graph. The exporter walks real actions and translates their labels to client events. It preserves different paths that arrive at the same state.
 
 ## A stale read after an acknowledged write
 

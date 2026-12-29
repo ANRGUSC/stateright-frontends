@@ -6,9 +6,9 @@ mod protocol;
 use protocol::{receive as from_client, send as to_client, *};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::io::{self, BufRead, BufReader, Write};
+use std::env;
+use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
-use std::{env, fs};
 struct Worker(Child);
 impl Drop for Worker {
     fn drop(&mut self) {
@@ -88,6 +88,8 @@ fn run(
         } else {
             binary.into()
         })
+        .env_remove("SR_RECORD")
+        .env_remove("SR_REPLAY")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?,
@@ -126,40 +128,6 @@ fn run(
         }
     }
 }
-/// Evidence stores plain rows, so it does not depend on how they arrived.
-fn evidence_rows(client: &Client) -> Vec<Value> {
-    (0..client.rows.count())
-        .map(|id| {
-            let actions: Vec<Value> = client
-                .rows
-                .steps(id)
-                .iter()
-                .map(|s| {
-                    let kind = &client.kinds.actions[s.kind as usize];
-                    json!({"name":kind.name,"to":s.to,"truth":kind.truth})
-                })
-                .collect();
-            json!({"truth":client.kinds.states[client.rows.sources[id] as usize],"actions":actions})
-        })
-        .collect()
-}
-/// A search stopped by a limit may have read a few rows past its last state,
-/// and how many depends on the block size. Compare the rows both runs have.
-fn same_rows(old: &[Value], new: &[Value], complete: bool) -> bool {
-    let shared = if complete {
-        old.len().max(new.len())
-    } else {
-        old.len().min(new.len())
-    };
-    shared > 0
-        && old
-            .get(..shared)
-            .is_some_and(|old| Some(old) == new.get(..shared))
-}
-fn evidence(mut message: Value) -> Value {
-    message["version"] = json!(SINGLE);
-    message
-}
 fn main() -> Result<()> {
     let request: Value = from_client()?;
     let version = request["version"].as_str().unwrap_or_default().to_owned();
@@ -169,13 +137,7 @@ fn main() -> Result<()> {
         return Err("expected stateright/1 or stateright/2".into());
     }
     let mut client = Client::new(&version, &nodes, &initial, None)?;
-    let replay = env::var_os("SR_REPLAY")
-        .map(|path| -> Result<Value> {
-            Ok(serde_json::from_reader(BufReader::new(fs::File::open(
-                path,
-            )?))?)
-        })
-        .transpose()?;
+    let replay = load_replay()?;
     let tl = run(
         "stateright-engine",
         "stateright-tl",
@@ -225,41 +187,12 @@ fn main() -> Result<()> {
             ));
         }
     }
-    let request = evidence(request);
-    let complete = tl.get("complete").is_some() || up.get("complete").is_some();
-    if let Some(old) = replay {
-        if old["format"] != "sr-evidence/1"
-            || old["request"] != request
-            || !old["rows"]
-                .as_array()
-                .is_some_and(|rows| same_rows(rows, &evidence_rows(&client), complete))
-        {
-            return Err("recorded model, formula, or successor table changed".into());
-        }
-        for (k, new) in [("tl", &tl), ("upstream", &up)] {
-            let before = old[k]["results"]
-                .as_array()
-                .ok_or("missing saved verdicts")?;
-            if before.len() != new["results"].as_array().unwrap().len()
-                || before
-                    .iter()
-                    .enumerate()
-                    .any(|(i, r)| r["verdict"] != new["results"][i]["verdict"])
-            {
-                mismatch.push(format!("{k} changed since recording"))
-            }
-        }
-    }
-    if let Some(path) = env::var_os("SR_RECORD") {
-        let mut writer = io::BufWriter::new(fs::File::create_new(path)?);
-        serde_json::to_writer(
-            &mut writer,
-            &json!({"format":"sr-evidence/1","request":request,"rows":evidence_rows(&client),"tl":evidence(tl),"upstream":evidence(up),"differences":mismatch}),
-        )?;
-        writer.flush()?;
-    }
-    if !mismatch.is_empty() {
-        return Err(mismatch.join(", ").into());
-    }
+    check_and_record(
+        request,
+        &client,
+        &[("tl", &tl), ("upstream", &up)],
+        replay,
+        mismatch,
+    )?;
     to_client(merged)
 }

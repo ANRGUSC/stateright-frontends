@@ -177,7 +177,7 @@ All six general-purpose clients (and the Python client used by the Rattle adapte
 | JavaScript and TypeScript | `{backend: "stateright-tl"}` | `{backend: "stateright"}` | `{backend: "both"}` |
 | Rattle | Python `model.check(..., backend="stateright-tl")` | `backend="stateright"` | `backend="both"` through the Python API |
 
-Install all three executables for comparison. A disagreement between decisive verdicts, different graph statistics or a changed successor row fails the run. A query unsupported by one backend yields Inconclusive with both answers. The dual report uses TL traces for agreed results. The separate reports are available by recording a comparison.
+Install all three executables for comparison. A disagreement between decisive verdicts, different graph statistics or a changed successor row fails the run. A query unsupported by one backend yields Inconclusive with both answers. The dual report uses TL traces for agreed results. The separate reports are available by recording a comparison; `SR_RECORD` and `SR_REPLAY` also work with a single engine (`stateright-tl` or `stateright`), which is useful for TL-only CTL\* and general LTL runs.
 
 ```sh
 python3 python/lab.py delivery stateright-tl 0

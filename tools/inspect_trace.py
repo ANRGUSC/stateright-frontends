@@ -5,16 +5,28 @@ from pathlib import Path
 from evidence import replay, require
 
 
+BACKENDS = [("tl", "stateright-tl"), ("upstream", "stateright")]
+
+
+def present_backends(d):
+    present = [(k, name) for k, name in BACKENDS if d.get(k) is not None]
+    require(present, "missing checker report")
+    return present
+
+
 def validate(d):
     require(d.get("format") == "sr-evidence/1", "unknown evidence version")
     q = d["request"]
     rows = d["rows"]
     require(q["mode"] in ("Terminal", "Tlc"), "invalid mode")
     require(not d["differences"], "checker discrepancy")
-    for backend, name in [("tl", "stateright-tl"), ("upstream", "stateright")]:
+    present = present_backends(d)
+    for backend, name in present:
         rep = d[backend]
+        require(isinstance(rep, dict), "wrong checker")
         require(
-            rep["backend"] == name and rep["version"] == "stateright/1", "wrong checker"
+            rep.get("backend") == name and rep.get("version") == "stateright/1",
+            "wrong checker",
         )
         require("complete" in rep, "incomplete graph")
         seen = set(q["initial"])
@@ -54,18 +66,20 @@ def validate(d):
             )
             require(("trace" in x) == (v in ("Witness", "Violated")), "trace presence")
             replay(q, rows, query, x)
-    for a, b in zip(d["tl"]["results"], d["upstream"]["results"]):
-        require(
-            a["verdict"] == b["verdict"]
-            or "Inconclusive" in [a["verdict"], b["verdict"]],
-            "disagreement",
-        )
+    if len(present) == 2:
+        for a, b in zip(d["tl"]["results"], d["upstream"]["results"], strict=True):
+            require(
+                a["verdict"] == b["verdict"]
+                or "Inconclusive" in [a["verdict"], b["verdict"]],
+                "disagreement",
+            )
 
 
 def dot(d):
     yield 'digraph model { rankdir=LR; node [shape=circle,fontname="Helvetica"];'
     highlighted = {}
-    for x in d["tl"]["results"]:
+    primary = d[present_backends(d)[0][0]]
+    for x in primary["results"]:
         if x["verdict"] != "Violated":
             continue
         t = x["trace"]
@@ -101,7 +115,7 @@ if __name__ == "__main__":
     args = ap.parse_args()
     d = json.loads(args.file.read_text())
     validate(d)
-    for b in ["tl", "upstream"]:
+    for b, _ in present_backends(d):
         for i, r in enumerate(d[b]["results"]):
             print(b, i, r["verdict"], r.get("reason", ""))
     if args.dot:
