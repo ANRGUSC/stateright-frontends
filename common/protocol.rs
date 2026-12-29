@@ -477,15 +477,15 @@ fn evidence_rows(client: &Client) -> Vec<Value> {
 /// A search stopped by a limit may have read a few rows past its last state,
 /// and how many depends on the block size. Compare the rows both runs have.
 fn same_rows(old: &[Value], new: &[Value], complete: bool) -> bool {
-    let shared = if complete {
-        old.len().max(new.len())
-    } else {
-        old.len().min(new.len())
-    };
-    shared > 0
-        && old
-            .get(..shared)
-            .is_some_and(|old| Some(old) == new.get(..shared))
+    if complete {
+        return !new.is_empty() && old == new;
+    }
+    // The initial states alone can exceed the limit before either run reads a row.
+    if old.is_empty() || new.is_empty() {
+        return old.is_empty() && new.is_empty();
+    }
+    let shared = old.len().min(new.len());
+    old[..shared] == new[..shared]
 }
 
 fn evidence(mut message: Value) -> Value {

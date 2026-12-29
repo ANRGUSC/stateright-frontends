@@ -167,6 +167,30 @@ def mutations(folder):
         run(cmd_lim, SR_RECORD=str(limited_single)).check_returncode()
         for size in "1", "2", "4096":
             run(cmd_lim, SR_REPLAY=str(limited_single), SR_BATCH=size).check_returncode()
+        # A recording with its rows removed cannot match a nonempty limited run.
+        truncated = json.loads(limited_single.read_text())
+        require(truncated["rows"], "expected a nonempty limited search")
+        truncated["rows"] = []
+        limited_single.write_text(json.dumps(truncated))
+        require(run(cmd_lim, SR_REPLAY=str(limited_single)).returncode > 0, "lost rows")
+    # Upstream can hit the state limit before requesting the first row.
+    early = folder / "initial-limit.json"
+    early_script = """
+import stateright as sr
+m = sr.Model([0, 1], lambda s: [])
+m.check(sr.invariant("ok", lambda s: True), backend="stateright", limits={"states": 1})
+"""
+    cmd_early = ["python3", "-c", early_script]
+    run(cmd_early, PYTHONPATH="python", SR_RECORD=str(early)).check_returncode()
+    saved = json.loads(early.read_text())
+    require(saved["rows"] == [], saved)
+    expected = [dict(verdict="Inconclusive", reason="States")]
+    require(saved["upstream"]["results"] == expected, saved)
+    run(cmd_early, PYTHONPATH="python", SR_REPLAY=str(early)).check_returncode()
+    saved["rows"] = [dict(truth=[0], actions=[])]
+    early.write_text(json.dumps(saved))
+    extra = run(cmd_early, PYTHONPATH="python", SR_REPLAY=str(early))
+    require(extra.returncode > 0, "extra row")
     empty_reports = deepcopy(d)
     empty_reports.pop("tl")
     empty_reports.pop("upstream")
