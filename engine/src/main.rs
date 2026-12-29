@@ -196,8 +196,10 @@ fn inconclusive(r: &Reason) -> Value {
 
 fn main() -> Result<()> {
     deadline()?;
-    let req: Request<Mode> = receive()?;
+    let raw: Value = receive()?;
+    let req: Request<Mode> = serde_json::from_value(raw.clone())?;
     req.validate()?;
+    let replay = load_replay()?;
     let b = req.limits;
     let limits = Limits {
         states: b.states,
@@ -217,56 +219,73 @@ fn main() -> Result<()> {
         initial: req.initial,
         explored: Cell::new(false),
     };
-    let g = match Graph::explore(&model, req.mode, limits) {
-        Ok(g) => g,
-        Err(r) => {
-            return send(
-                json!({"version":req.version,"backend":"stateright-tl","results":vec![inconclusive(&r);req.queries.len()]}),
-            )
+    let response = match Graph::explore(&model, req.mode, limits) {
+        Err(r) => json!({
+            "version": req.version,
+            "backend": "stateright-tl",
+            "results": vec![inconclusive(&r); req.queries.len()],
+        }),
+        Ok(g) => {
+            model.explored.set(true);
+            let atoms = Atoms::new(&model.client.borrow(), req.nodes.len());
+            let exprs = compile(&req.nodes, &atoms)?;
+            let stars = if req.queries.iter().any(|q| matches!(q.kind, Kind::CtlStar)) {
+                compile_star(&req.nodes, &atoms)?
+            } else {
+                Vec::new()
+            };
+            let mut results = Vec::new();
+            for q in &req.queries {
+                let f = exprs.get(q.root).ok_or("missing formula")?;
+                let fs = fairness(&req.nodes, &atoms, &q.fair)?;
+                let p = atoms.state(q.root);
+                let v = match q.kind {
+                    Kind::Invariant => g.invariant(p),
+                    Kind::Reach => g.reach(p),
+                    Kind::Recover => g.always_reachable(p),
+                    Kind::Ltl => g.check(f, &fs),
+                    // Without assumptions a violation is only the failing initial state,
+                    // which v0.4 clients require. With them it may include a fair path.
+                    Kind::CtlStar if fs.is_empty() => g.check_ctl_star(&stars[q.root]),
+                    Kind::CtlStar => g.check_fair_ctl_star(&stars[q.root], &fs),
+                };
+                results.push(match v {
+                    Verdict::Verified => json!({"verdict":"Verified"}),
+                    Verdict::Unreachable => json!({"verdict":"Unreachable"}),
+                    Verdict::Inconclusive(r) => inconclusive(&r),
+                    Verdict::Witness(t) => {
+                        json!({"verdict":"Witness","trace":trace(&g,&model.client,&t)?})
+                    }
+                    Verdict::Violated(t) => {
+                        if matches!(q.kind, Kind::Ltl)
+                            && (!g.fair(&t, &fs) || g.holds(&t, f) != Some(false))
+                        {
+                            return Err("failed independent lasso check".into());
+                        }
+                        if matches!(q.kind, Kind::CtlStar)
+                            && !t.cycle.is_empty()
+                            && !g.fair(&t, &fs)
+                        {
+                            return Err("CTL* evidence is not a fair path".into());
+                        }
+                        json!({"verdict":"Violated","trace":trace(&g,&model.client,&t)?})
+                    }
+                })
+            }
+            json!({
+                "version": req.version,
+                "backend": "stateright-tl",
+                "complete": g.stats(),
+                "results": results,
+            })
         }
     };
-    model.explored.set(true);
-    let atoms = Atoms::new(&model.client.borrow(), req.nodes.len());
-    let exprs = compile(&req.nodes, &atoms)?;
-    let stars = if req.queries.iter().any(|q| matches!(q.kind, Kind::CtlStar)) {
-        compile_star(&req.nodes, &atoms)?
-    } else {
-        Vec::new()
-    };
-    let mut results = Vec::new();
-    for q in &req.queries {
-        let f = exprs.get(q.root).ok_or("missing formula")?;
-        let fs = fairness(&req.nodes, &atoms, &q.fair)?;
-        let p = atoms.state(q.root);
-        let v = match q.kind {
-            Kind::Invariant => g.invariant(p),
-            Kind::Reach => g.reach(p),
-            Kind::Recover => g.always_reachable(p),
-            Kind::Ltl => g.check(f, &fs),
-            // Without assumptions a violation is only the failing initial state,
-            // which v0.4 clients require. With them it may include a fair path.
-            Kind::CtlStar if fs.is_empty() => g.check_ctl_star(&stars[q.root]),
-            Kind::CtlStar => g.check_fair_ctl_star(&stars[q.root], &fs),
-        };
-        results.push(match v {
-            Verdict::Verified => json!({"verdict":"Verified"}),
-            Verdict::Unreachable => json!({"verdict":"Unreachable"}),
-            Verdict::Inconclusive(r) => inconclusive(&r),
-            Verdict::Witness(t) => json!({"verdict":"Witness","trace":trace(&g,&model.client,&t)?}),
-            Verdict::Violated(t) => {
-                if matches!(q.kind, Kind::Ltl)
-                    && (!g.fair(&t, &fs) || g.holds(&t, f) != Some(false))
-                {
-                    return Err("failed independent lasso check".into());
-                }
-                if matches!(q.kind, Kind::CtlStar) && !t.cycle.is_empty() && !g.fair(&t, &fs) {
-                    return Err("CTL* evidence is not a fair path".into());
-                }
-                json!({"verdict":"Violated","trace":trace(&g,&model.client,&t)?})
-            }
-        })
-    }
-    send(
-        json!({"version":req.version,"backend":"stateright-tl","complete":g.stats(),"results":results}),
-    )
+    check_and_record(
+        raw,
+        &model.client.borrow(),
+        &[("tl", &response)],
+        replay,
+        Vec::new(),
+    )?;
+    send(response)
 }

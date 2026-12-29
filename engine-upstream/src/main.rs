@@ -17,7 +17,7 @@ enum Mode {
 
 struct Graph {
     // Asked again only when a trace is exported.
-    client: Mutex<Client>,
+    client: Arc<Mutex<Client>>,
     initial: Vec<usize>,
     // Includes synthetic stutters.
     rows: Rows,
@@ -39,7 +39,10 @@ const STUTTER: u32 = u32::MAX;
 // Freeze each client callback once before the native checks to avoid duplicate
 // IPC, lock ordering and nondeterministic callback order. The client assigns dense IDs
 // in discovery order. Expanding IDs in order therefore gives BFS depths.
-fn load(req: &Request<Mode>) -> Result<std::result::Result<Graph, &'static str>> {
+fn load(
+    req: &Request<Mode>,
+    client: Arc<Mutex<Client>>,
+) -> Result<std::result::Result<Graph, &'static str>> {
     let mut initial = Vec::new();
     for &id in &req.initial {
         if id == initial.len() {
@@ -49,56 +52,62 @@ fn load(req: &Request<Mode>) -> Result<std::result::Result<Graph, &'static str>>
         }
     }
     let limits = &req.limits;
-    let mut client = Client::new(&req.version, &req.nodes, &req.initial, limits.states)?;
     let mut depth = vec![0; initial.len()];
     if limits.states.is_some_and(|n| initial.len() > n) {
         return Ok(Err("States"));
     }
     let mut rows = Rows::default();
     let mut edges = 0;
-    while rows.count() < depth.len() {
-        let id = rows.count();
-        client.load(id)?;
-        let real = client.rows.steps(id);
-        let stutter = (real.is_empty() || matches!(req.mode, Mode::Tlc)).then_some(Step {
-            kind: STUTTER,
-            to: u32::try_from(id)?,
-        });
-        rows.push(client.rows.sources[id], real.iter().copied().chain(stutter));
-        for s in rows.steps(id) {
-            if s.to as usize == depth.len() {
-                if limits.depth.is_some_and(|n| depth[id] >= n) {
-                    return Ok(Err("Depth"));
+    let labels = {
+        let mut client = client.lock().unwrap();
+        while rows.count() < depth.len() {
+            let id = rows.count();
+            client.load(id)?;
+            let real = client.rows.steps(id);
+            let stutter = (real.is_empty() || matches!(req.mode, Mode::Tlc)).then_some(Step {
+                kind: STUTTER,
+                to: u32::try_from(id)?,
+            });
+            rows.push(client.rows.sources[id], real.iter().copied().chain(stutter));
+            for s in rows.steps(id) {
+                if s.to as usize == depth.len() {
+                    if limits.depth.is_some_and(|n| depth[id] >= n) {
+                        return Ok(Err("Depth"));
+                    }
+                    if limits.states.is_some_and(|n| depth.len() >= n) {
+                        return Ok(Err("States"));
+                    }
+                    depth.push(depth[id] + 1);
                 }
-                if limits.states.is_some_and(|n| depth.len() >= n) {
-                    return Ok(Err("States"));
+                edges += 1;
+                if limits.edges.is_some_and(|n| edges > n) {
+                    return Ok(Err("Edges"));
                 }
-                depth.push(depth[id] + 1);
-            }
-            edges += 1;
-            if limits.edges.is_some_and(|n| edges > n) {
-                return Ok(Err("Edges"));
             }
         }
-    }
-    let labels = client.kinds.states.iter().map(|truth| {
-        let mut values = vec![false; req.nodes.len()];
-        for (i, n) in req.nodes.iter().enumerate() {
-            values[i] = match n.op.as_str() {
-                "state" => truth.contains(&i),
-                "not" => !values[n.left],
-                "and" => values[n.left] && values[n.right],
-                "or" => values[n.left] || values[n.right],
-                "implies" => !values[n.left] || values[n.right],
-                _ => false, // temporal/step nodes cannot be used as predicates
-            };
-        }
-        values
-    });
-    let labels = labels.collect();
+        client
+            .kinds
+            .states
+            .iter()
+            .map(|truth| {
+                let mut values = vec![false; req.nodes.len()];
+                for (i, n) in req.nodes.iter().enumerate() {
+                    values[i] = match n.op.as_str() {
+                        "state" => truth.contains(&i),
+                        "not" => !values[n.left],
+                        "and" => values[n.left] && values[n.right],
+                        "or" => values[n.left] || values[n.right],
+                        "implies" => !values[n.left] || values[n.right],
+                        _ => false, // temporal/step nodes cannot be used as predicates
+                    };
+                }
+                values
+            })
+            .collect()
+    };
     let stats = json!({"states":rows.count(),"edges":edges,"depth":depth.last()});
     Ok(Ok(Graph {
-        client: Mutex::new(client),
+        client,
         initial,
         rows,
         labels,
@@ -112,10 +121,18 @@ fn inconclusive(reason: &str) -> Value {
 
 fn main() -> Result<()> {
     deadline()?;
-    let req: Request<Mode> = receive()?;
+    let raw: Value = receive()?;
+    let req: Request<Mode> = serde_json::from_value(raw.clone())?;
     req.validate()?;
+    let replay = load_replay()?;
+    let client = Arc::new(Mutex::new(Client::new(
+        &req.version,
+        &req.nodes,
+        &req.initial,
+        req.limits.states,
+    )?));
     let mut report = json!({"version":req.version,"backend":"stateright"});
-    match load(&req)? {
+    match load(&req, Arc::clone(&client))? {
         Err(reason) => report["results"] = json!(vec![inconclusive(reason); req.queries.len()]),
         Ok(g) => {
             let graph = Arc::new(g);
@@ -130,5 +147,12 @@ fn main() -> Result<()> {
             report["results"] = Value::Array(results);
         }
     }
+    check_and_record(
+        raw,
+        &client.lock().unwrap(),
+        &[("upstream", &report)],
+        replay,
+        Vec::new(),
+    )?;
     send(report)
 }

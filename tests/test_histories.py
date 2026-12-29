@@ -120,15 +120,16 @@ class TestHistories(unittest.TestCase):
     @unittest.skipUnless(shutil.which("stateright-both"), "build both engines for recording")
     def test_real_recording(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "evidence.json"
-            model = sr.Model([0], lambda i: [(["put", "ack"][i], i+1)] if i < 2 else [])
-            with patch.dict(os.environ, SR_RECORD=str(path)):
-                model.check(sr.reachable("done", lambda i: i == 2), backend="both")
-            record = json.loads(path.read_text())
-            self.assertEqual(collect(record), collect(graph("put", "ack")))
-            record["tl"].pop("complete")
-            with self.assertRaises(ValueError):
-                collect(record)
+            for backend, key in [("both", "tl"), ("stateright-tl", "tl"), ("stateright", "upstream")]:
+                path = Path(tmp) / f"{backend}.json"
+                model = sr.Model([0], lambda i: [(["put", "ack"][i], i + 1)] if i < 2 else [])
+                with patch.dict(os.environ, SR_RECORD=str(path)):
+                    model.check(sr.reachable("done", lambda i: i == 2), backend=backend)
+                record = json.loads(path.read_text())
+                self.assertEqual(collect(record), collect(graph("put", "ack")))
+                record[key].pop("complete")
+                with self.assertRaises(ValueError):
+                    collect(record)
 
 
 if __name__ == "__main__":

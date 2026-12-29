@@ -4,7 +4,7 @@
 
 ## Reproduce the example
 
-Run these commands from a checkout with all three executables on PATH and Python 3.10 or later. Use a fresh recording path each time.
+Run these commands from a checkout with all three executables on PATH and Python 3.10 or later. Use a fresh recording path each time. `SR_RECORD` and `SR_REPLAY` also work with a single engine (`stateright-tl` or `stateright`), omitting the other checker's report so TL-only CTL\* and general LTL runs can be recorded and inspected offline.
 
 ```sh
 SR_RECORD=failed.json python3 python/lab.py commit both 1

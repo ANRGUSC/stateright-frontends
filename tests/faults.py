@@ -10,7 +10,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from oracle import Blocks, case, build, require
-from inspect_trace import html, validate
+from inspect_trace import dot, html, validate
 
 
 def malformed():
@@ -140,6 +140,66 @@ def mutations(folder):
         reject(lambda: validate(broken), "missing loop")
     d["rows"][0]["actions"][0]["name"] = "</script><em>label</em>"
     require("</script><em>" not in html(d), "embedded markup")
+    # Single-engine recording and replay on both TL and upstream checkers.
+    for backend, key, other in [
+        ("stateright-tl", "tl", "upstream"),
+        ("stateright", "upstream", "tl"),
+    ]:
+        single = folder / f"{key}.json"
+        cmd_single = ["python3", "python/lab.py", "delivery", backend, "0"]
+        run(cmd_single, SR_RECORD=str(single)).check_returncode()
+        require(run(cmd_single, SR_RECORD=str(single)).returncode > 0, f"clobbered {key}")
+        run(cmd_single, SR_REPLAY=str(single)).check_returncode()
+        require(
+            run(cmd_single[:-1] + ["1"], SR_REPLAY=str(single)).returncode > 0,
+            f"stale {key} model",
+        )
+        # Replaying a dual recording with one engine works; the reverse fails.
+        run(cmd_single, SR_REPLAY=str(path)).check_returncode()
+        require(run(cmd, SR_REPLAY=str(single)).returncode > 0, f"both accepted {key}-only")
+        sd = json.loads(single.read_text())
+        require(key in sd and other not in sd, (key, sd.keys()))
+        validate(sd)
+        require("digraph model" in "\n".join(dot(sd)), f"{key} dot")
+        require("sr-evidence/1" in html(sd), f"{key} html")
+        limited_single = folder / f"limited-{key}.json"
+        cmd_lim = ["python3", "python/channel.py", backend, "Terminal", "4", "6"]
+        run(cmd_lim, SR_RECORD=str(limited_single)).check_returncode()
+        for size in "1", "2", "4096":
+            run(cmd_lim, SR_REPLAY=str(limited_single), SR_BATCH=size).check_returncode()
+    empty_reports = deepcopy(d)
+    empty_reports.pop("tl")
+    empty_reports.pop("upstream")
+    reject(lambda: validate(empty_reports), "missing checker report")
+    # TL-only recording covers CTL* and fair CTL* queries unsupported by upstream.
+    ctlstar_file = folder / "ctlstar.json"
+    ctlstar_script = """
+import stateright as sr
+def step(s):
+    return [("stay", 0), ("go", 1)] if s == 0 else [("done", 1)]
+m = sr.Model([0], step)
+p = sr.atom("p", lambda s: s == 1)
+go = sr.step("go", lambda s, a, t: a == "go")
+stay = sr.step("stay", lambda s, a, t: a == "stay")
+rep = m.check(
+    sr.ctlstar("af_p", p.eventually().forall()),
+    sr.ctlstar("af_p_stay", p.eventually().forall(), sr.weak(stay)),
+    sr.ctlstar("af_p_go", p.eventually().forall(), sr.weak(go)),
+    sr.ctlstar("ag_ef_p", p.eventually().exists().always().forall()),
+    backend="stateright-tl",
+)
+assert [r.verdict for r in rep.results] == ["Violated", "Violated", "Verified", "Verified"], rep
+"""
+    ctl_cmd = ["python3", "-c", ctlstar_script]
+    ctl_env = dict(PYTHONPATH="python")
+    run(ctl_cmd, SR_RECORD=str(ctlstar_file), **ctl_env).check_returncode()
+    run(ctl_cmd, SR_REPLAY=str(ctlstar_file), **ctl_env).check_returncode()
+    cd = json.loads(ctlstar_file.read_text())
+    require("tl" in cd and "upstream" not in cd, cd.keys())
+    require(cd["tl"]["results"][1]["trace"]["cycle"], "missing fair ctlstar cycle")
+    validate(cd)
+    require("digraph model" in "\n".join(dot(cd)), "ctlstar dot")
+    require("sr-evidence/1" in html(cd), "ctlstar html")
     # A transition function changing on the second visit must be detected.
     changing = dict(
         mode="Terminal",

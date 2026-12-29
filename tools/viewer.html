@@ -41,10 +41,17 @@ function show(i){
  const item=by('steps').children[i];by('steps').scrollLeft=item.offsetLeft-by('steps').offsetLeft-30
 }
 function load(x){
- if(!x||x.format!=='sr-evidence/1'||!x.tl.complete||!x.upstream.complete)throw Error('Choose a complete sr-evidence/1 document.')
- d=x;say('msg','');say('summary',d.rows.length+' states · '+d.tl.complete.edges+' edges · '+d.request.mode)
+ const engines=[['tl','Stateright-TL'],['upstream','Upstream']].filter(([k])=>x&&x[k])
+ if(!x||x.format!=='sr-evidence/1'||!engines.length||engines.some(([k])=>!x[k].complete))throw Error('Choose a complete sr-evidence/1 document.')
+ d=x;say('msg','')
+ const eng=by('engine'),prev=eng.value
+ eng.replaceChildren(...engines.map(([k,label])=>new Option(label,k)))
+ eng.value=engines.some(([k])=>k===prev)?prev:engines[0][0]
+ eng.disabled=engines.length<2
+ const active=d[eng.value]
+ say('summary',d.rows.length+' states · '+active.complete.edges+' edges · '+d.request.mode)
  const q=by('choose');q.replaceChildren()
- const results=d[by('engine').value].results
+ const results=active.results
  results.forEach((v,i)=>q.add(new Option((i+1)+' · '+d.request.queries[i].kind+' · '+v.verdict,i)))
  q.selectedIndex=Math.max(0,results.findIndex(r=>r.verdict==='Violated'));select()
 }

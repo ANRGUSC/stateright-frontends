@@ -2,7 +2,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::io::{self, Read, Write};
+use std::io::{self, BufReader, BufWriter, Read, Write};
 
 /// One JSON row per request. Kept for clients that have not moved to blocks.
 pub const SINGLE: &str = "stateright/1";
@@ -454,6 +454,110 @@ impl<M> Request<M> {
         }
         Ok(())
     }
+}
+
+/// Evidence stores plain rows, so it does not depend on how they arrived.
+fn evidence_rows(client: &Client) -> Vec<Value> {
+    (0..client.rows.count())
+        .map(|id| {
+            let actions: Vec<Value> = client
+                .rows
+                .steps(id)
+                .iter()
+                .map(|s| {
+                    let kind = &client.kinds.actions[s.kind as usize];
+                    json!({"name":kind.name,"to":s.to,"truth":kind.truth})
+                })
+                .collect();
+            json!({"truth":client.kinds.states[client.rows.sources[id] as usize],"actions":actions})
+        })
+        .collect()
+}
+
+/// A search stopped by a limit may have read a few rows past its last state,
+/// and how many depends on the block size. Compare the rows both runs have.
+fn same_rows(old: &[Value], new: &[Value], complete: bool) -> bool {
+    let shared = if complete {
+        old.len().max(new.len())
+    } else {
+        old.len().min(new.len())
+    };
+    shared > 0
+        && old
+            .get(..shared)
+            .is_some_and(|old| Some(old) == new.get(..shared))
+}
+
+fn evidence(mut message: Value) -> Value {
+    message["version"] = json!(SINGLE);
+    message
+}
+
+pub fn load_replay() -> Result<Option<Value>> {
+    std::env::var_os("SR_REPLAY")
+        .map(|path| -> Result<Value> {
+            Ok(serde_json::from_reader(BufReader::new(
+                std::fs::File::open(path)?,
+            ))?)
+        })
+        .transpose()
+}
+
+/// Verify a run against `SR_REPLAY` and write `SR_RECORD`, when configured.
+pub fn check_and_record(
+    request: Value,
+    client: &Client,
+    reports: &[(&str, &Value)],
+    replay: Option<Value>,
+    mut mismatch: Vec<String>,
+) -> Result<()> {
+    let record_path = std::env::var_os("SR_RECORD");
+    if replay.is_some() || record_path.is_some() {
+        let request = evidence(request);
+        let rows = evidence_rows(client);
+        let complete = reports.iter().any(|(_, rep)| rep.get("complete").is_some());
+        if let Some(old) = replay {
+            if old["format"] != "sr-evidence/1"
+                || old["request"] != request
+                || !old["rows"]
+                    .as_array()
+                    .is_some_and(|saved| same_rows(saved, &rows, complete))
+            {
+                return Err("recorded model, formula, or successor table changed".into());
+            }
+            for &(k, new) in reports {
+                let before = old[k]["results"]
+                    .as_array()
+                    .ok_or("missing saved verdicts")?;
+                let after = new["results"].as_array().ok_or("missing results")?;
+                if before.len() != after.len()
+                    || before
+                        .iter()
+                        .enumerate()
+                        .any(|(i, r)| r["verdict"] != after[i]["verdict"])
+                {
+                    mismatch.push(format!("{k} changed since recording"));
+                }
+            }
+        }
+        if let Some(path) = record_path {
+            let mut record = serde_json::Map::new();
+            record.insert("format".into(), json!("sr-evidence/1"));
+            record.insert("request".into(), request);
+            record.insert("rows".into(), Value::Array(rows));
+            for &(k, rep) in reports {
+                record.insert(k.into(), evidence((*rep).clone()));
+            }
+            record.insert("differences".into(), json!(mismatch));
+            let mut writer = BufWriter::new(std::fs::File::create_new(path)?);
+            serde_json::to_writer(&mut writer, &Value::Object(record))?;
+            writer.flush()?;
+        }
+    }
+    if !mismatch.is_empty() {
+        return Err(mismatch.join(", ").into());
+    }
+    Ok(())
 }
 
 // Optional process-wide deadline also covers the native checker's CPU work.
