@@ -1,0 +1,90 @@
+namespace examples.recovery
+
+@derive(Copy, Eq, Hash)
+enum State { Start, Retry, Repair, Ack }
+@derive(Copy)
+struct Request { can_recover: bool }
+
+impl verify.Model<State, State> for Request {
+    fn init(_m: Self, mut out: Vec<State>) { out.push(.Start) }
+
+    fn actions(_m: Self, _s: State, mut out: Vec<State>) {
+        out.push(.Retry)
+        out.push(.Repair)
+        out.push(.Ack)
+    }
+
+    fn step(m: Self, s: State, to: State) -> Option<State> {
+        match (s, to) {
+            (.Start, .Retry) | (.Start, .Ack) => .Some(to),
+            (.Retry, .Retry) | (.Retry, .Repair) => .Some(to),
+            (.Repair, .Retry) | (.Ack, .Ack) => .Some(to),
+            (.Repair, .Ack) if m.can_recover => .Some(to),
+            _ => .None,
+        }
+    }
+}
+
+impl verify.Named<State> for Request {
+    fn action_name(_m: Self, to: State) -> str {
+        match to { .Start => "start", .Retry => "retry", .Repair => "repair", .Ack => "ack" }
+    }
+}
+
+impl verify.Temporal<State, State, State, u8> for Request {
+    fn holds(_m: Self, pred: State, s: State) -> bool { s == pred }
+}
+
+test "same retry loop, different multi-step recovery" {
+    let p = stateright.plan<State, u8>()
+    let ack = p.atom("ack", .Ack)
+    let eventually = p.eventually(ack)
+    p.query("can acknowledge", .Reach, ack, [])
+    p.query("must acknowledge", .Ltl, eventually, [])
+    p.query("can still acknowledge", .Recover, ack, [])
+
+    // Ask the same branching question using the general CTL* evaluator.
+    let ef = p.exists(eventually)
+    let gef = p.always(ef)
+    let agef = p.forall(gef)
+    p.query("AG EF Ack", .CtlStar, agef, [])
+
+    for can_recover in [true, false] {
+        let m = Request { can_recover }
+        let spec = verify.spec<Request, State, State>(m)
+        assert verify.Model.step(m, State.Retry, State.Ack) is .None
+        let graph = spec.explore(.{ deadlock: true })
+        assert graph.states_len() == 4
+        let live = spec.try_liveness_of(graph, [.Eventually { pred: State.Ack }], [], .{})
+        assert live is .Violated { witness: .Lasso { .. }, .. }
+
+        provide { std.sys.Host } {
+            for backend in [stateright.Backend.TL, .Upstream, .Both] {
+                let r = p.check(spec, .{ backend })?
+                let assert .Some(g) = r.complete
+                assert g.states == 4 && g.depth == 2
+                assert r.results[0].verdict == .Witness
+                assert r.results[1].verdict == .Violated
+                let assert .Some(looping) = r.results[1].trace
+                assert looping.cycle.len() > 0
+
+                let expected: stateright.Verdict = if can_recover { .Verified } else { .Violated }
+                assert r.results[2].verdict == expected
+                if !can_recover {
+                    let assert .Some(trap) = r.results[2].trace
+                    assert trap.start == .Start && trap.prefix.len() == 1
+                    assert trap.prefix[0].action == "retry" && trap.prefix[0].to == .Retry
+                    assert trap.cycle.len() == 0
+                }
+                if backend == .TL {
+                    assert r.results[3].verdict == expected
+                } else {
+                    assert r.results[3].verdict == .Inconclusive
+                }
+                let live_text = r.results[1].verdict.text()
+                let recovery_text = r.results[2].verdict.text()
+                std.sys.Stdio.write_out("${r.backend} repair=$can_recover  F Ack: $live_text  AG EF Ack: $recovery_text\n")?
+            }
+        }
+    }
+}

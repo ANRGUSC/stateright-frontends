@@ -1,0 +1,111 @@
+namespace stateright
+
+priv const VERSION: str = "stateright/2"
+
+@derive(std.Json)
+priv struct Request {
+    version: str
+    mode: Mode
+    limits: Map<str, u64>
+    initial: Vec<u32>
+    nodes: Vec<Node>
+    queries: Vec<Query>
+}
+
+priv fn limits(opts: Options) -> Map<str, u64> {
+    let out = Map.new<str, u64>()
+    if opts.states > 0 { out.insert("states", opts.states) }
+    if opts.edges > 0 { out.insert("edges", opts.edges) }
+    if opts.depth > 0 { out.insert("depth", opts.depth) }
+    if opts.product_nodes > 0 { out.insert("product_nodes", opts.product_nodes) }
+    if opts.product_edges > 0 { out.insert("product_edges", opts.product_edges) }
+    out
+}
+
+// Each engine message is one line. The peer must wait for our block before
+// requesting another, so a second line in the same read is a protocol error.
+priv fn receive(mut child: std.sys.IoChild) -> Message fails { Error, std.sys.IoError, std.json.Bad } {
+    let buf = std.bytes.Bytes.new()
+    loop {
+        let start = buf.len()
+        if child.read_stdout_some(mut buf)? == 0 {
+            fail Error { detail: "engine exited without a complete message" }
+        }
+        let end = std.bytes.find_byte(buf.view_of(), start, buf.len(), 10)
+        if end == buf.len() { continue }
+        if end + 1 != buf.len() { fail Error { detail: "unexpected extra output" } }
+        let msg = std.json.decode_bytes<Message>(buf.view_range(0, end))?
+        if msg.version != VERSION { fail Error { detail: "protocol version mismatch" } }
+        return msg
+    }
+}
+
+priv fn exchange<
+    M: verify.Model<S, A> + verify.Named<A> + verify.Temporal<S, A, P, K>,
+    S: Eq + Hash + std.Clone, A, P, K: Eq,
+>(
+    plan: Plan<P, K>, m: M, mut table: Table<S>, req: Request, cmd: std.sys.Command,
+) -> Message needs { std.sys.Process } fails { Error, std.sys.IoError, std.json.Bad } {
+    let pipes = std.sys.SpawnOptions.piped()
+    pipes.stderr = .Inherit
+    let child = std.sys.spawn_io(cmd, pipes)?
+    let final = {
+        errdefer std.sys.IoChild.abort(move child)
+        child.write_all("${std.json.encode(req)}\n")?
+        loop {
+            let msg = receive(mut child)?
+            let .Some(first) = msg.expand else { break msg }
+            let .Some(count) = msg.count else { fail Error { detail: "missing expansion count" } }
+            if msg.backend != "" || msg.results.len() > 0 || msg.complete is .Some(_) {
+                fail Error { detail: "mixed expansion and report" }
+            }
+            let data = block<M, S, A, P, K>(plan, m, mut table, first, count)?
+            child.write_all(data.view_of())?
+        }
+    }
+    let output = std.sys.IoChild.close(move child)?
+    if output.status != .Code(0) { fail Error { detail: "unsuccessful engine exit" } }
+    if output.stdout != "" { fail Error { detail: "unexpected output after report" } }
+    final
+}
+
+/// Explore one exact verify.Spec, check all queries and replay every returned trace.
+pub fn Plan.check<
+    M: verify.Model<S, A> + verify.Named<A> + verify.Temporal<S, A, P, K>,
+    S: Eq + Hash + std.Clone, A, P, K: Eq,
+>(
+    plan: Plan<P, K>, spec: verify.Spec<M, S, A, verify.Exact<M, S>>, opts: Options,
+) -> Report<S> needs { std.sys.Process } fails { Error, std.sys.IoError, std.json.Bad } {
+    let roots = Vec.new<S>()
+    verify.Model.init(spec.model, mut roots)
+    if roots.len() == 0 || plan.queries.len() == 0 {
+        fail Error { detail: "expected initial states and queries" }
+    }
+    let seen = Map.new<str, ()>()
+    for name in plan.names {
+        if name == "" || seen.index_of_opt(name) is .Some(_) {
+            fail Error { detail: "expected distinct nonempty query names" }
+        }
+        seen.insert(name.clone(), ())
+    }
+    let table = Table<S> {
+        states: Map.new(), state_kinds: Map.new(), action_kinds: Map.new(), failed: .None,
+    }
+    let initial = Vec.new<u32>()
+    for root in move roots { initial.push(intern(mut table.states, move root)?) }
+    let request = Request {
+        version: VERSION, mode: opts.mode, initial, limits: limits(opts),
+        nodes: plan.nodes.clone(), queries: plan.queries.clone(),
+    }
+    let (backend, program) = match opts.backend {
+        .TL => ("stateright-tl", "stateright-engine"),
+        .Upstream => ("stateright", "stateright-upstream"),
+        .Both => ("both", "stateright-both"),
+    }
+    let cmd = std.sys.command(if opts.engine == "" { program } else { opts.engine.clone() })
+    cmd.timeout_ns = opts.timeout_ns
+    let msg = exchange<M, S, A, P, K>(plan, spec.model, mut table, request, cmd)?
+    // Preserve ID order without cloning every owned snapshot.
+    let states = Map.into_entries(move table.states)
+    report(plan, spec, opts.mode, backend, states, msg)?
+}

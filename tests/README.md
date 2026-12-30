@@ -40,6 +40,10 @@ The script works in a temporary directory with a new home directory and an envir
 
 [reproduce.sh](reproduce.sh) rebuilds everything from a fresh clone in another directory and requires the same bytes as the given files. CI does this on Linux, on a second machine. The result holds for the same toolchains, Cargo home directory and umask. A release does not wait for this check. The Python build uses the newest setuptools, which writes its version into the wheel, so a later rebuild of the wheel can differ. Rebuilds on macOS and Windows are not checked.
 
+## Blood conformance
+
+Run `make blood-test` with [Blood 0.0.28](../blood/README.md) on Linux x86-64. The [Blood workflow](../.github/workflows/blood.yml) runs the native recovery and replay tests, then `python3 tests/conformance.py --blood` checks 156 verdicts, 36 shared pairs and 10 invalid engine responses. The installation test builds a consumer outside the workspace with the library as a Git dependency. The default six-client release and benchmark matrices stay unchanged.
+
 ## Rattle conformance
 
 The [experimental Rattle adapter](../rattle/README.md) reuses the same channel oracle with the Rattle worker as the transition provider. Its [dedicated workflow](../.github/workflows/rattle.yml) prepares the official unproved compiler and the pinned guarded rattlec compiler. Each compiler runs the 156 channel verdict checks across both engines, completion modes and graph bounds. Both run the mailbox ordering counterexample and FIFO control, and the guard comparison requires a rejected invalid send in guarded mode. These checks are separate from the six-client matrices, installation smoke tests and benchmark counts below.

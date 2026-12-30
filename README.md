@@ -8,7 +8,7 @@ Write a finite-state verification harness in your own language. Keep the impleme
 
 **[Python asyncio](https://anrgusc.github.io/stateright-frontends/asyncio.html)** runs existing coroutines under different I/O and timer schedules. Check for lost updates, deadlocks, unhandled exceptions and starvation on CPython 3.11–3.13.
 
-**Experimental language and specification frontends:** [Rattle](https://anrgusc.github.io/stateright-frontends/rattle.html) uses native workers through the Python client with either checker. The [TLA+ frontend](tla/README.md) checks existing TLA+ specifications with Stateright-TL, including CTL* queries.
+**Experimental language and specification frontends:** [Blood](blood/README.md) checks native `pkg/verify` models with either engine and replays traces in Blood. [Rattle](https://anrgusc.github.io/stateright-frontends/rattle.html) uses native workers through the Python client with either checker. The [TLA+ frontend](tla/README.md) checks existing TLA+ specifications with Stateright-TL, including CTL* queries.
 
 **Experimental smart contract frontends:** [Solidity on the EVM](evm/) · [Rust on Stellar Soroban](soroban/) · [Aptos Move](move/) · [Sui Move](sui/). Explore [16 bounded application examples](#smart-contract-examples) with either checker.
 
@@ -96,6 +96,21 @@ The report shows **Violated**. Both tasks read zero and write one. Move the read
 
 [Read the asyncio guide](https://anrgusc.github.io/stateright-frontends/asyncio.html) for replay, exceptions and timing assumptions. Run the [starvation demo](python/asyncio_demo.py) or [reproduce two historical CPython semaphore bugs](python/asyncio_history.py).
 
+## Check recovery in a Blood model
+
+The [Blood frontend](blood/README.md) accepts an exact `verify.Spec`.
+In the [request example](blood/examples/recovery_tests.blood), both versions
+can retry forever. Only one still has a route from Retry through Repair to
+Ack. The direct recovery query (AG EF Ack) distinguishes them and replays
+the shortest path into the trap. With Blood 0.0.28, Clang 16+ and the
+three checker executables on PATH, run the example from the checkout.
+
+```sh
+cd blood
+blood pkg fetch
+blood test --frozen --engine native --show-output examples/recovery_tests.blood
+```
+
 ## Model checking a Rattle program
 
 The experimental frontend runs explicit Rattle transition functions as native workers through the Python client on Linux x86-64 (Python 3.11+). It supports the official unproved Rattle compiler or the optional [rattlec](https://github.com/ANRGUSC/rattlec) guarded preview. Neither mode produces a Rattle proof.
@@ -156,7 +171,7 @@ A completed bounded check covers only the declared choices and depth.
 
 ## Faults, histories and branching time
 
-All six general-purpose clients (and the Python client used by the Rattle adapter) can ask whether one execution visits two checkpoints infinitely often while a route to recovery remains open at every step. In CTL* this is `E (GF a ∧ GF b ∧ G EF recovered)`. The two progress requirements share a path. Each recovery check can choose its own future. Fairness assumptions can be added, which restricts every quantifier to fair paths. For example, `AG EF A GF decided` asks whether the system can always reach a point after which progress is inevitable. Use the TL backend and build matching engines from this revision.
+All six general-purpose clients, the Blood frontend and the Python client used by the Rattle adapter can ask whether one execution visits two checkpoints infinitely often while a route to recovery remains open at every step. In CTL* this is `E (GF a ∧ GF b ∧ G EF recovered)`. The two progress requirements share a path. Each recovery check can choose its own future. Fairness assumptions can be added, which restricts every quantifier to fair paths. For example, `AG EF A GF decided` asks whether the system can always reach a point after which progress is inevitable. Use the TL backend and build matching engines from this revision.
 
 - [Choose a contract, faults and observations](docs/discovery.md) and [inject bounded failures](docs/faults.md).
 - [Run competing Raft elections and reads](go/examples/raftfaults/README.md) or [crash and retry prepare/vote](examples/prepare-vote/README.md).
@@ -175,6 +190,7 @@ All six general-purpose clients (and the Python client used by the Rattle adapte
 | Java | `Backend.TL` | `Backend.UPSTREAM` | `new Options(Backend.BOTH)` |
 | Python | `backend="stateright-tl"` | `backend="stateright"` | `backend="both"` |
 | JavaScript and TypeScript | `{backend: "stateright-tl"}` | `{backend: "stateright"}` | `{backend: "both"}` |
+| Blood | `.TL` | `.Upstream` | `.Both` in `stateright.Options.backend` |
 | Rattle | Python `model.check(..., backend="stateright-tl")` | `backend="stateright"` | `backend="both"` through the Python API |
 
 Install all three executables for comparison. A disagreement between decisive verdicts, different graph statistics or a changed successor row fails the run. A query unsupported by one backend yields Inconclusive with both answers. The dual report uses TL traces for agreed results. The separate reports are available by recording a comparison; `SR_RECORD` and `SR_REPLAY` also work with a single engine (`stateright-tl` or `stateright`), which is useful for TL-only CTL\* and general LTL runs.
@@ -235,7 +251,9 @@ Use Linux with Rust 1.90 (Clippy and rustfmt), Go 1.23+, GCC and G++, libjson-c-
 | `make scale` | Both engines on trees of 1,000 to 1,000,000 states with native Rust controls |
 | `make benchmark` | Cold-process wall time and sampled memory for the 12 general-purpose client/backend combinations |
 
-The channel example encodes a batch of N packets. State i ≥ 0 counts successful deliveries. A loss enters −i−1, where a retry returns to i. Delivery is enabled on alternate steps of this cycle. Under Terminal completion, weak fairness still permits perpetual loss while strong fairness forces completion. Under Tlc completion, a run can stutter forever in backoff. This distinction is tested independently in each of the six client libraries and in the Rattle channel conformance suite. See [validation and extending the suite](tests/README.md) and [benchmark methodology](benchmarks/README.md).
+The channel example encodes a batch of N packets. State i ≥ 0 counts successful deliveries. A loss enters −i−1, where a retry returns to i. Delivery is enabled on alternate steps of this cycle. Under Terminal completion, weak fairness still permits perpetual loss while strong fairness forces completion. Under Tlc completion, a run can stutter forever in backoff. This distinction is tested independently in each of the six client libraries and in the Blood and Rattle channel conformance suites. See [validation and extending the suite](tests/README.md) and [benchmark methodology](benchmarks/README.md).
+
+For Blood, run `make blood-test` on Linux x86-64 with Blood 0.0.28 and Clang 16+. The [Blood workflow](.github/workflows/blood.yml) covers the shared channel, multi-step recovery, trace replay and installation.
 
 For Rattle, run `python3 rattle/check.py` and `python3 rattle/mailbox.py` after following the Rattle setup. The dedicated [Rattle CI workflow](.github/workflows/rattle.yml) runs 156 channel verdict checks per compiler (312 in total), exercises both engines, replay, bounds and fairness, and compares the two compilers on a deliberately false precondition. The eight shared labs, randomized graph suite and benchmark counts above refer to the six general-purpose clients.
 

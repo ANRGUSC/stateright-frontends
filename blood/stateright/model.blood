@@ -1,0 +1,130 @@
+namespace stateright
+
+@derive(Eq, Show)
+pub struct Error { detail: str }
+
+@derive(Copy, Eq)
+pub enum Backend { TL, Upstream, Both }
+
+@derive(Copy, Eq, std.Json)
+pub enum Mode { Terminal, Tlc }
+
+/// A zero bound leaves that resource unrestricted.
+pub struct Options {
+    backend: Backend = .TL
+    mode: Mode = .Terminal
+    states: u64 = 0
+    edges: u64 = 0
+    depth: u64 = 0
+    product_nodes: u64 = 0
+    product_edges: u64 = 0
+    timeout_ns: u64 = 0
+    engine: str = ""
+}
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Kind { Invariant, Reach, Recover, Ltl, CtlStar }
+
+/// An index in one plan. Reusing a formula shares its node across queries.
+@derive(Copy)
+pub struct Formula { priv id: u64 }
+
+@derive(Copy, std.Json)
+pub struct Fair { priv id: u64, priv strong: bool }
+
+pub fn weak(step: Formula) -> Fair { Fair { id: step.id, strong: false } }
+pub fn strong(step: Formula) -> Fair { Fair { id: step.id, strong: true } }
+
+@derive(std.Json)
+priv struct Node { op: str, name: str = "", left: u64 = 0, right: u64 = 0 }
+
+@derive(std.Json)
+priv struct Query { kind: Kind, root: u64, fair: Vec<Fair> }
+
+/// P and K are the predicate and law types of verify.Temporal.
+pub struct Plan<P, K> {
+    priv nodes: Vec<Node>
+    priv atoms: Vec<(u64, P)>
+    priv laws: Vec<(u64, K)>
+    priv checks: Vec<u64>
+    priv names: Vec<str>
+    priv queries: Vec<Query>
+}
+
+pub fn plan<P, K>() -> Plan<P, K> {
+    Plan {
+        nodes: Vec.new(), atoms: Vec.new(), laws: Vec.new(),
+        checks: Vec.new(), names: Vec.new(), queries: Vec.new(),
+    }
+}
+
+priv fn Plan.add<P, K>(mut p: Plan<P, K>, move node: Node) -> Formula {
+    let id = p.nodes.len()
+    p.nodes.push(move node)
+    Formula { id }
+}
+
+pub fn Plan.atom<P, K>(mut p: Plan<P, K>, name: str, move pred: P) -> Formula {
+    p.atoms.push((p.nodes.len(), pred))
+    p.add(Node { op: "state", name: name.clone() })
+}
+
+/// True when verify.Model.check reports no broken invariant in the state.
+pub fn Plan.safe<P, K>(mut p: Plan<P, K>) -> Formula {
+    p.checks.push(p.nodes.len())
+    p.add(Node { op: "state", name: "Model.check" })
+}
+
+/// A real action with this verify.Temporal.law. Synthetic stutters never match.
+pub fn Plan.step<P, K>(mut p: Plan<P, K>, name: str, move law: K) -> Formula {
+    p.laws.push((p.nodes.len(), law))
+    p.add(Node { op: "step", name: name.clone() })
+}
+
+pub fn Plan.negate<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.add(Node { op: "not", left: a.id })
+}
+pub fn Plan.next<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.add(Node { op: "next", left: a.id })
+}
+pub fn Plan.always<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.add(Node { op: "always", left: a.id })
+}
+pub fn Plan.eventually<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.add(Node { op: "eventually", left: a.id })
+}
+pub fn Plan.exists<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.add(Node { op: "exists", left: a.id })
+}
+pub fn Plan.forall<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.add(Node { op: "forall", left: a.id })
+}
+pub fn Plan.and<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.add(Node { op: "and", left: a.id, right: b.id })
+}
+pub fn Plan.or<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.add(Node { op: "or", left: a.id, right: b.id })
+}
+pub fn Plan.implies<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.add(Node { op: "implies", left: a.id, right: b.id })
+}
+pub fn Plan.until<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.add(Node { op: "until", left: a.id, right: b.id })
+}
+pub fn Plan.weak_until<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.add(Node { op: "weak_until", left: a.id, right: b.id })
+}
+pub fn Plan.release<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.add(Node { op: "release", left: a.id, right: b.id })
+}
+pub fn Plan.leads_to<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.add(Node { op: "leads_to", left: a.id, right: b.id })
+}
+
+pub fn Plan.query<P, K>(mut p: Plan<P, K>, name: str, kind: Kind, root: Formula, fair: [Fair]) {
+    let assumptions = Vec.new<Fair>()
+    for f in fair { assumptions.push(f) }
+    p.names.push(name.clone())
+    p.queries.push(Query { kind, root: root.id, fair: assumptions })
+}

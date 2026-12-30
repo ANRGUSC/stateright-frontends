@@ -85,6 +85,16 @@ examples: engines $(GSON)
 conformance: examples
 	python3 tests/conformance.py
 
+# Separate from the six release clients so their build needs no Blood toolchain.
+.PHONY: blood-test
+blood-test: engines
+	mkdir -p bin
+	cd blood && blood pkg fetch && blood check --frozen && blood lint --frozen
+	cd blood && BLOOD_NO_VERDICT_CACHE=1 blood test --frozen --engine native --show-output
+	cd blood && blood build --frozen examples.channel.main -o ../bin/channel-blood
+	python3 tests/conformance.py --blood
+	bash tests/install.sh --blood
+
 unit: examples
 	python3 tests/ctlstar.py
 	python3 tests/test_histories.py
