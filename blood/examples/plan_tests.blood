@@ -1,0 +1,116 @@
+namespace examples.replay
+
+priv struct Pair {
+    p: stateright.Plan<str, u8>
+    own: stateright.Formula
+    foreign: stateright.Formula
+}
+
+// Both formulas have index 0 in their own plan, so indices cannot tell them apart.
+priv fn pair() -> Pair {
+    let p = stateright.plan<str, u8>()
+    let q = stateright.plan<str, u8>()
+    let own = p.step("own", 0)
+    let foreign = q.step("foreign", 0)
+    Pair { p, own, foreign }
+}
+
+// The missing executable shows that a rejected plan never reaches an engine.
+priv fn rejection(p: stateright.Plan<str, u8>) -> str needs { std.sys.Process } {
+    let spec = verify.spec<Choices, str, u8>(Choices {})
+    try {
+        let _ = p.check(spec, .{ engine: "/nonexistent/stateright-engine" })?
+        "accepted"
+    } catch {
+        stateright.Error { detail } => detail,
+        std.sys.IoError { .. } => "reached the engine",
+        std.json.Bad { .. } => "bad reply",
+    }
+}
+
+test "reject operands from another plan" {
+    provide { std.sys.Host } {
+        for op in ["not", "next", "always", "eventually", "exists", "forall"] {
+            let Pair { p, foreign, .. } = pair()
+            let _ = match op {
+                "not" => p.negate(foreign),
+                "next" => p.next(foreign),
+                "always" => p.always(foreign),
+                "eventually" => p.eventually(foreign),
+                "exists" => p.exists(foreign),
+                _ => p.forall(foreign),
+            }
+            assert rejection(p) == "formula from another plan in $op"
+        }
+        for op in ["and", "or", "implies", "until", "weak_until", "release", "leads_to"] {
+            for left in [true, false] {
+                let Pair { p, own, foreign } = pair()
+                let a = if left { foreign } else { own }
+                let b = if left { own } else { foreign }
+                let _ = match op {
+                    "and" => p.and(a, b),
+                    "or" => p.or(a, b),
+                    "implies" => p.implies(a, b),
+                    "until" => p.until(a, b),
+                    "weak_until" => p.weak_until(a, b),
+                    "release" => p.release(a, b),
+                    _ => p.leads_to(a, b),
+                }
+                assert rejection(p) == "formula from another plan in $op"
+            }
+        }
+    }
+}
+
+test "reject roots and fairness steps from another plan" {
+    provide { std.sys.Host } {
+        for kind in [stateright.Kind.Invariant, .Reach, .Recover, .Ltl, .CtlStar] {
+            let Pair { p, foreign, .. } = pair()
+            p.query("root", kind, foreign, [])
+            assert rejection(p) == "formula from another plan in query root"
+        }
+        for strong in [true, false] {
+            let Pair { p, own, foreign } = pair()
+            let fair = if strong { stateright.strong(foreign) } else { stateright.weak(foreign) }
+            p.query("fair", .Ltl, own, [stateright.weak(own), fair])
+            assert rejection(p) == "formula from another plan in query fair"
+        }
+    }
+}
+
+test "a clone shares earlier formulas but not later ones" {
+    provide { std.sys.Host } {
+        let p = stateright.plan<str, u8>()
+        let shared = p.atom("start", "start")
+        let q = p.clone()
+        let left = p.atom("left", "left")
+        let _ = q.atom("right", "right")
+        q.query("shared", .Reach, shared, [])
+        assert rejection(q) == "reached the engine"
+        q.query("later", .Reach, left, [])
+        assert rejection(q) == "formula from another plan in query later"
+    }
+}
+
+test "reuse formulas and fairness steps within one plan" {
+    let spec = verify.spec<Choices, str, u8>(Choices {})
+    let p = stateright.plan<str, u8>()
+    let start = p.atom("start", "start")
+    let step = p.step("send", 0)
+    let leave = p.negate(start)
+    let either = p.or(start, leave)
+    let same = p.and(either, either)
+    let always = p.always(same)
+    let live = p.eventually(leave)
+    p.query("reach", .Reach, start, [])
+    p.query("again", .Reach, start, [])
+    p.query("always", .Ltl, always, [stateright.weak(step), stateright.strong(step)])
+    p.query("live", .Ltl, live, [stateright.weak(step)])
+    provide { std.sys.Host } {
+        for backend in [stateright.Backend.TL, .Upstream, .Both] {
+            let r = p.check(spec, .{ backend })?
+            assert r.results[0].verdict == .Witness && r.results[1].verdict == .Witness
+            assert r.results[2].verdict == .Verified && r.results[3].verdict == .Verified
+        }
+    }
+}

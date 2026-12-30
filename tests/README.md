@@ -42,7 +42,7 @@ The script works in a temporary directory with a new home directory and an envir
 
 ## Blood conformance
 
-Run `make blood-test` with [Blood 0.0.28](../blood/README.md) on Linux x86-64. The [Blood workflow](../.github/workflows/blood.yml) runs the native recovery and replay tests, then `python3 tests/conformance.py --blood` checks 156 verdicts, 36 shared pairs and 10 invalid engine responses. The installation test builds a consumer outside the workspace with the library as a Git dependency. The default six-client release and benchmark matrices stay unchanged.
+Run `make blood-test` with [Blood 0.0.28](../blood/README.md) on Linux x86-64. The [Blood workflow](../.github/workflows/blood.yml) runs the native recovery, plan and replay tests, then `python3 tests/conformance.py --blood` checks 156 verdicts, 36 shared pairs and 10 invalid engine responses. The installation test builds a consumer outside the workspace with the library as a Git dependency. The default six-client release and benchmark matrices stay unchanged.
 
 ## Rattle conformance
 

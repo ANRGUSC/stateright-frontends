@@ -76,6 +76,9 @@ pub fn Plan.check<
 >(
     plan: Plan<P, K>, spec: verify.Spec<M, S, A, verify.Exact<M, S>>, opts: Options,
 ) -> Report<S> needs { std.sys.Process } fails { Error, std.sys.IoError, std.json.Bad } {
+    if plan.foreign is .Some(user) {
+        fail Error { detail: "formula from another plan in $user" }
+    }
     let roots = Vec.new<S>()
     verify.Model.init(spec.model, mut roots)
     if roots.len() == 0 || plan.queries.len() == 0 {

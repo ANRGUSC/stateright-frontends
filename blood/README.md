@@ -82,7 +82,16 @@ provide { std.sys.Host } {
   types. `atom` calls `holds`, `safe()` checks that `Model.check` returned no
   failures and `step` matches `Temporal.law` by equality. Give every real
   action a nonempty name. Parallel actions may share a name.
+- **Step predicates.** The [general guide](../docs/guide.md) describes step
+  predicates over the source, action and target. Here a step sees only the
+  action, through the single optional value that `Temporal.law(model, action)`
+  returns. It cannot inspect the source or target directly, and one transition
+  cannot match two distinct law values. For example, a delivery cannot count
+  toward both a per-sender and a per-link fairness class that use different
+  law values. Each fairness assumption takes one step, so an `or` of steps
+  cannot stand in for the wider class.
 - **Properties.** Build [formulas](stateright/model.blood) within one plan.
+  `check` fails if the plan was given a formula or fairness step from another.
   Register distinct names with `.Invariant`, `.Reach`, `.Recover`, `.Ltl`
   or `.CtlStar`. Supply properties and fairness explicitly. The client
   does not import `Temporal.properties` or `law_bit`. For example, pass
