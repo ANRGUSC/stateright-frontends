@@ -38,6 +38,10 @@ With the executables on PATH, try `python3 python/lab.py commit both 0`. Change 
 
 The [React example](../examples/react/README.md) uses the JavaScript client to check a mounted component. It finds a slow response that overwrites newer data and verifies the fix.
 
+## Blood examples
+
+The [Blood guide](../blood/README.md) checks [multi-step recovery](../blood/examples/recovery_tests.blood) and [lossy delivery](../blood/examples/channel.blood) directly from Blood models using either engine.
+
 ## Rattle examples
 
 The [Rattle frontend guide](../rattle/README.md) covers the experimental native-worker adapter with the official unproved compiler or optional rattlec. The six-language eight-lab suite above is unchanged. Rattle has its own two examples and compiler-mode comparison:

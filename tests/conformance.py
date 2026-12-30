@@ -1,5 +1,6 @@
 """Run installed-language harnesses against both real checkers and a faulty peer."""
 
+import argparse
 import itertools
 import json
 import os
@@ -96,6 +97,7 @@ def matrix():
 
 def bad_peer():
     # Exercise process and protocol failures independently of the real Rust engines.
+    rejected = 0
     with tempfile.TemporaryDirectory() as d:
         exe = Path(d) / "stateright-engine"
         exe.write_text("""#!/usr/bin/env python3
@@ -136,7 +138,8 @@ if mode=="late-exit":sys.exit(5)
                 )
                 p = subprocess.run(cmd, env=env, capture_output=True, timeout=10)
                 assert p.returncode > 0, (name, fault, p)
-    print("60 invalid engine responses rejected")
+                rejected += 1
+    print(f"{rejected} invalid engine responses rejected")
 
 
 def malformed_requests():
@@ -189,6 +192,10 @@ def malformed_requests():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--blood", action="store_true", help="run only the experimental Blood client")
+    if parser.parse_args().blood:
+        PROGRAMS = {"blood": ["bin/channel-blood"]}
     matrix()
     bad_peer()
     malformed_requests()

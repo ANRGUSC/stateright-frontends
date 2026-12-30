@@ -1,0 +1,33 @@
+name: Blood conformance
+on:
+  push:
+    branches: [main]
+    paths: ['blood/**', 'common/**', 'engine/**', 'engine-upstream/**', 'tests/conformance.py', 'tests/install.sh', 'Makefile', '.github/workflows/blood.yml']
+  pull_request:
+    paths: ['blood/**', 'common/**', 'engine/**', 'engine-upstream/**', 'tests/conformance.py', 'tests/install.sh', 'Makefile', '.github/workflows/blood.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  blood:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install the pinned Linux x86-64 compiler
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o blood.tar.gz
+          echo '6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  blood.tar.gz' | sha256sum -c -
+          mkdir blood-sdk
+          tar -xzf blood.tar.gz -C blood-sdk
+          echo "$PWD/blood-sdk" >> "$GITHUB_PATH"
+      - name: Verify recovery, channel conformance, replay and installation
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup default 1.90.0
+          clang --version
+          blood --version
+          make blood-test

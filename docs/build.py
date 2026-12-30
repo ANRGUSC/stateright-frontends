@@ -70,7 +70,10 @@ def tabs(lang, suffix=""):
             for l, v in LANGUAGES.items()
         )
         + (
-            link("rattle", "Rattle", 'aria-current="page"' if lang == "rattle" else "")
+            "".join(
+                link(slug, title, 'aria-current="page"' if lang == slug else "")
+                for slug, title in [("blood", "Blood"), ("rattle", "Rattle")]
+            )
             if not suffix
             else ""
         )
@@ -307,7 +310,7 @@ def home():
     )
     return f"""<section class="hero"><div><small>ANRG USC &nbsp; / &nbsp; MODEL CHECKING</small>
     <h1>Can a packet get<br>lost forever?</h1>
-    <p>Write a protocol in Go, C, C++, Java, Python, JavaScript or TypeScript. Explore every choice in a finite model, compare two checkers and replay executions. Experimental frontends also cover Rattle, TLA+ specifications and smart contracts.</p>
+    <p>Write a protocol in Go, C, C++, Java, Python, JavaScript or TypeScript. Explore every choice in a finite model, compare two checkers and replay executions. Experimental frontends also cover Blood, Rattle, TLA+ specifications and smart contracts.</p>
     <div class="actions">{link("install","Get started →",'class="primary"')}{link("trace-delivery","Explore a trace")}<a href="#case-studies">Case studies</a><a href="#smart-contracts">Smart contracts</a></div></div>
     <div class="figure">{read("docs/link.svg")}<small>EXAMPLE 03 &nbsp; / &nbsp; LOSSY DELIVERY</small>
     <div>Eventually delivered <b class="bad">Violated</b></div>
@@ -323,6 +326,7 @@ def home():
     <div class="actions">{link("asyncio","Try the asyncio examples →",'class="primary"')}</div>
     <h2 id="experimental-frontends">Experimental language and specification frontends</h2>
     <section class="cards" aria-labelledby="experimental-frontends">
+    <a href="blood.html"><strong>Blood</strong><small>Native verify models · Multi-step recovery <span>→</span></small></a>
     <a href="rattle.html"><strong>Rattle</strong><small>Native workers · Python adapter <span>→</span></small></a>
     <a href="tla.html"><strong>TLA+</strong><small>Existing specifications · Stateright-TL <span>→</span></small></a>
     </section>
@@ -341,7 +345,7 @@ nav = [
     ("Learn", ["install", "guide", "backends", "replay"]),
     ("Case studies", None),
     ("Languages", ["go", "c", "cpp", "java", "python", "javascript"]),
-    ("Experimental frontends", ["rattle", "tla"]),
+    ("Experimental frontends", ["blood", "rattle", "tla"]),
     ("Smart contracts", list(CONTRACTS)),
     ("Faults and contracts", ["discovery", "faults", "histories", "raftfaults", "prepare-vote"]),
     ("Reference", ["testing", "performance", "wire", "troubleshooting"]),
@@ -458,6 +462,7 @@ if __name__ == "__main__":
             "Case study" if slug in ("raft", "react", "rattle-raft", "kafka-envoy") else "Reference",
         )
     language_pages()
+    add("blood", "Blood frontend", tabs("blood") + local("blood/README.md"), "Experimental language guide")
     rattle_page()
     add(
         "tla", "TLA+ specifications",

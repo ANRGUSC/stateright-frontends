@@ -69,6 +69,10 @@ Keep the downloaded files in one directory and run these commands there. Each la
 
 On macOS the compiler does not search Homebrew's directories by default. Add `CPPFLAGS="$(pkg-config --cflags json-c)"` to the `make` commands and compile your harness with `$(pkg-config --cflags --libs json-c)`. On Windows run the C and C++ commands in the MSYS2 UCRT64 shell, with its `make` package installed.
 
+## Install the Blood frontend
+
+Use the source checkout, Blood 0.0.28, Clang 16+ and Git on Linux x86-64. The [Blood guide](blood.html) shows how to run an existing `verify.Spec`, grant the package process access and reproduce the multi-step recovery test. The compiler and library are separate from the six release packages.
+
 ## Install the Rattle worker adapter
 
 The experimental Rattle frontend runs from a source checkout and is not one of the release packages. Use the [Rattle guide](rattle.html) for the exact upstream compiler revision, required interfaces, engine commands and the optional guarded preview. The adapter compiles a Rattle model once and invokes it via Python for each successor request. It requires Linux x86-64, Python 3.11+, and the Python client on `PYTHONPATH` or installed in your environment.

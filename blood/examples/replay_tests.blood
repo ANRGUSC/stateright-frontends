@@ -1,0 +1,131 @@
+namespace examples.replay
+
+// Duplicate initial snapshots and action labels. A disabled action consumes no slot.
+@derive(Copy)
+struct Choices {}
+
+impl verify.Model<str, u8> for Choices {
+    fn init(_m: Self, mut out: Vec<str>) {
+        out.push("start")
+        out.push("start")
+        out.push("left")
+    }
+    fn actions(_m: Self, s: str, mut out: Vec<u8>) {
+        if s == "start" {
+            out.push(0)
+            out.push(1)
+            out.push(2)
+        }
+    }
+    fn step(_m: Self, s: str, a: u8) -> Option<str> {
+        if s != "start" { return .None }
+        match a { 1 => .Some("left"), 2 => .Some("right"), _ => .None }
+    }
+    fn check(_m: Self, s: str, mut broken: Vec<verify.FailureId>) {
+        if s == "right" {
+            broken.push(verify.FailureId.in_suite("choices", "left only", .Custom("right")))
+        }
+    }
+}
+
+impl verify.Named<u8> for Choices {
+    fn action_name(_m: Self, _a: u8) -> str { "send Δ" }
+}
+
+impl verify.Temporal<str, u8, str, u8> for Choices {
+    fn holds(_m: Self, p: str, s: str) -> bool { p == s }
+}
+
+test "exact keys, duplicate labels, safety and replay" {
+    let spec = verify.spec<Choices, str, u8>(Choices {})
+    let p = stateright.plan<str, u8>()
+    let right = p.atom("side", "right")
+    let missing = p.atom("side", "missing")
+    let safe = p.safe()
+    p.query("find right", .Reach, right, [])
+    p.query("find missing", .Reach, missing, [])
+    p.query("safe", .Invariant, safe, [])
+
+    provide { std.sys.Host } {
+        for backend in [stateright.Backend.TL, .Upstream, .Both] {
+            let r = p.check(spec, .{ backend })?
+            let assert .Some(g) = r.complete
+            assert g.states == 3 && g.edges == 4 && g.depth == 1
+            assert r.results[0].verdict == .Witness
+            assert r.results[1].verdict == .Unreachable
+            assert r.results[2].verdict == .Violated
+            let assert .Some(t) = r.results[0].trace
+            assert t.start == "start" && t.prefix.len() == 1
+            assert t.prefix[0].slot == 1 && t.prefix[0].action == "send Δ"
+            assert t.prefix[0].to == "right"
+            stateright.replay(spec, .Terminal, t)?
+
+            let limited = p.check(spec, .{ backend, states: 1 })?
+            assert limited.complete is .None
+            for a in limited.results { assert a.verdict == .Inconclusive }
+        }
+    }
+}
+
+test "reject altered moves, illegal stutters and open cycles" {
+    let spec = verify.spec<Choices, str, u8>(Choices {})
+    let t = stateright.Trace<str> { start: "right", prefix: Vec.new(), cycle: Vec.new() }
+    assert (try stateright.replay(spec, .Terminal, t)) is .Err(_)
+    t.start = "start"
+    t.prefix.push(stateright.Hop { slot: 0, action: "send Δ", to: "right" })
+    assert (try stateright.replay(spec, .Terminal, t)) is .Err(_)
+    t.prefix[0].slot = 1
+    t.prefix[0].action = "other"
+    assert (try stateright.replay(spec, .Terminal, t)) is .Err(_)
+    t.prefix[0].action = "send Δ"
+    t.cycle = t.prefix.clone()
+    t.prefix.clear()
+    assert (try stateright.replay(spec, .Terminal, t)) is .Err(_)
+    t.cycle[0] = stateright.Hop { slot: -1, action: "", to: "start" }
+    assert (try stateright.replay(spec, .Terminal, t)) is .Err(_)
+    stateright.replay(spec, .Tlc, t)?
+    t.start = "left"
+    t.cycle[0].to = "left"
+    stateright.replay(spec, .Terminal, t)?
+}
+
+// Row 2 can be batched with row 1. Its invalid label must neither poison
+// a check that stops at depth 1 nor turn state 2 into a terminal state.
+@derive(Copy)
+struct BadLabel {}
+
+impl verify.Model<u8, u8> for BadLabel {
+    fn init(_m: Self, mut out: Vec<u8>) { out.push(0) }
+    fn actions(_m: Self, s: u8, mut out: Vec<u8>) { out.push(s) }
+    fn step(_m: Self, s: u8, _a: u8) -> Option<u8> { .Some(s + 1) }
+}
+
+impl verify.Named<u8> for BadLabel {
+    fn action_name(_m: Self, a: u8) -> str { if a == 2 { "" } else { "advance" } }
+}
+
+impl verify.Temporal<u8, u8, u8, u8> for BadLabel {
+    fn holds(_m: Self, p: u8, s: u8) -> bool { p == s }
+}
+
+test "defer a failing row only until the checker needs it" {
+    let spec = verify.spec<BadLabel, u8, u8>(BadLabel {})
+    let p = stateright.plan<u8, u8>()
+    let goal = p.atom("goal", 3)
+    p.query("can advance", .Reach, goal, [])
+    provide { std.sys.Host } {
+        for backend in [stateright.Backend.TL, .Upstream] {
+            let limited = p.check(spec, .{ backend, depth: 1 })?
+            assert limited.results[0].verdict == .Inconclusive
+            assert limited.results[0].reason == "Depth"
+            let rejected = try {
+                let _ = p.check(spec, .{ backend })?
+                false
+            } catch {
+                stateright.Error { detail } => detail == "empty action reserved for stutters",
+                _ => ?,
+            }
+            assert rejected
+        }
+    }
+}

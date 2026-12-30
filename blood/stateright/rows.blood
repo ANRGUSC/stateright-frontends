@@ -1,0 +1,130 @@
+namespace stateright
+
+// Slots count enabled actions only. Exploration and replay use the same order.
+priv struct Edge<S, A> { name: str, action: A, to: S }
+
+priv fn successors<M: verify.Model<S, A> + verify.Named<A>, S, A>(
+    m: M, state: S,
+) -> Vec<Edge<S, A>> fails { Error } {
+    let actions = Vec.new<A>()
+    verify.Model.actions(m, state, mut actions)
+    let edges = Vec.new<Edge<S, A>>()
+    for action in move actions {
+        if verify.Model.step(m, state, action) is .Some(to) {
+            let name = verify.Named.action_name(m, action)
+            if name == "" { fail Error { detail: "empty action reserved for stutters" } }
+            edges.push(Edge { name, action, to })
+        }
+    }
+    edges
+}
+
+@derive(Eq, Hash, std.Json)
+priv struct ActionKind { name: str, truth: Vec<u64> }
+
+@derive(std.Json)
+priv struct Definitions { states: Vec<Vec<u64>>, actions: Vec<ActionKind> }
+
+// No removals. Map's insertion order gives exact dense IDs and reverse lookup.
+priv struct Table<S> {
+    states: Map<S, ()>
+    state_kinds: Map<Vec<u64>, ()>
+    action_kinds: Map<ActionKind, ()>
+    failed: Option<(u64, Error)>
+}
+
+priv fn word(n: u64) -> u32 fails { Error } {
+    if n > 4294967295 { fail Error { detail: "stateright/2 word overflow" } }
+    n.to_u32()
+}
+
+priv fn intern<T: Eq + Hash>(mut ids: Map<T, ()>, move key: T) -> u32 fails { Error } {
+    if ids.index_of_opt(key) is .Some(id) { return word(id)? }
+    let id = word(ids.len())?
+    ids.insert(move key, ())
+    id
+}
+
+priv fn kind<T: Eq + Hash + std.Clone>(
+    mut ids: Map<T, ()>, mut added: Vec<T>, move key: T,
+) -> u32 fails { Error } {
+    if ids.index_of_opt(key) is .Some(id) { return word(id)? }
+    added.push(key.clone())
+    intern(mut ids, move key)?
+}
+
+priv fn state_truth<M: verify.Model<S, A> + verify.Temporal<S, A, P, K>, S, A, P, K>(
+    plan: Plan<P, K>, m: M, state: S,
+) -> Vec<u64> {
+    let truth = Vec.new<u64>()
+    for atom in plan.atoms {
+        if verify.Temporal.holds(m, atom.1, state) { truth.push(atom.0) }
+    }
+    if plan.checks.len() > 0 {
+        let broken = Vec.new<verify.FailureId>()
+        verify.Model.check(m, state, mut broken)
+        if broken.len() == 0 { truth.append_cloned(plan.checks) }
+    }
+    truth
+}
+
+priv fn action_truth<M: verify.Temporal<S, A, P, K>, S, A, P, K: Eq>(
+    plan: Plan<P, K>, m: M, action: A,
+) -> Vec<u64> {
+    let truth = Vec.new<u64>()
+    if plan.laws.len() > 0 && verify.Temporal.law(m, action) is .Some(law) {
+        for atom in plan.laws {
+            if atom.1 == law { truth.push(atom.0) }
+        }
+    }
+    truth
+}
+
+priv fn block<
+    M: verify.Model<S, A> + verify.Named<A> + verify.Temporal<S, A, P, K>,
+    S: Eq + Hash + std.Clone, A, P, K: Eq,
+>(
+    plan: Plan<P, K>, m: M, mut table: Table<S>, first: u64, count: u64,
+) -> std.bytes.Bytes fails { Error } {
+    if count == 0 || first >= table.states.len() {
+        fail Error { detail: "invalid expansion request" }
+    }
+    let added = Definitions { states: Vec.new(), actions: Vec.new() }
+    let body = std.bytes.Bytes.new()
+    let rows = 0u64
+    while rows < count && first + rows < table.states.len() && body.len() < 1048576 {
+        let id = first + rows
+        if table.failed is .Some(prev) && prev.0 == id {
+            if rows == 0 { fail prev.1.clone() }
+            break
+        }
+        // Finish a whole row before interning anything. A bound may stop the
+        // engine before it asks for a later, failing row in this batch.
+        let state = table.states.keys_view()[id].clone()
+        let edges = try { successors<M, S, A>(m, state)? } catch {
+            err => {
+                if rows == 0 { fail err }
+                table.failed = .Some((id, err))
+                break
+            },
+        }
+        let truth = state_truth<M, S, A, P, K>(plan, m, state)
+        body.push_u32_le(kind(mut table.state_kinds, mut added.states, move truth)?)
+        body.push_u32_le(word(edges.len())?)
+        for edge in move edges {
+            let truth = action_truth<M, S, A, P, K>(plan, m, edge.action)
+            let action = ActionKind { name: edge.name, truth }
+            body.push_u32_le(kind(mut table.action_kinds, mut added.actions, move action)?)
+            body.push_u32_le(intern(mut table.states, move edge.to)?)
+        }
+        rows = rows + 1
+    }
+    let defs = if added.states.len() + added.actions.len() == 0 { "" } else { std.json.encode(added) }
+    let out = std.bytes.Bytes.new()
+    out.push_u32_le(word(rows)?)
+    out.push_u32_le(word(defs.len())?)
+    out.push_u32_le(word(body.len() / 4)?)
+    out.push_str(defs)
+    out.push_bytes(body.view_of())
+    out
+}

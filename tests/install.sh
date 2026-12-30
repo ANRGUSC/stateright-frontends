@@ -5,6 +5,35 @@ root="$PWD"
 dest=$(mktemp -d)
 trap 'rm -rf "$dest"' EXIT
 export PATH="$root/engine/target/release:$root/engine-upstream/target/release:$PATH"
+if [[ ${1:-} == --blood ]]; then
+    # Exercise a fetched dependency, including its explicit Process grant.
+    cd "$dest"
+    mkdir -p source/blood consumer
+    cp -R "$root/blood/stateright" source/blood/
+    git -C source init -q
+    git -C source add blood/stateright
+    git -C source -c user.name=Smoke -c user.email=smoke@example.org commit -qm "Test package"
+    rev=$(git -C source rev-parse HEAD)
+    cp "$root/blood/examples/channel.blood" consumer/
+    cd consumer
+    cat > package.blood <<BLOOD
+Package {
+    name: "examples"
+    deps: [
+        Dep { name: "verify", source: .Blood }
+        Dep {
+            name: "stateright", caps: [.Process]
+            source: .Git { url: "file://$dest/source", path: "blood/stateright", rev: "$rev" }
+        }
+    ]
+}
+BLOOD
+    export BLOOD_PKG_ALLOW_LOCAL=1
+    blood pkg lock
+    blood build --frozen examples.channel.main -o channel
+    ./channel stateright-tl Terminal 4 0 | grep -x 'stateright-tl 9 13 4'
+    exit 0
+fi
 make -C c install PREFIX="$dest/native"
 make -C cpp install PREFIX="$dest/cxx"
 python3 -m pip install --disable-pip-version-check --target "$dest/py" ./python

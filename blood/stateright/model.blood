@@ -1,0 +1,165 @@
+namespace stateright
+
+@derive(Eq, Show)
+pub struct Error { detail: str }
+
+@derive(Copy, Eq)
+pub enum Backend { TL, Upstream, Both }
+
+@derive(Copy, Eq, std.Json)
+pub enum Mode { Terminal, Tlc }
+
+/// A zero bound leaves that resource unrestricted.
+pub struct Options {
+    backend: Backend = .TL
+    mode: Mode = .Terminal
+    states: u64 = 0
+    edges: u64 = 0
+    depth: u64 = 0
+    product_nodes: u64 = 0
+    product_edges: u64 = 0
+    timeout_ns: u64 = 0
+    engine: str = ""
+}
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Kind { Invariant, Reach, Recover, Ltl, CtlStar }
+
+/// A node of the plan that built it. Reusing a formula shares its node across
+/// queries. A plan given another plan's formula fails its check.
+@derive(Copy)
+pub struct Formula { priv id: u64, priv stamp: u64 }
+
+@derive(Copy)
+pub struct Fair { priv step: Formula, priv strong: bool }
+
+pub fn weak(step: Formula) -> Fair { Fair { step, strong: false } }
+pub fn strong(step: Formula) -> Fair { Fair { step, strong: true } }
+
+@derive(std.Json)
+priv struct Node { op: str, name: str = "", left: u64 = 0, right: u64 = 0 }
+
+@derive(Copy, std.Json)
+priv struct Assumption { id: u64, strong: bool }
+
+@derive(std.Json)
+priv struct Query { kind: Kind, root: u64, fair: Vec<Assumption> }
+
+/// P and K are the predicate and law types of verify.Temporal.
+pub struct Plan<P, K> {
+    priv nodes: Vec<Node>
+    // One process-unique stamp per node. A single owner ID per plan would not
+    // distinguish nodes added separately to a plan and its clone.
+    priv stamps: Vec<u64>
+    priv atoms: Vec<(u64, P)>
+    priv laws: Vec<(u64, K)>
+    priv checks: Vec<u64>
+    priv names: Vec<str>
+    priv queries: Vec<Query>
+    // The first use of another plan's formula. Plan.check reports it.
+    priv foreign: Option<str>
+}
+
+pub fn plan<P, K>() -> Plan<P, K> {
+    Plan {
+        nodes: Vec.new(), stamps: Vec.new(), atoms: Vec.new(), laws: Vec.new(),
+        checks: Vec.new(), names: Vec.new(), queries: Vec.new(), foreign: .None,
+    }
+}
+
+priv fn Plan.add<P, K>(mut p: Plan<P, K>, move node: Node) -> Formula {
+    let id = p.nodes.len()
+    let stamp = std.sync.next_unique_id()
+    p.nodes.push(move node)
+    p.stamps.push(stamp)
+    Formula { id, stamp }
+}
+
+// Every formula from a caller passes through here. After a mismatch the index
+// is only a placeholder, because Plan.check refuses the whole plan.
+priv fn Plan.index<P, K>(mut p: Plan<P, K>, f: Formula, user: str) -> u64 {
+    if f.id < p.stamps.len() && p.stamps[f.id] == f.stamp { return f.id }
+    if p.foreign is .None { p.foreign = .Some(user.clone()) }
+    0
+}
+
+priv fn Plan.unary<P, K>(mut p: Plan<P, K>, op: str, a: Formula) -> Formula {
+    let left = p.index(a, op)
+    p.add(Node { op: op.clone(), left })
+}
+
+priv fn Plan.binary<P, K>(mut p: Plan<P, K>, op: str, a: Formula, b: Formula) -> Formula {
+    let left = p.index(a, op)
+    let right = p.index(b, op)
+    p.add(Node { op: op.clone(), left, right })
+}
+
+pub fn Plan.atom<P, K>(mut p: Plan<P, K>, name: str, move pred: P) -> Formula {
+    p.atoms.push((p.nodes.len(), pred))
+    p.add(Node { op: "state", name: name.clone() })
+}
+
+/// True when verify.Model.check reports no broken invariant in the state.
+pub fn Plan.safe<P, K>(mut p: Plan<P, K>) -> Formula {
+    p.checks.push(p.nodes.len())
+    p.add(Node { op: "state", name: "Model.check" })
+}
+
+/// A real action with this verify.Temporal.law. Synthetic stutters never match.
+pub fn Plan.step<P, K>(mut p: Plan<P, K>, name: str, move law: K) -> Formula {
+    p.laws.push((p.nodes.len(), law))
+    p.add(Node { op: "step", name: name.clone() })
+}
+
+pub fn Plan.negate<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.unary("not", a)
+}
+pub fn Plan.next<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.unary("next", a)
+}
+pub fn Plan.always<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.unary("always", a)
+}
+pub fn Plan.eventually<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.unary("eventually", a)
+}
+pub fn Plan.exists<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.unary("exists", a)
+}
+pub fn Plan.forall<P, K>(mut p: Plan<P, K>, a: Formula) -> Formula {
+    p.unary("forall", a)
+}
+pub fn Plan.and<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.binary("and", a, b)
+}
+pub fn Plan.or<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.binary("or", a, b)
+}
+pub fn Plan.implies<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.binary("implies", a, b)
+}
+pub fn Plan.until<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.binary("until", a, b)
+}
+pub fn Plan.weak_until<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.binary("weak_until", a, b)
+}
+pub fn Plan.release<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.binary("release", a, b)
+}
+pub fn Plan.leads_to<P, K>(mut p: Plan<P, K>, a: Formula, b: Formula) -> Formula {
+    p.binary("leads_to", a, b)
+}
+
+pub fn Plan.query<P, K>(mut p: Plan<P, K>, name: str, kind: Kind, root: Formula, fair: [Fair]) {
+    let user = "query $name"
+    let at = p.index(root, user)
+    let assumptions = Vec.new<Assumption>()
+    for f in fair {
+        let id = p.index(f.step, user)
+        assumptions.push(Assumption { id, strong: f.strong })
+    }
+    p.names.push(name.clone())
+    p.queries.push(Query { kind, root: at, fair: assumptions })
+}

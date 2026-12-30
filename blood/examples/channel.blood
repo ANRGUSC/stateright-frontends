@@ -1,0 +1,113 @@
+namespace examples.channel
+
+@derive(Copy)
+struct Channel { packets: i64 }
+@derive(Copy, Eq)
+enum Action { Loss, Deliver, Retry }
+@derive(Copy)
+enum Predicate { Done, Backoff, Lossless }
+
+impl verify.Model<i64, Action> for Channel {
+    fn init(_m: Self, mut out: Vec<i64>) { out.push(0) }
+
+    fn actions(m: Self, i: i64, mut out: Vec<Action>) {
+        if i < 0 {
+            out.push(.Retry)
+        } else if i < m.packets {
+            out.push(.Loss)
+            out.push(.Deliver)
+        }
+    }
+
+    fn step(m: Self, i: i64, action: Action) -> Option<i64> {
+        match action {
+            .Retry if i < 0 => .Some(-i - 1),
+            .Loss if i >= 0 && i < m.packets => .Some(-i - 1),
+            .Deliver if i >= 0 && i < m.packets => .Some(i + 1),
+            _ => .None,
+        }
+    }
+
+    fn check(m: Self, i: i64, mut broken: Vec<verify.FailureId>) {
+        if i < -m.packets || i > m.packets {
+            broken.push(verify.FailureId.in_suite("channel", "safe", .Custom("packet count")))
+        }
+    }
+}
+
+impl verify.Named<Action> for Channel {
+    fn action_name(_m: Self, a: Action) -> str {
+        match a { .Loss => "loss", .Deliver => "deliver", .Retry => "retry" }
+    }
+}
+
+impl verify.Temporal<i64, Action, Predicate, Action> for Channel {
+    fn holds(m: Self, p: Predicate, i: i64) -> bool {
+        match p { .Done => i == m.packets, .Backoff => i < 0, .Lossless => i >= 0 }
+    }
+
+    fn law(_m: Self, a: Action) -> Option<Action> {
+        if a == .Deliver { .Some(a) } else { .None }
+    }
+}
+
+fn properties() -> stateright.Plan<Predicate, Action> {
+    let p = stateright.plan<Predicate, Action>()
+    let done = p.atom("done", .Done)
+    let send = p.step("send", .Deliver)
+    let safe = p.safe()
+    let backoff = p.atom("backoff", .Backoff)
+    let lossless = p.atom("lossless", .Lossless)
+    let pending = p.negate(done)
+    let either = p.or(done, pending)
+    let live = p.eventually(done)
+    p.query("safe", .Invariant, safe, [])
+    p.query("backoff", .Reach, backoff, [])
+    p.query("lossless", .Invariant, lossless, [])
+    p.query("live", .Ltl, live, [])
+    p.query("weak", .Ltl, live, [stateright.weak(send)])
+    p.query("strong", .Ltl, live, [stateright.strong(send)])
+    let response = p.leads_to(pending, done)
+    p.query("response", .Ltl, response, [])
+    let final = p.always(done)
+    let stable = p.eventually(final)
+    p.query("stable", .Ltl, stable, [])
+    let recurs = p.always(live)
+    p.query("recurs", .Ltl, recurs, [])
+    let first = p.next(send)
+    p.query("first", .Ltl, first, [])
+    let until = p.until(pending, done)
+    p.query("until", .Ltl, until, [])
+    let lhs = p.weak_until(either, done)
+    let rhs = p.release(done, either)
+    let both = p.and(lhs, rhs)
+    let implies = p.implies(both, either)
+    let operators = p.always(implies)
+    p.query("operators", .Ltl, operators, [])
+    p.query("recover", .Recover, done, [])
+    p
+}
+
+pub fn main() fails { stateright.Error, std.sys.IoError, std.json.Bad, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let backend: stateright.Backend = match (args.get_cloned(0) ?? "stateright-tl") {
+            "stateright-tl" => .TL, "stateright" => .Upstream, "both" => .Both,
+            _ => fail stateright.Error { detail: "invalid backend" },
+        }
+        let mode: stateright.Mode = match (args.get_cloned(1) ?? "Terminal") {
+            "Terminal" => .Terminal, "Tlc" => .Tlc,
+            _ => fail stateright.Error { detail: "invalid completion mode" },
+        }
+        let packets = std.num.parse_i64(args.get_cloned(2) ?? "1")?
+        let states = std.num.parse_u64(args.get_cloned(3) ?? "0")?
+        if packets < 1 || args.len() > 4 { fail stateright.Error { detail: "invalid arguments" } }
+        let spec = verify.spec<Channel, i64, Action>(Channel { packets })
+        let report = properties().check(spec, .{ backend, mode, states })?
+        let g = report.complete ?? stateright.Stats { states: 0, edges: 0, depth: 0 }
+        std.sys.Stdio.write_out("${report.backend} ${g.states} ${g.edges} ${g.depth}\n")?
+        for answer in report.results {
+            std.sys.Stdio.write_out("${answer.name} ${answer.verdict.text()} ${answer.reason}\n")?
+        }
+    }
+}

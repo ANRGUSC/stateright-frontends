@@ -1,0 +1,138 @@
+namespace stateright
+
+@derive(Copy, Eq, std.Json)
+pub struct Stats { states: u64, edges: u64, depth: u64 }
+
+@derive(Copy, Eq, std.Json)
+pub enum Verdict { Verified, Violated, Witness, Unreachable, Inconclusive }
+
+pub fn Verdict.text(v: Verdict) -> str {
+    match v {
+        .Verified => "Verified", .Violated => "Violated", .Witness => "Witness",
+        .Unreachable => "Unreachable", .Inconclusive => "Inconclusive",
+    }
+}
+
+pub struct Hop<S> { slot: i64, action: str, to: S }
+pub struct Trace<S> { start: S, prefix: Vec<Hop<S>>, cycle: Vec<Hop<S>> }
+pub struct Answer<S> { name: str, verdict: Verdict, reason: str, trace: Option<Trace<S>> }
+pub struct Report<S> { backend: str, mode: Mode, complete: Option<Stats>, results: Vec<Answer<S>> }
+
+@derive(std.Json)
+priv struct WireHop { slot: i64, action: str, to: u64 }
+@derive(std.Json)
+priv struct WireTrace { start: u64, prefix: Vec<WireHop>, cycle: Vec<WireHop> }
+@derive(std.Json)
+priv struct WireAnswer { verdict: Verdict, reason: str = "", trace: Option<WireTrace> }
+
+@derive(std.Json)
+priv struct Message {
+    version: str
+    expand: Option<u64>
+    count: Option<u64>
+    backend: str = ""
+    complete: Option<Stats>
+    results: Vec<WireAnswer> = Vec.new()
+}
+
+priv fn follow<M: verify.Model<S, A> + verify.Named<A>, S: Eq + std.Clone, A>(
+    m: M, mode: Mode, start: S, path: Vec<Hop<S>>,
+) -> S fails { Error } {
+    let state = start.clone()
+    for hop in path {
+        let edges = successors<M, S, A>(m, state)?
+        if hop.slot == -1 {
+            if hop.action != "" || (mode == .Terminal && edges.len() != 0) {
+                fail Error { detail: "illegal synthetic stutter" }
+            }
+        } else {
+            if hop.slot < 0 || hop.slot.to_u64() >= edges.len() {
+                fail Error { detail: "invalid action slot" }
+            }
+            let slot = hop.slot.to_u64()
+            if edges[slot].name != hop.action { fail Error { detail: "wrong action" } }
+            state = edges[slot].to.clone()
+        }
+        if state != hop.to { fail Error { detail: "wrong target" } }
+    }
+    state
+}
+
+/// Re-execute both legs of the trace against the original Blood model.
+pub fn replay<M: verify.Model<S, A> + verify.Named<A>, S: Eq + std.Clone, A>(
+    spec: verify.Spec<M, S, A, verify.Exact<M, S>>, mode: Mode, trace: Trace<S>,
+) fails { Error } {
+    let initial = Vec.new<S>()
+    verify.Model.init(spec.model, mut initial)
+    if !initial.contains(trace.start) { fail Error { detail: "invalid initial state" } }
+    let entry = follow<M, S, A>(spec.model, mode, trace.start, trace.prefix)?
+    let end = follow<M, S, A>(spec.model, mode, entry, trace.cycle)?
+    if end != entry { fail Error { detail: "open cycle" } }
+}
+
+priv fn hops<S: std.Clone>(states: Vec<(S, ())>, path: Vec<WireHop>) -> Vec<Hop<S>> fails { Error } {
+    let out = Vec.new<Hop<S>>()
+    for h in path {
+        if h.to >= states.len() { fail Error { detail: "unknown trace target" } }
+        out.push(Hop { slot: h.slot, action: h.action.clone(), to: states[h.to].0.clone() })
+    }
+    out
+}
+
+priv fn validate(q: Query, answer: WireAnswer, complete: bool) fails { Error } {
+    if answer.verdict == .Inconclusive {
+        if answer.reason == "" || answer.trace is .Some(_) {
+            fail Error { detail: "invalid inconclusive answer" }
+        }
+        return
+    }
+    let reach = q.kind == .Reach
+    let has_trace = answer.verdict is .Violated | .Witness
+    if !complete || reach != (answer.verdict is .Witness | .Unreachable)
+        || has_trace != (answer.trace is .Some(_)) {
+        fail Error { detail: "invalid verdict for query" }
+    }
+    if answer.trace is .Some(t) {
+        let cycle = t.cycle.len() > 0
+        if q.kind == .CtlStar {
+            if (cycle && q.fair.len() == 0) || (!cycle && t.prefix.len() > 0) {
+                fail Error { detail: "invalid CTL* trace" }
+            }
+        } else if cycle != (q.kind == .Ltl) {
+            fail Error { detail: "invalid trace cycle" }
+        }
+    }
+}
+
+priv fn report<M: verify.Model<S, A> + verify.Named<A>, S: Eq + std.Clone, A, P, K>(
+    plan: Plan<P, K>, spec: verify.Spec<M, S, A, verify.Exact<M, S>>,
+    mode: Mode, backend: str, states: Vec<(S, ())>, msg: Message,
+) -> Report<S> fails { Error } {
+    if msg.backend != backend || msg.results.len() != plan.queries.len() || msg.count is .Some(_) {
+        fail Error { detail: "wrong backend, result count or message type" }
+    }
+    if msg.complete is .Some(g) {
+        if g.states != states.len() || g.depth >= g.states || g.edges < g.states {
+            fail Error { detail: "invalid graph statistics" }
+        }
+    }
+    let results = Vec.new<Answer<S>>()
+    for i in 0..msg.results.len() {
+        let a = msg.results[i]
+        validate(plan.queries[i], a, msg.complete is .Some(_))?
+        let trace: Option<Trace<S>> = if a.trace is .Some(raw) {
+            if raw.start >= states.len() { fail Error { detail: "unknown trace start" } }
+            let t = Trace {
+                start: states[raw.start].0.clone(),
+                prefix: hops(states, raw.prefix)?,
+                cycle: hops(states, raw.cycle)?,
+            }
+            replay(spec, mode, t)?
+            .Some(t)
+        } else { .None }
+        results.push(Answer {
+            name: plan.names[i].clone(), verdict: a.verdict, reason: a.reason.clone(), trace,
+        })
+    }
+    Report { backend: backend.clone(), mode, complete: msg.complete, results }
+}

@@ -37,6 +37,11 @@ with sync_playwright() as p:
                 for i in range(end + 1):
                     tab.locator("#next").click()
                 assert "repeats" in tab.locator("#position").inner_text()
+            elif f.name == "blood.html":
+                guide = tab.locator("main")
+                assert "AG EF Ack" in guide.inner_text()
+                assert guide.locator('a[href$="/blood/examples/recovery_tests.blood"]').count() >= 1
+                assert guide.locator('.switch a[aria-current="page"]').inner_text() == "Blood"
             elif f.name == "rattle.html":
                 guide = tab.locator("main")
                 assert "RATTLE_COMPILER=guarded" in guide.inner_text()
@@ -57,6 +62,7 @@ with sync_playwright() as p:
                 for slug in ("evm", "soroban", "move", "sui"):
                     assert tab.locator(f'main .contracts a[href="{slug}.html"]').count() == 1
                     assert tab.locator(f'aside a[href="{slug}.html"]').count() == 1
+                assert tab.locator('main .cards a[href="blood.html"]').count() == 1
                 card = tab.locator('main .cards a[href="rattle.html"]')
                 assert card.count() == 1
                 card.click()

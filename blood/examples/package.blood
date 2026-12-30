@@ -1,0 +1,7 @@
+Package {
+    name: "examples"
+    deps: [
+        Dep { name: "stateright", caps: [.Process] }
+        Dep { name: "verify", source: .Blood }
+    ]
+}
