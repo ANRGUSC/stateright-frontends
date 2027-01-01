@@ -14,7 +14,7 @@ typedef int (*sr_next)(void *, const char *, sr_row *);
 typedef int (*sr_pred)(void *, const char *);
 typedef int (*sr_transition)(void *, const char *, const char *, const char *);
 typedef int sr_formula;
-typedef enum { SR_TL, SR_UPSTREAM, SR_BOTH, SR_SANGUINE } sr_backend;
+typedef enum { SR_TL, SR_UPSTREAM, SR_BOTH, SR_SANGUINE, SR_ALL } sr_backend;
 typedef enum { SR_TERMINAL, SR_TLC } sr_mode;
 typedef enum { SR_INVARIANT, SR_REACH, SR_RECOVER, SR_LTL, SR_CTLSTAR } sr_kind;
 typedef enum {

@@ -18,7 +18,7 @@ In Windows PowerShell, extract into a dedicated directory, then use `$env:Path =
 
 ## Optional Sanguine-TL backend
 
-On Linux x86-64, follow [the Sanguine-TL installation guide](sanguine.md) to install `sanguine-engine` separately. The existing release archives and default checker are unchanged.
+On Linux x86-64, follow [the Sanguine-TL installation guide](sanguine.md) to install `sanguine-engine` separately. The default checker is unchanged. Source-build the Rust engines from the same revision to obtain `stateright-all`, then select `all` to compare the three engines.
 
 ## Get the examples
 

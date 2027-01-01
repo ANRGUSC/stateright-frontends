@@ -181,19 +181,19 @@ All six general-purpose clients, the Blood frontend and the Python client used b
 
 ## Select a backend
 
-**Stateright-TL is the library default.** Change one option to use original Stateright, experimental Sanguine-TL, or run the two Rust engines on the same model. The lab drivers explicitly default to comparison mode. For Go, an executable override or SR_ENGINE can override automatic selection when no backend is specified.
+**Stateright-TL is the library default.** Change one option to use original Stateright, experimental Sanguine-TL, run the two Rust engines on the same model, or compare all three. The lab drivers explicitly default to comparison mode. For Go, an executable override or SR_ENGINE can override automatic selection when no backend is specified.
 
-| Language | TL | Upstream | Sanguine-TL (experimental) | Compare (Rust engines) |
-|---|---|---|---|---|
-| Go | `sr.TL` | `sr.Upstream` | `sr.Sanguine` | `sr.Both` in `sr.Options.Backend` |
-| C and C++ | `SR_TL` | `SR_UPSTREAM` | `SR_SANGUINE` | `SR_BOTH` in `sr_options.backend` |
-| Java | `Backend.TL` | `Backend.UPSTREAM` | `Backend.SANGUINE` | `new Options(Backend.BOTH)` |
-| Python | `backend="stateright-tl"` | `backend="stateright"` | `backend="sanguine-tl"` | `backend="both"` |
-| JavaScript and TypeScript | `{backend: "stateright-tl"}` | `{backend: "stateright"}` | `{backend: "sanguine-tl"}` | `{backend: "both"}` |
-| Blood | `.TL` | `.Upstream` | `.Sanguine` | `.Both` in `stateright.Options.backend` |
-| Rattle | Python `model.check(..., backend="stateright-tl")` | `backend="stateright"` | `backend="sanguine-tl"` | `backend="both"` through the Python API |
+| Language | TL | Upstream | Sanguine-TL (experimental) | Compare (Rust engines) | Compare all three |
+|---|---|---|---|---|---|
+| Go | `sr.TL` | `sr.Upstream` | `sr.Sanguine` | `sr.Both` | `sr.All` in `sr.Options.Backend` |
+| C and C++ | `SR_TL` | `SR_UPSTREAM` | `SR_SANGUINE` | `SR_BOTH` | `SR_ALL` in `sr_options.backend` |
+| Java | `Backend.TL` | `Backend.UPSTREAM` | `Backend.SANGUINE` | `new Options(Backend.BOTH)` | `new Options(Backend.ALL)` |
+| Python | `backend="stateright-tl"` | `backend="stateright"` | `backend="sanguine-tl"` | `backend="both"` | `backend="all"` |
+| JavaScript and TypeScript | `{backend: "stateright-tl"}` | `{backend: "stateright"}` | `{backend: "sanguine-tl"}` | `{backend: "both"}` | `{backend: "all"}` |
+| Blood | `.TL` | `.Upstream` | `.Sanguine` | `.Both` | `.All` in `stateright.Options.backend` |
+| Rattle | Python `model.check(..., backend="stateright-tl")` | `backend="stateright"` | `backend="sanguine-tl"` | `backend="both"` | `backend="all"` through the Python API |
 
-Install the three Rust executables for the existing `both` comparison. See [Sanguine-TL installation and scope](docs/sanguine.md) for the optional fourth executable and three-engine validation. A disagreement between decisive verdicts, different graph statistics or a changed successor row fails the run. A query unsupported by one backend yields Inconclusive with both answers. The dual report uses TL traces for agreed results. The separate reports are available by recording a comparison; `SR_RECORD` and `SR_REPLAY` also work with a single engine (`stateright-tl`, `stateright` or `sanguine-tl`), which is useful for TL-only CTL\* and general LTL runs.
+Install the three Rust executables for the existing `both` comparison. See [Sanguine-TL installation and scope](docs/sanguine.md) for the optional native worker and three-engine comparison. A disagreement between decisive verdicts, different graph statistics or a changed successor row fails the run. A query unsupported by one backend yields Inconclusive with both answers. The dual report uses TL traces for agreed results. The separate `all` mode invokes `stateright-all`, requires all three engines, rejects any pair of conflicting decisive answers even if the third is Inconclusive, and returns Inconclusive if any checker cannot establish the query. A decisive three-way agreement uses TL traces and evidence retains all three reports. The separate reports are available by recording a comparison; `SR_RECORD` and `SR_REPLAY` also work with a single engine (`stateright-tl`, `stateright` or `sanguine-tl`), which is useful for TL-only CTL\* and general LTL runs.
 
 ```sh
 python3 python/lab.py delivery stateright-tl 0

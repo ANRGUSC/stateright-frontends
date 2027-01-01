@@ -105,6 +105,7 @@ pub fn Plan.check<
         .Upstream => ("stateright", "stateright-upstream"),
         .Both => ("both", "stateright-both"),
         .Sanguine => ("sanguine-tl", "sanguine-engine"),
+        .All => ("all", "stateright-all"),
     }
     let cmd = std.sys.command(if opts.engine == "" { program } else { opts.engine.clone() })
     cmd.timeout_ns = opts.timeout_ns

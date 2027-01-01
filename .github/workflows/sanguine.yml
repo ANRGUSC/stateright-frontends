@@ -59,4 +59,6 @@ jobs:
           python3 tests/conformance.py --sanguine
           python3 tests/conformance.py --blood --sanguine
       - name: Independent temporal oracle and evidence replay
-        run: python3 tests/sanguine.py
+        run: |
+          python3 tests/sanguine.py
+          python3 tests/all_comparison.py

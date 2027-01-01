@@ -62,7 +62,9 @@ static void properties(sr_model *m, int *n) {
 int main(int argc, char **argv) {
   sr_options o = {0};
   if (argc > 1) {
-    if (!strcmp(argv[1], "both"))
+    if (!strcmp(argv[1], "all"))
+      o.backend = SR_ALL;
+    else if (!strcmp(argv[1], "both"))
       o.backend = SR_BOTH;
     else if (!strcmp(argv[1], "stateright"))
       o.backend = SR_UPSTREAM;
