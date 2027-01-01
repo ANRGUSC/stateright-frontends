@@ -58,5 +58,6 @@ jobs:
           export PYTHONPATH="$PWD/python"
           python3 tests/conformance.py --sanguine
           python3 tests/conformance.py --blood --sanguine
+          SR_TEST_BACKENDS=both,stateright,stateright-tl,sanguine-tl python3 -m unittest test_model test_faults test_symmetry
       - name: Independent temporal oracle and evidence replay
         run: python3 tests/sanguine.py

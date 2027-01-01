@@ -2,6 +2,7 @@ import unittest
 from dataclasses import replace
 
 import stateright as sr
+from test_backends import TEST_BACKENDS
 from stateright.faults import World, campaign
 from stateright.symmetry import Symmetry, canonical_world
 
@@ -59,7 +60,7 @@ class SymmetryTests(unittest.TestCase):
         m = campaign(4, [row] * 3)
         q = Symmetry(m, lambda s: replace(s, world=canonical_world(s.world, (1, 2, 3))))
         prop = sr.reachable("paused", lambda s: all(p.mode == "paused" for p in s.world.peers[1:]))
-        for backend in sr.ENGINES:
+        for backend in TEST_BACKENDS:
             full = m.check(prop, backend=backend)
             reduced = q.check(prop, backend=backend)
             self.assertEqual((full.complete.states, reduced.complete.states), (8, 4))

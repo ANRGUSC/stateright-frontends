@@ -5,6 +5,7 @@ import sys
 import unittest
 
 import stateright as sr
+from test_backends import TEST_BACKENDS
 from stateright.faults import World, campaign, expand
 from fault_examples import CASES, lease
 
@@ -89,7 +90,7 @@ class Faults(unittest.TestCase):
                          [["drop", 0], ["deliver", 0]])
 
     def test_paired_backends_and_replay(self):
-        for backend in sr.ENGINES:
+        for backend in TEST_BACKENDS:
             for case, safe in CASES:
                 for hardened in (True, False):
                     with self.subTest(case=case.__name__, hardened=hardened, backend=backend):
