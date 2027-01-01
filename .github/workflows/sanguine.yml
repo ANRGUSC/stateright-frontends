@@ -65,3 +65,4 @@ jobs:
         run: |
           python3 tests/sanguine.py
           python3 tests/all_comparison.py
+          python3 tools/run_inspector/test_engine.py engine/target/release/stateright-all

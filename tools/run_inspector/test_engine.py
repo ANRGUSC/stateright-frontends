@@ -59,6 +59,15 @@ def test(binary):
         assert any(e["stage"] == "check" and e["status"] == "result" for e in events)
         assert events[-1]["stage"] == "complete"
         assert events[-1]["data"]["report"]["results"] == traced["results"]
+        if traced["backend"] in ("both", "all"):
+            expected = {"stateright-tl", "stateright"}
+            if traced["backend"] == "all":
+                expected.add("sanguine-tl")
+            started = {e["data"]["checker"] for e in events
+                       if e["stage"] == "dispatch" and e["status"] == "running"}
+            finished = {e["backend"] for e in events if e["stage"] == "complete"}
+            assert started == expected
+            assert expected <= finished
         log2 = Path(d) / "bounded.jsonl"
         bounded = dict(REQUEST, limits={"states": 1})
         result = run(binary, dict(env, SR_RUN_LOG=str(log2)), bounded)

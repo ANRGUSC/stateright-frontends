@@ -29,7 +29,15 @@ jobs:
       - name: Journal and adapter regressions
         run: |
           python3 tools/run_inspector/test_inspector.py
-          python3 tools/run_inspector/test_engine.py engine/target/release/stateright-engine engine-upstream/target/release/stateright-upstream
+          export PATH="$PWD/engine/target/release:$PWD/engine-upstream/target/release:$PATH"
+          python3 tools/run_inspector/test_engine.py engine/target/release/stateright-engine engine-upstream/target/release/stateright-upstream engine/target/release/stateright-both
+          mkdir -p inspector-example
+          PYTHONPATH="$PWD/python" python3 tools/run_inspector/run.py --log inspector-example/run.jsonl --record inspector-example/evidence.json -- python3 python/lab.py delivery both 1
+          cp tools/run_inspector/index.html inspector-example/index.html
+      - uses: actions/upload-artifact@v6
+        with:
+          name: inspector-example
+          path: inspector-example
       - name: Interactive browser smoke test
         run: |
           python3 -m pip install playwright
