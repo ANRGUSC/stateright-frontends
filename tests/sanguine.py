@@ -65,6 +65,26 @@ def main():
         subprocess.run([sys.executable, str(ROOT / "tools/inspect_trace.py"), str(record)],
                        check=True, timeout=60)
 
+    # Repeat recording and replay with the new comparison selector. The
+    # upstream engine cannot decide general LTL, so agreement is inconclusive.
+    with tempfile.TemporaryDirectory() as d:
+        record = Path(d) / "all.json"
+        env = dict(os.environ, PYTHONPATH=str(ROOT / "python"))
+        env.pop("SR_RECORD", None)
+        env.pop("SR_REPLAY", None)
+        cmd = [sys.executable, str(ROOT / "python/channel.py"), "all",
+               "Terminal", "4", "0"]
+        result = subprocess.check_output(cmd, env=dict(env, SR_RECORD=str(record)),
+                                         text=True, timeout=60)
+        require(result.startswith("all "), "comparison identity")
+        data = json.loads(record.read_text())
+        require({key for key in ("tl", "upstream", "sanguine") if key in data} ==
+                {"tl", "upstream", "sanguine"}, "missing comparison evidence")
+        require("first Inconclusive" in result, "unsupported answer promoted")
+        subprocess.run(cmd, env=dict(env, SR_REPLAY=str(record)), check=True, timeout=60)
+        subprocess.run([sys.executable, str(ROOT / "tools/inspect_trace.py"), str(record)],
+                       check=True, timeout=60)
+
     print(f"{decisive} decisive independent oracle checks, {unknown} inconclusive; "
           "fair CTL* and evidence checks passed")
 

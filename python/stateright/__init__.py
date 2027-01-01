@@ -11,6 +11,7 @@ from typing import Callable, Generic, Iterable, Hashable, TypeVar
 S = TypeVar("S")
 ENGINES = {
     "both": "stateright-both",
+    "all": "stateright-all",
     "stateright": "stateright-upstream",
     "stateright-tl": "stateright-engine",
     "sanguine-tl": "sanguine-engine",

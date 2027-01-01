@@ -361,7 +361,9 @@ int main(int argc, char **argv) {
     return 2;
   sr_options opts = {.backend = SR_BOTH};
   if (argc > 2) {
-    if (!strcmp(argv[2], "stateright"))
+    if (!strcmp(argv[2], "all"))
+      opts.backend = SR_ALL;
+    else if (!strcmp(argv[2], "stateright"))
       opts.backend = SR_UPSTREAM;
     else if (!strcmp(argv[2], "stateright-tl"))
       opts.backend = SR_TL;

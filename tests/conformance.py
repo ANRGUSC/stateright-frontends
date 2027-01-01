@@ -49,7 +49,7 @@ def validate(stdout, backend, mode, n, limit):
     ]
     expected += (
         ["Inconclusive"] * 3 + ["Verified"]
-        if backend == "stateright"
+        if backend in ("stateright", "all")
         else ["Violated", "Violated", "Verified", "Verified"]
     )
     if limited:
@@ -59,7 +59,11 @@ def validate(stdout, backend, mode, n, limit):
         fields = line.split(maxsplit=2)
         assert fields[:2] == [name, v], (line, name, v)
         if v == "Inconclusive":
-            assert fields[2].startswith("States" if limited else "Unsupported"), line
+            if backend == "all":
+                assert all(name in fields[2] for name in ("TL=", "upstream=", "sanguine=")), line
+                assert ("States" if limited else "Unsupported") in fields[2], line
+            else:
+                assert fields[2].startswith("States" if limited else "Unsupported"), line
         else:
             assert len(fields) == 2, line
     return tuple(line.split()[1] for line in lines)
@@ -90,8 +94,11 @@ def matrix():
                 if limit == 0 or limit >= 2 * n + 1:
                     assert outputs[0][:9] == outputs[1][:9]
                     paired += 9
-                    if len(outputs) == 3:
+                    if len(outputs) >= 3:
                         assert outputs[1] == outputs[2]
+                        paired += len(NAMES)
+                    if len(outputs) == 4:
+                        assert outputs[0] == outputs[3]
                         paired += len(NAMES)
     print(
         f"{count} verdict checks across {len(PROGRAMS)} frontends, {paired} shared pairs"
@@ -200,7 +207,7 @@ if __name__ == "__main__":
     parser.add_argument("--sanguine", action="store_true", help="also test the installed Sanguine backend")
     args = parser.parse_args()
     if args.sanguine:
-        BACKENDS += ("sanguine-tl",)
+        BACKENDS += ("sanguine-tl", "all")
     if args.blood:
         PROGRAMS = {"blood": ["bin/channel-blood"]}
     matrix()

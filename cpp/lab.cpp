@@ -294,7 +294,9 @@ int main(int argc, char **argv) try {
   opts.backend = SR_BOTH;
   if (argc > 2) {
     string b = argv[2];
-    if (b == "stateright")
+    if (b == "all")
+      opts.backend = SR_ALL;
+    else if (b == "stateright")
       opts.backend = SR_UPSTREAM;
     else if (b == "stateright-tl")
       opts.backend = SR_TL;

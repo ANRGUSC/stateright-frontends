@@ -22,7 +22,8 @@ public final class Stateright {
     BOTH("both", "stateright-both"),
     UPSTREAM("stateright", "stateright-upstream"),
     TL("stateright-tl", "stateright-engine"),
-    SANGUINE("sanguine-tl", "sanguine-engine");
+    SANGUINE("sanguine-tl", "sanguine-engine"),
+    ALL("all", "stateright-all");
     public final String id, executable;
 
     Backend(String id, String executable) {

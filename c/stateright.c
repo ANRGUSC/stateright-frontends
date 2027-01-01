@@ -447,7 +447,8 @@ static int decode(sr_model *m, sr_options o) {
   J *msg = m->response, *results = field(msg, "results"),
     *g = field(msg, "complete");
   const char *backend = text(field(msg, "backend"));
-  if (!eq(backend, o.backend == SR_BOTH ? "both"
+  if (!eq(backend, o.backend == SR_ALL ? "all"
+                    : o.backend == SR_BOTH ? "both"
                    : o.backend == SR_TL ? "stateright-tl"
                     : o.backend == SR_SANGUINE ? "sanguine-tl"
                                                : "stateright") ||
@@ -842,7 +843,7 @@ const sr_report *sr_check(sr_model *m, sr_options o) {
     return NULL;
   reset(m);
   m->error[0] = 0;
-  if (!len(m->initial) || !len(m->queries) || (unsigned)o.backend > SR_SANGUINE ||
+  if (!len(m->initial) || !len(m->queries) || (unsigned)o.backend > SR_ALL ||
       (unsigned)o.mode > SR_TLC) {
     fail(m, "invalid model or options");
     return NULL;
@@ -850,7 +851,8 @@ const sr_report *sr_check(sr_model *m, sr_options o) {
   m->new_states = array();
   m->new_actions = array();
   const char *exe = o.engine ? o.engine
-                             : (o.backend == SR_BOTH ? "stateright-both"
+                             : (o.backend == SR_ALL ? "stateright-all"
+                                 : o.backend == SR_BOTH ? "stateright-both"
                                 : o.backend == SR_TL ? "stateright-engine"
                                  : o.backend == SR_SANGUINE ? "sanguine-engine"
                                                            : "stateright-upstream");

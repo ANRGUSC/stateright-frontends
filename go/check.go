@@ -314,11 +314,14 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 	}
 	path := opt.Engine
 	if opt.Backend != "" {
-		if opt.Backend != Both && opt.Backend != TL && opt.Backend != Upstream && opt.Backend != Sanguine {
+		if opt.Backend != All && opt.Backend != Both && opt.Backend != TL && opt.Backend != Upstream && opt.Backend != Sanguine {
 			return nil, fmt.Errorf("unknown backend %q", opt.Backend)
 		}
 		if path == "" {
 			path = "stateright-engine"
+			if opt.Backend == All {
+				path = "stateright-all"
+			}
 			if opt.Backend == Both {
 				path = "stateright-both"
 			}
@@ -401,7 +404,7 @@ func Check[S any](ctx context.Context, m Model[S], opt Options, props ...Propert
 	if err != nil {
 		return nil, fmt.Errorf("stateright: engine: %w (%s)", err, stderr.String())
 	}
-	if (msg.Backend != string(Both) && msg.Backend != string(Upstream) && msg.Backend != string(TL) && msg.Backend != string(Sanguine)) || (opt.Backend != "" && Backend(msg.Backend) != opt.Backend) {
+	if (msg.Backend != string(All) && msg.Backend != string(Both) && msg.Backend != string(Upstream) && msg.Backend != string(TL) && msg.Backend != string(Sanguine)) || (opt.Backend != "" && Backend(msg.Backend) != opt.Backend) {
 		return nil, fmt.Errorf("stateright: unexpected backend %q", msg.Backend)
 	}
 	if g := msg.Complete; g != nil && (g.States != len(s.states) || g.Edges < g.States || g.Depth < 0 || g.Depth >= g.States) {

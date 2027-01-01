@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 
 const engines = new Map([
   ["both", "stateright-both"],
+  ["all", "stateright-all"],
   ["stateright", "stateright-upstream"],
   ["stateright-tl", "stateright-engine"],
   ["sanguine-tl", "sanguine-engine"],
