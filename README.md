@@ -203,6 +203,10 @@ python3 tools/inspect_trace.py commit.json --html replay.html --dot model.dot
 SR_REPLAY=commit.json python3 python/lab.py commit both 1
 ```
 
+## Inspect a model-checking run (experimental)
+
+[Run Inspector](tools/run_inspector/README.md) is a local browser dashboard for live and recorded model-checking evidence. Select a checker, browse a bounded state neighborhood, inspect requirements and fairness, and replay counterexample or witness steps. Run with `SR_RUN_LOG` for live telemetry, or open an existing `SR_RECORD` file for offline exploration.
+
 ## What each backend can establish
 
 | Property | Upstream | TL |
@@ -270,3 +274,4 @@ Stateright Frontends is available under the [BSD 3-Clause License](LICENSE). Thi
 ## Contributing
 
 We welcome contributions, including AI-assisted work. See [CONTRIBUTING.md](CONTRIBUTING.md) for project-specific starting points and review guidelines.
+

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model Check · Run Inspector</title>
+<style>
+:root{--ink:#172d40;--muted:#64758a;--line:#dce5e9;--paper:#fff;--bg:#f3f6f8;--blue:#155d9a;--teal:#187767;--red:#ad433d;--amber:#946a18;--nav:#142d3e;--shadow:0 6px 24px #17364b0b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,system-ui,-apple-system,sans-serif}button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6ea7d9;outline-offset:2px}h1,h2,h3,h4,p{margin:0}h1{font-size:27px;letter-spacing:-1px}h2{font-size:21px;letter-spacing:-.45px}h3{font-size:16px}h4{font-size:13px}p{margin:.4em 0}small,.muted{color:var(--muted)}strong{font-weight:700}details{margin-top:12px}summary{cursor:pointer;color:var(--blue);font-weight:600}a{color:var(--blue)}.top{background:#fff;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 26px;border-bottom:1px solid var(--line);flex-wrap:wrap}.brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:-.3px;font-size:18px}.brandmark{border-radius:10px;width:34px;height:34px;background:#1a6f79;color:white;display:grid;place-items:center;font-size:20px}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.btn,select,.file{border:1px solid #cbd8df;background:#fff;border-radius:7px;padding:8px 12px;white-space:nowrap;font-weight:600}.btn:hover,.file:hover,.rowbtn:hover{background:#edf5f7}.primary{background:#155d6a;color:white;border-color:#155d6a}.primary:hover{background:#164b59}.file input{display:none}.layout{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:calc(100vh - 66px)}aside{padding:24px 15px;background:var(--nav);color:#e4eff4}aside .eyebrow{color:#99b4c3;font-size:11px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;padding:0 9px 12px}nav{display:grid;gap:3px}.stage{display:grid;grid-template-columns:26px 1fr;gap:9px;align-items:center;text-align:left;background:none;color:#c5d7e2;border:0;padding:10px 11px;border-radius:8px;min-height:54px}.stage:hover,.stage.active{background:#274457;color:#fff}.stage .dot{width:23px;height:23px;border:1px solid #658091;border-radius:50%;display:grid;place-items:center;font-size:12px;flex:none}.stage.done .dot{background:#278572;border-color:#278572;color:white}.stage.running .dot{background:#2e81bb;border-color:#87c8f3;color:white;box-shadow:0 0 0 4px #5896b72a}.stage.error .dot,.stage.inconclusive .dot{background:#a7662d;border-color:#d7a770;color:white}.stage .stage-label{font-weight:650}.stage small{display:block;color:#9ab1bf;font-size:11px}.side-note{margin:26px 10px 0;border-top:1px solid #466172;padding-top:14px;font-size:12px;color:#a7bfcc}.main{max-width:1300px;width:100%;margin:0 auto;padding:26px clamp(16px,3vw,38px) 40px}.heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.status,.pill{display:inline-flex;align-items:center;gap:6px;background:#edf0f3;color:#526577;padding:4px 9px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap}.status{font-size:12px}.ok{background:#e2f4ee;color:#156653}.bad{background:#fae8e7;color:#9b3833}.warn{background:#fff1d8;color:#886014}.live{background:#e4effc;color:#255b91}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:19px 0}.card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:18px;box-shadow:var(--shadow);min-width:0}.metric{font-size:28px;font-weight:750;letter-spacing:-1.1px;line-height:1.2;margin:5px 0}.metriclabel{color:var(--muted);font-size:12px;font-weight:600}.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.panel{margin-top:14px}.split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr);gap:14px}.notice{background:#edf5fa;border:1px solid #d2e5f0;border-radius:8px;color:#315b73;padding:10px 12px;margin:12px 0;font-size:13px}.caution{background:#fff6e5;border-color:#f2dfb7;color:#835b1c}.tablewrap{overflow:auto;max-width:100%}table{width:100%;border-collapse:collapse;white-space:normal}th{text-align:left;font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}td,th{padding:11px 10px;border-bottom:1px solid #e7edf1;vertical-align:top}td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{padding-right:0}tr:last-child td{border-bottom:0}.rowbtn{border:0;background:none;text-align:left;padding:3px 0;color:var(--blue);font-weight:700;white-space:normal}.filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.field{padding:8px;border:1px solid #cbd8df;border-radius:7px;min-width:0}.formula{font-family:ui-monospace,Consolas,monospace;background:#f4f7f9;padding:10px 12px;border:1px solid #e0e9ee;border-radius:7px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px}.backendline{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);gap:6px}.backendline:last-child{border-bottom:0}.bar{background:#e9eef3;height:8px;border-radius:10px;overflow:hidden;display:flex;margin:10px 0}.bar span{height:100%}.bar .pass{background:#258875}.bar .fail{background:#bd5d52}.bar .unknown{background:#d6ab53}.event{display:grid;grid-template-columns:85px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #e9eef2}.event:last-child{border-bottom:0}.event .when{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}.graphbox{border:1px solid var(--line);background:radial-gradient(#dce7ea 1px,transparent 1px) 0 0/18px 18px;border-radius:10px;position:relative;overflow:hidden}.graphbox canvas{width:100%;height:310px;display:block}.node-list{display:grid;gap:6px;margin:12px 0;max-height:320px;overflow:auto}.edge{display:flex;align-items:center;justify-content:space-between;gap:7px;text-align:left;width:100%;border:1px solid #e0e8eb;border-radius:7px;background:white;padding:8px 10px}.edge:hover{background:#eff6fa}.atom{display:inline-block;background:#edf4f1;color:#2d6a58;padding:3px 7px;margin:3px;border-radius:5px;font-size:12px;overflow-wrap:anywhere}.tracebar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:12px 0}.tracebar input{flex:1;min-width:100px;accent-color:#186d78}.tracepoint{display:flex;gap:9px;align-items:center;margin:15px 0;flex-wrap:wrap}.statechip{background:#e7f1f6;border:1px solid #c5dbe6;padding:8px 12px;border-radius:9px;font-weight:700}.arrow{color:#576e80}.list{display:grid;gap:8px}.checkrow{display:flex;align-items:flex-start;justify-content:space-between;gap:9px;border-bottom:1px solid var(--line);padding:9px 0}.checkrow:last-child{border-bottom:0}.empty{padding:24px;text-align:center;color:var(--muted);background:#f5f8fa;border-radius:8px}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:7px 0}.source{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.finding{border-left:4px solid #b94e43;padding:10px 12px;background:#fff6f5;border-radius:5px;margin:10px 0}.finding p{color:#6f5350}.footer{margin-top:14px;font-size:12px;color:var(--muted)}.hidden{display:none!important}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:250px;overflow:auto}button:disabled{opacity:.5;cursor:default}
+@media(max-width:940px){.split{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:690px){.layout{display:block}aside{padding:8px 10px}aside .eyebrow,.side-note, .stage small{display:none}nav{display:flex;overflow:auto}.stage{display:flex;min-width:max-content;padding:8px}.stage .stage-label{font-size:12px}.top{padding:12px}.main{padding:16px 12px}.card{padding:14px}.metric{font-size:23px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><span class="brandmark" aria-hidden="true">◎</span> Model Check <span class="muted">/ Run inspector</span></div><div class="controls"><span class="status" id="connection">Offline</span><label class="file">Open run file<input type="file" id="file" accept=".json,.jsonl,.ndjson"></label><button class="btn" id="demo">Example run</button></div></header>
+<div class="layout"><aside><div class="eyebrow">Run workflow</div><nav id="nav" aria-label="Run stages"></nav><p class="side-note">A green check means that a stage produced evidence, not that the software is bug-free.</p></aside>
+<main class="main"><div class="heading"><div><h1 id="runTitle">Run inspector</h1><p class="muted" id="subtitle">Open an evidence file or start a live run.</p></div><div class="controls"><label for="backend" class="muted">View</label><select id="backend" aria-label="Backend"></select></div></div><div id="message" role="status"></div><div class="grid" id="metrics"></div><div id="content"></div><p class="footer">Local viewer · No evidence leaves your browser or local server. Results describe the supplied finite model and selected requirements.</p></main></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const make=(tag,text='',cls='')=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
+const add=(p,...els)=>{for(const e of els)if(e)p.append(e);return p};
+const button=(text,fn,cls='btn')=>{const b=make('button',text,cls);b.type='button';b.onclick=fn;return b};
+const badge=(text,cls='')=>make('span',text,'pill '+cls);
+const card=(title,body)=>{const c=make('section','','card panel');if(title)c.append(make('h3',title));if(body)c.append(body);return c};
+const notice=(s,warning=false)=>make('div',s,'notice '+(warning?'caution':''));
+const num=n=>Number.isFinite(n)?n.toLocaleString():'—';
+const fmtTime=t=>Number.isFinite(t)?new Date(t).toLocaleTimeString():'Recorded';
+const labels={'stateright-tl':'Stateright-TL','stateright':'Stateright (upstream)','sanguine-tl':'Sanguine-TL',both:'Two-engine comparison',all:'Three-engine comparison',orchestrator:'Repository workflow'};
+const bname=k=>labels[k]||k;
+const stageDefs=[
+ ['overview','Overview','Run summary'],['repository','Repository','What is being checked?'],['harness','Model & assumptions','How behavior is represented'],['properties','Requirements','What must hold?'],['explore','State space','Explore possible behaviors'],['check','Checking','Which engines and results?'],['evidence','Findings & evidence','Inspect why a claim fails'],['complete','Run summary','Scope and limitations']
+];
+const verdictMap={Verified:['Verified','ok','Holds for the modeled executions.'],Violated:['Violated','bad','The modeled requirement does not hold.'],Witness:['Witness found','ok','A behavior reaches the requested condition.'],Unreachable:['Unreachable','warn','The requested condition cannot be reached in the modeled graph.'],Inconclusive:['Inconclusive','warn','The checker could not establish the result.']};
+const vbadge=v=>{const x=verdictMap[v];return badge(x?x[0]:v||'Waiting',x?x[1]:'')};
+let state, current='overview', active='', focus=0, picked=0, tracePos=0, filter='all', logicFilter='all', source='empty', generation=0, liveTimer=null;
+function reset(){state={request:null,backends:new Map(),events:[],context:{},name:'Model-checking run',differences:[],total:0};active='';focus=0;picked=0;tracePos=0;current='overview';filter='all';logicFilter='all'}
+reset();
+function backend(k){if(!state.backends.has(k))state.backends.set(k,{name:k,stages:{},rows:new Map(),results:[],stats:null,progress:{},report:false,dispatch:null});return state.backends.get(k)}
+function recordEvent(ev){
+ if(ev.format!=='modelcheck-run/1'||typeof ev.backend!=='string'||typeof ev.stage!=='string'||typeof ev.status!=='string')return;
+ const d=ev.data||{}, k=ev.backend,b=backend(k);
+ state.total++;state.events.push(ev);if(state.events.length>300)state.events.shift();
+ if(k==='orchestrator'&&ev.stage==='complete'){state.exit={status:ev.status,...d}}
+ if(d.request){state.request=d.request;if(!state.backends.has(active)||active==='orchestrator'){active=k;focus=state.request.initial?.[0]??0}}
+ if(['repository','harness'].includes(ev.stage)){state.context[ev.stage]={status:ev.status,data:d};if(d.repository)state.name=String(d.repository)}
+ if(ev.stage==='dispatch'){
+   if(d.checkers)d.checkers.forEach(x=>{backend(x).dispatch='queued'});
+   if(d.checker){backend(d.checker).dispatch=ev.status;if(ev.status==='running'){backend(d.checker).stages.check='running';b.stages.check='running'}}
+ }else if(ev.stage==='explore'){
+   if(d.preview)for(const row of d.preview)b.rows.set(row.id,row);
+   if(Number.isFinite(d.received_rows))b.progress={received:d.received_rows,discovered:d.discovered_ids,limit:d.preview_limit};
+   if(d.stats)b.stats=d.stats;
+   if(d.reason)b.reason=d.reason;
+   b.stages.explore=ev.status;
+ }else if(ev.stage==='check'){
+   b.stages.check=ev.status==='result'?'running':ev.status;
+   if(Number.isInteger(d.query_index)){b.runningQuery=d.query_index;if(d.result)b.results[d.query_index]=d.result}
+ }else if(ev.stage==='complete'&&d.report){
+   const r=d.report;
+   b.report=true;b.results=r.results||[];b.stats=r.complete||null;b.comparison=r.comparison;
+   b.stages.complete='done';b.stages.explore=r.complete?'done':'inconclusive';
+   b.stages.check=r.complete?'done':'inconclusive';b.runningQuery=null;b.dispatch='done';
+ }else{b.stages[ev.stage]=ev.status;if(d.differences)state.differences=d.differences;if(ev.stage==='evidence')b.evidence=d}
+}
+function loadEvidence(e){
+ if(e.format!=='sr-evidence/1'||!e.request||!Array.isArray(e.rows))throw Error('Expected a Stateright sr-evidence/1 recording.');
+ reset();state.request=e.request;state.name='Recorded model-checking run';state.differences=e.differences||[];
+ for(const [key,def] of [['tl','stateright-tl'],['upstream','stateright'],['sanguine','sanguine-tl']]){
+   if(!e[key])continue;const r=e[key], b=backend(r.backend||def);
+   b.report=true;b.stats=r.complete||null;b.results=r.results||[];b.fullRows=e.rows;b.progress={received:e.rows.length};
+   b.stages={properties:'done',explore:r.complete?'done':'inconclusive',check:r.complete?'done':'inconclusive',evidence:'done',complete:'done'};
+   b.evidence={record_requested:true};
+ }
+ if(!state.backends.size)throw Error('Recording contains no recognized engine report.');
+ active=state.backends.keys().next().value;focus=e.request.initial?.[0]??0;
+}
+function actualBackends(){return [...state.backends.values()].filter(b=>b.name!=='orchestrator')}
+function primary(){return state.backends.get(active)||actualBackends()[0]||null}
+function query(i){return state.request?.queries?.[i]}
+const node=i=>state.request?.nodes?.[i]||{op:'unknown',name:'?'};
+function atomName(i){const n=node(i),matches=state.request?.nodes?.filter(x=>x.name===n.name&&x.op===n.op)?.length;return (n.name||'?')+(matches>1?' (#'+i+')':'')}
+const boolOps=['and','or','implies'],timeOps=['next','always','eventually','until','weak_until','release','leads_to'];
+function boolean(i,depth=0){if(depth>100)return false;const n=node(i);return ['state','step'].includes(n.op)||(n.op==='not'&&boolean(n.left,depth+1))||(boolOps.includes(n.op)&&boolean(n.left,depth+1)&&boolean(n.right,depth+1))}
+function ctl(i,depth=0){if(depth>100)return false;const n=node(i);if(n.op==='state')return true;if(n.op==='not')return ctl(n.left,depth+1);if(boolOps.includes(n.op))return ctl(n.left,depth+1)&&ctl(n.right,depth+1);if(['exists','forall'].includes(n.op)){const t=node(n.left);return ['next','always','eventually'].includes(t.op)?ctl(t.left,depth+1):t.op==='until'&&ctl(t.left,depth+1)&&ctl(t.right,depth+1)}return false}
+function formula(i){let budget=300;function f(j){if(--budget<0)return '…';const n=node(j);if(n.op==='state'||n.op==='step')return atomName(j);const un={not:'¬',next:'X',always:'G',eventually:'F',exists:'E',forall:'A'},bin={and:'∧',or:'∨',implies:'→',until:'U',weak_until:'W',release:'R',leads_to:'↝'};return un[n.op]?un[n.op]+' ('+f(n.left)+')':bin[n.op]?'('+f(n.left)+' '+bin[n.op]+' '+f(n.right)+')':'?'}return f(i)}
+function describe(q){if(!q)return {logic:'Unknown',type:'Unknown',text:'No property recorded',expression:'—'};
+ const n=node(q.root), a=atomName(q.root), f=formula(q.root), kind=q.kind;
+ if(kind==='invariant')return {logic:'Invariant',type:'Safety',text:'Is '+a+' true in every reachable state?',expression:'AG ('+f+')'};
+ if(kind==='reach')return {logic:'Reachability',type:'Possibility',text:'Can the system reach a state where '+a+' is true?',expression:'EF ('+f+')'};
+ if(kind==='recover')return {logic:'CTL',type:'Recoverability',text:'From every reachable state, is there still some way to reach '+a+'?',expression:'AG EF ('+f+')'};
+ let logic=kind==='ltl'?'LTL':kind==='ctlstar'?(ctl(q.root)?'CTL':'CTL*'):'Other',type='Temporal · review',text='Does the following temporal requirement hold in the model?';
+ if(kind==='ltl'){
+   if(n.op==='always'&&boolean(n.left)){type='Safety';text='Must '+formula(n.left)+' hold at every step?'}
+   else if(n.op==='eventually'&&boolean(n.left)){type='Liveness';text='Must '+formula(n.left)+' eventually become true?'}
+   else if(n.op==='always'&&node(n.left).op==='eventually'&&boolean(node(n.left).left)){type='Liveness';text='Must '+formula(node(n.left).left)+' happen again and again?'}
+   else if(n.op==='eventually'&&node(n.left).op==='always'&&boolean(node(n.left).left)){type='Liveness';text='Must '+formula(node(n.left).left)+' eventually remain true?'}
+   else if(n.op==='leads_to'){type=boolean(n.left)&&boolean(n.right)?'Liveness':'Temporal · review';text='Whenever '+formula(n.left)+' holds, must '+formula(n.right)+' eventually hold?'}
+ }else if(kind==='ctlstar'){
+   const t=node(n.left);
+   if(n.op==='forall'&&t.op==='always'&&boolean(t.left)){type='Safety';text='Must '+formula(t.left)+' hold throughout every permitted path?'}
+   else if(n.op==='forall'&&t.op==='eventually'&&boolean(t.left)){type='Liveness';text='Must every permitted path eventually reach '+formula(t.left)+'?'}
+   else if(n.op==='exists'&&t.op==='eventually'&&boolean(t.left)){type='Possibility';text='Is there a permitted path to '+formula(t.left)+'?'}
+   else {type='Branching-time · review';text='Does the requirement hold when considering alternative futures from a state?'}
+ }
+ return {logic,type,text,expression:f}
+}
+function stageStatus(key,b){if(key==='overview')return 'done';if(['repository','harness'].includes(key))return state.context[key]?.status||'not recorded';if(key==='properties'&&state.request)return 'done';return b?.stages[key]||'waiting'}
+function stepStatus(s){return ({done:'Complete',running:'In progress',result:'In progress',waiting:'Waiting','not recorded':'Not recorded',inconclusive:'Incomplete',error:'Error',queued:'Queued'})[s]||s}
+function setStage(k){current=k;render()}
+function rowAt(b,id){return b?.fullRows?.[id]||b?.rows?.get(id)}
+function bsummary(b){if(b.report)return b.stats?'Report received':'Incomplete report';if(b.dispatch==='running'||b.stages.check==='running')return 'Checking';if(b.stages.explore==='running')return 'Exploring';if(b.dispatch==='queued')return 'Queued';if(b.stages.explore==='inconclusive')return 'Incomplete';return 'No report yet'}
+function metric(label,value,sub){const c=make('div','','card');add(c,make('div',label,'metriclabel'),make('div',value,'metric'),make('small',sub));return c}
+function render(){
+ const b=primary();if(b)active=b.name;
+ $('runTitle').textContent=state.name;
+ $('subtitle').textContent=source==='demo'?'Illustrative example · not an actual checker run':source==='live'?'Live journal · updates while the checker runs':source==='offline'?'Saved run · offline inspection':'Choose a saved recording or connect a local run journal.';
+ $('nav').replaceChildren();
+ for(const [key,label,sub] of stageDefs){const status=stageStatus(key,b),el=button('',()=>setStage(key),'stage '+(current===key?'active ':'')+status);el.setAttribute('aria-current',current===key?'page':'false');add(el,make('span',status==='done'?'✓':status==='running'?'●':status==='inconclusive'||status==='error'?'!':'·','dot'),add(make('span'),make('span',label,'stage-label'),make('small',stepStatus(status))));$('nav').append(el)}
+ const sel=$('backend');sel.replaceChildren(...actualBackends().map(x=>new Option(bname(x.name),x.name)));if(b)sel.value=b.name;sel.disabled=actualBackends().length<2;
+ const result=b?.results||[], counts={good:0,bad:0,unknown:0};result.forEach(r=>{if(!r)return;if(['Verified','Witness'].includes(r.verdict))counts.good++;else if(r.verdict==='Violated')counts.bad++;else counts.unknown++});
+ const complete=b?.stats, progress=b?.progress||{}, n=state.request?.queries?.length;
+ $('metrics').replaceChildren(metric('States',num(complete?.states??progress.received),complete?'Reachable states':progress.received!==undefined?'Rows received (partial)':'Not yet known'),metric('Transitions',num(complete?.edges),complete?'Including completion steps':'Await completed graph'),metric('Requirements',num(n),result.filter(Boolean).length+' with a result'),metric('Violations',num(counts.bad),counts.unknown+' inconclusive / unreachable'));
+ const c=$('content');c.replaceChildren();
+ if(state.exit?.status==='error')$('message').replaceChildren(notice('The launched command did not complete successfully. '+(state.exit.error||('Exit code '+state.exit.exit_code)),true));
+ if(!state.request && !state.events.length){c.append(card('Start here',notice('Open a saved sr-evidence/1 JSON recording or a modelcheck-run/1 JSONL journal. Choose Example run to explore a small illustrative model.')));return}
+ if(current==='overview')overview(c,b,counts,n);
+ else if(current==='repository'||current==='harness')contextPanel(c,current);
+ else if(current==='properties'||current==='check')properties(c,b,current==='check');
+ else if(current==='explore')graphPanel(c,b);
+ else if(current==='evidence')findings(c,b);
+ else summary(c,b);
+}
+function backendPanel(c){
+ const p=card('Checker backends');const bs=actualBackends();if(!bs.length)p.append(make('p','No checker identified.'));
+ for(const x of bs){const line=make('div','','backendline');const text=make('div');add(text,make('strong',bname(x.name)),make('div',x.name==='all'||x.name==='both'?'Comparison coordinator':x.name==='stateright-tl'?'Temporal and branching-time verification':x.name==='stateright'?'Original Stateright adapter':x.name==='sanguine-tl'?'Alternative native temporal engine':'External checker','source'));add(line,text,badge(bsummary(x),x.stats?'ok':x.report?'warn':x.dispatch==='running'?'live':''));p.append(line)}
+ c.append(p)
+}
+function overview(c,b,counts,n){
+ const grid=make('div','','split'),left=make('div'),right=make('div');add(grid,left,right);
+ const p=card('What has the checker established?');
+ if(n){const bar=make('div','','bar');for(const [k,cls] of [['good','pass'],['bad','fail'],['unknown','unknown']]){const t=make('span','',''+cls);t.style.width=(counts[k]/n*100)+'%';bar.append(t)}p.append(bar)}
+ p.append(make('p',counts.good+' verified or witnessed · '+counts.bad+' violated · '+counts.unknown+' inconclusive or unreachable'));
+ if(counts.bad)p.append(button('Inspect violations',()=>setStage('evidence'),'btn primary'));
+ p.append(notice('A violation concerns the supplied model. A passing result does not prove all behaviors of the repository.'));left.append(p);
+ const recent=card('Latest activity');if(!state.events.length)recent.append(make('p','This recording contains final results, not timing information.','muted'));for(const e of state.events.slice(-7).reverse()){const row=make('div','','event');add(row,make('span',fmtTime(e.time_ms),'when'),add(make('div'),make('strong',bname(e.backend)+' · '+(stageDefs.find(x=>x[0]===e.stage)?.[1]||e.stage)),make('div',stepStatus(e.status)+(e.data?.query_index!==undefined?' · Requirement '+(e.data.query_index+1):''),'muted')));recent.append(row)}left.append(recent);
+ backendPanel(right);const p2=card('Where the evidence comes from');p2.append(make('p','Repository and model context are supplied by the person or tool that prepares the harness. The engine reports the graph, properties and outcomes directly.'));right.append(p2);c.append(grid)
+}
+function contextPanel(c,k){
+ const v=state.context[k],p=card(k==='repository'?'Repository and selected code':'Model, assumptions and boundaries');
+ if(v){p.append(badge(stepStatus(v.status),v.status==='done'?'ok':'live'));for(const [key,val] of Object.entries(v.data)){const d=make('div','','checkrow');add(d,make('strong',key.replaceAll('_',' ')),make('span',typeof val==='string'?val:JSON.stringify(val),'source'));p.append(d)}}else p.append(notice('No '+(k==='repository'?'source-discovery':'harness-design')+' event was recorded. This stage is not inferred from an engine report.'));
+ if(k==='harness'&&state.request){const q=state.request;add(p,make('h3','Engine inputs'),make('p','Initial state IDs: '+(q.initial||[]).join(', ')),make('p',q.mode==='Tlc'?'Completion: a synthetic stay-in-place transition is allowed at every state.':'Completion: a synthetic stay-in-place transition is added only where no real action is enabled.'),make('p','Bounds: '+(Object.entries(q.limits||{}).filter(x=>x[1]!=null).map(x=>x[0]+': '+x[1]).join(' · ')||'No explicit limits recorded')));p.append(notice('State IDs and true predicates are recorded. Concrete object snapshots, source mapping, state-key fidelity and unmodeled choices are not automatically available.'))}
+ c.append(p)
+}
+function properties(c,b,checking){
+ const p=card(checking?'Property results by backend':'Requirements being checked');
+ const qs=state.request?.queries||[];
+ const groups=make('div','','filters');const f=make('select');for(const [v,l] of [['all','All outcomes'],['Violated','Violated'],['Verified','Verified'],['Witness','Witness'],['Unreachable','Unreachable'],['Inconclusive','Inconclusive'],['waiting','Awaiting result'],['fair','Uses fairness']])f.add(new Option(l,v));f.value=filter;f.onchange=()=>{filter=f.value;render()};const lf=make('select');for(const l of ['all','Invariant','Reachability','LTL','CTL','CTL*'])lf.add(new Option(l==='all'?'All logics':l,l));lf.value=logicFilter;lf.onchange=()=>{logicFilter=lf.value;render()};groups.append(f,lf);p.append(groups);
+ const wrap=make('div','','tablewrap'),table=make('table'),head=make('tr');for(const label of ['Requirement','Logic / purpose','Fairness','Result'])head.append(make('th',label));table.append(head);
+ let shown=0;
+ qs.forEach((q,i)=>{const d=describe(q),r=b?.results[i];if((logicFilter!=='all'&&logicFilter!==d.logic)||(filter==='fair'&&!q.fair?.length)||(filter==='waiting'&&r)||(filter!=='all'&&filter!=='fair'&&filter!=='waiting'&&r?.verdict!==filter))return;shown++;
+ const tr=make('tr'),one=make('td');one.append(button('Requirement '+(i+1),()=>{picked=i;tracePos=0;showPropertyDetail(p,i,b)},'rowbtn'),make('div',d.text));const ty=make('td');add(ty,badge(d.logic),make('div',d.type,'muted'));const fair=make('td',q.fair?.length?String(q.fair.length)+' assumption(s)':'None');const res=make('td');add(res,!r&&b?.runningQuery===i?badge('Checking now','live'):vbadge(r?.verdict),r?.reason?make('div',r.reason,'source'):null);tr.append(one,ty,fair,res);table.append(tr)});
+ if(!shown)p.append(make('p','No requirements match the filter.','empty'));else{wrap.append(table);p.append(wrap)}
+ p.append(make('p','Safety: bad things never happen. Liveness: progress eventually occurs. Fairness: scheduling assumptions applied to a property, not an additional verdict. Complex formulas are left for review rather than guessed.','source'));
+ c.append(p);showPropertyDetail(p,Math.min(picked,Math.max(0,qs.length-1)),b);
+ if(checking)backendPanel(c)
+}
+function showPropertyDetail(parent,i,b){
+ const old=$('property-detail');if(old)old.remove();
+ const q=query(i);if(!q)return;
+ const d=describe(q),p=make('div','','card panel');p.id='property-detail';add(p,make('h3','Requirement '+(i+1)),make('p',d.text),make('div',d.expression,'formula'),make('p',d.logic+' · '+d.type,'source'));
+ if(q.kind==='ctlstar'&&d.logic==='CTL')p.append(make('p','Submitted through the CTL* query interface; expression is in the recognized CTL fragment.','source'));
+ p.append(make('h4','Fairness assumptions'));
+ if(!q.fair?.length)p.append(make('p','None.'));else for(const f of q.fair){p.append(make('p',(f.strong?'Strong: ':'Weak: ')+atomName(f.id)+' must occur infinitely often if '+(f.strong?'enabled infinitely often.':'eventually continuously enabled.')))}
+ p.append(make('h4','Per-backend result'));
+ for(const x of actualBackends()){const r=x.results[i],row=make('div','','backendline');add(row,make('span',bname(x.name)),vbadge(r?.verdict));p.append(row);if(r?.reason)p.append(make('p',r.reason,'source'))}
+ const r=b?.results[i];if(r){p.append(make('p',verdictMap[r.verdict]?.[2]||''));if(r.trace||r.trace_omitted)p.append(button('Inspect evidence in '+bname(b.name),()=>{picked=i;tracePos=0;setStage('evidence')},'btn primary'))}
+ parent.append(p)
+}
+function graphPanel(c,b){
+ const p=card('State space');if(!b||(!b.fullRows&&!b.rows.size)){p.append(notice('No state rows have been recorded for this view yet.'));c.append(p);return}
+ const isFull=!!b.fullRows,n=b.stats?.states??b.progress.received;
+ p.append(notice(isFull?(b.stats?'Recorded complete graph.':'Recorded rows from an incomplete exploration.'):'Bounded preview: first '+(b.progress.limit||128)+' received rows, up to 24 actions per row. Missing nodes are not dead ends.'));
+ const toolbar=make('div','','filters'),input=make('input');input.type='number';input.min='0';input.value=String(focus);input.className='field';input.setAttribute('aria-label','State ID');const go=()=>{if(Number.isSafeInteger(+input.value)&&+input.value>=0){focus=+input.value;render()}};input.onkeydown=e=>{if(e.key==='Enter')go()};add(toolbar,make('span','State ID:'),input,button('Go',go),button('Initial state',()=>{focus=state.request?.initial?.[0]??0;render()}));p.append(toolbar);
+ const row=rowAt(b,focus),grid=make('div','','split'),left=make('div'),right=make('div');add(grid,left,right);
+ if(!row){left.append(notice('S'+focus+' has no available row. It may be outside the preview or not yet expanded.',true));p.append(grid);c.append(p);return}
+ const gb=make('div','','graphbox'),cv=make('canvas');cv.setAttribute('aria-label','Outgoing transitions from state '+focus);gb.append(cv);left.append(gb);left.append(make('div','Select an outgoing action to browse its target. The diagram shows at most 8 distinct targets.','legend'));
+ const stutter=state.request?.mode==='Tlc'||(!row.actions?.length&&!row.omitted_actions),actions=row.actions||[], targets=[...new Set(actions.map(e=>e.to))].slice(0,8);
+ if(stutter&&!targets.includes(focus)&&targets.length<8)targets.push(focus);
+ setTimeout(()=>{if(!cv.isConnected)return;const w=cv.clientWidth||450,h=310,ratio=window.devicePixelRatio||1;cv.width=w*ratio;cv.height=h*ratio;const g=cv.getContext('2d');g.scale(ratio,ratio);const cx=w/2,cy=h/2,r=Math.min(w/2-42,110);const points=[];for(let j=0;j<targets.length;j++){const id=targets[j],a=(-Math.PI/2)+j*2*Math.PI/Math.max(1,targets.length);const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;if(id===focus){g.strokeStyle='#247681';g.lineWidth=2;g.beginPath();g.arc(cx+30,cy-26,20,0,Math.PI*2);g.stroke();continue}const dx=x-cx,dy=y-cy,L=Math.hypot(dx,dy);const sx=cx+dx/L*29,sy=cy+dy/L*29,tx=x-dx/L*23,ty=y-dy/L*23;g.strokeStyle='#7a93a4';g.lineWidth=1.5;g.beginPath();g.moveTo(sx,sy);g.lineTo(tx,ty);g.stroke();const angle=Math.atan2(dy,dx);g.fillStyle='#7a93a4';g.beginPath();g.moveTo(tx,ty);g.lineTo(tx-9*Math.cos(angle-.5),ty-9*Math.sin(angle-.5));g.lineTo(tx-9*Math.cos(angle+.5),ty-9*Math.sin(angle+.5));g.fill();points.push([id,x,y])}function draw(id,x,y,focusNode){g.beginPath();g.arc(x,y,focusNode?29:22,0,Math.PI*2);g.fillStyle=focusNode?'#166c78':rowAt(b,id)?'#e0edf6':'#f1f2f4';g.fill();g.strokeStyle=focusNode?'#166c78':'#a8bcca';g.stroke();g.fillStyle=focusNode?'white':'#254257';g.font='600 12px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('S'+id,x,y)}points.forEach(x=>draw(...x,false));draw(focus,cx,cy,true);cv.onclick=e=>{const rect=cv.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;const hit=points.find(p=>Math.hypot(x-p[1],y-p[2])<25);if(hit){focus=hit[0];render()}}},0);
+ add(right,make('h3','State S'+focus),make('p',(state.request?.initial||[]).includes(focus)?'Initial state':'Reached by modeled actions','muted'),make('h4','True observations'));
+ const atoms=make('div');for(const i of row.truth||[])atoms.append(make('span',atomName(i),'atom'));if(!row.truth?.length)atoms.append(make('p','None recorded.','muted'));right.append(atoms);right.append(make('h4','Enabled actions'));
+ const list=make('div','','node-list');for(const [i,e] of actions.slice(0,100).entries()){const btn=button('',()=>{focus=e.to;render()},'edge');add(btn,make('span','['+i+'] '+e.name),make('strong','S'+e.to));list.append(btn)}if(stutter)list.append(make('div','↻ Synthetic stay-in-place step','source'));if(!actions.length&&!stutter)list.append(make('p','No visible actions.','muted'));right.append(list);if(row.omitted_actions||actions.length>100)right.append(make('p',((row.omitted_actions||0)+Math.max(0,actions.length-100))+' actions beyond this view.','source'));
+ p.append(grid);p.append(make('p',n!==undefined?num(n)+' states or received rows; only the selected neighborhood is drawn.':'Only the selected neighborhood is drawn.','source'));c.append(p)
+}
+function findings(c,b){
+ const rs=b?.results||[],p=card('Findings');let found=0;
+ rs.forEach((r,i)=>{if(!r||(!r.trace&&!r.trace_omitted&&r.verdict!=='Violated'))return;found++;const q=describe(query(i)),d=make('div','','finding');d.style.borderLeftColor=r.verdict==='Witness'?'#218474':'#b94e43';add(d,vbadge(r.verdict),make('h3','Requirement '+(i+1)),make('p',q.text),button('Inspect '+(r.verdict==='Witness'?'witness':'evidence'),()=>{picked=i;tracePos=0;render()}));p.append(d)});
+ if(!found)p.append(make('p','No witness or violation trace has been received for this backend.','empty'));
+ c.append(p);const r=rs[picked];if(!r||(!r.trace&&!r.trace_omitted))return;
+ const q=query(picked),t=card('Evidence · Requirement '+(picked+1));t.append(make('p',describe(q).text));
+ if(r.trace_omitted){t.append(notice('Long trace not included in the bounded journal ('+r.trace_omitted.prefix_hops+' prefix and '+r.trace_omitted.cycle_hops+' cycle steps). Open the full SR_RECORD evidence when available.'));c.append(t);return}
+ const path=[...(r.trace.prefix||[]),...(r.trace.cycle||[])],ids=[r.trace.start,...path.map(h=>h.to)],prefix=r.trace.prefix?.length||0,cycl=r.trace.cycle?.length||0;tracePos=Math.min(Math.max(0,tracePos),path.length);
+ if(q?.kind==='ctlstar'&&!path.length)t.append(notice('The checker identifies a failing initial state. A single linear trace cannot establish the complete branching-time explanation.'));
+ if(cycl)t.append(notice('After '+prefix+' prefix steps, '+cycl+' steps repeat indefinitely. This is an infinite modeled behavior represented by a finite loop.'));
+ const step=path[tracePos-1],bar=make('div','','tracebar'),slider=make('input');slider.type='range';slider.min='0';slider.max=String(path.length);slider.value=String(tracePos);slider.setAttribute('aria-label','Evidence step');slider.oninput=()=>{tracePos=+slider.value;render()};const back=button('Previous',()=>{tracePos--;render()}),next=button('Next',()=>{tracePos++;render()});back.disabled=!tracePos;next.disabled=tracePos===path.length;add(bar,back,slider,next,make('span','Step '+tracePos+' / '+path.length,'muted'));t.append(bar);
+ const point=make('div','','tracepoint');if(step)add(point,make('span','S'+ids[tracePos-1],'statechip'),make('span',(step.action||'synthetic stutter')+' →','arrow'));point.append(make('span','S'+ids[tracePos],'statechip'));if(cycl&&tracePos>=prefix)point.append(badge('Repeating cycle','warn'));t.append(point);
+ const row=rowAt(b,ids[tracePos]),prev=rowAt(b,ids[Math.max(0,tracePos-1)]);
+ if(row){t.append(make('h4','True observations at this state'));const atoms=make('div');for(const i of row.truth||[])atoms.append(make('span',atomName(i),'atom'));if(!row.truth?.length)atoms.append(make('p','None recorded.','muted'));t.append(atoms);if(prev&&step){const gain=(row.truth||[]).filter(i=>!prev.truth.includes(i)),loss=prev.truth.filter(i=>!row.truth.includes(i));t.append(make('p','Changed observations: '+([...gain.map(i=>'+ '+atomName(i)),...loss.map(i=>'− '+atomName(i))].join(' · ')||'none')))}}
+ else t.append(make('p','State observations were not included in the journal preview.','muted'));
+ t.append(button('Browse this state',()=>{focus=ids[tracePos];setStage('explore')}));c.append(t)
+}
+function summary(c,b){const p=card('What can we conclude?');if(state.exit)p.append(make('p',state.exit.exit_code===undefined?(state.exit.error||'Command interrupted.'):'Command exit code: '+state.exit.exit_code));if(b?.report)p.append(badge(b.stats?'Engine report received':'Incomplete graph',b.stats?'ok':'warn'));else p.append(notice('No final engine report has been observed. The process may still be running or may have stopped unexpectedly.',true));if(state.differences.length)p.append(notice('Backend discrepancies: '+state.differences.join('; '),true));if(b?.stats)p.append(make('p',num(b.stats.states)+' states, '+num(b.stats.edges)+' transitions, maximum depth '+num(b.stats.depth)+'.'));if(b?.evidence)p.append(make('p','Evidence handling: '+(b.evidence.record_requested?'record requested; ':'')+(b.evidence.replay_requested?'replay comparison requested; ':'')+(b.evidence.comparison?'backend comparison performed.':'see engine/recording for details.')));p.append(notice('The viewer presents reported evidence; it is not an independent verifier. Check model fidelity, bounds, scheduling assumptions and actual implementation replay before labeling a finding a production bug.'));c.append(p);backendPanel(c)}
+function stopLive(){generation++;if(liveTimer)clearTimeout(liveTimer);liveTimer=null}
+function setSource(s){source=s;$('connection').textContent=s==='live'?'Live journal':s==='demo'?'Example data':s==='offline'?'Offline file':'Offline';$('connection').className='status '+(s==='live'?'live':'')}
+$('backend').onchange=()=>{active=$('backend').value;focus=state.request?.initial?.[0]??0;tracePos=0;render()};
+$('file').onchange=async e=>{const file=e.target.files[0];if(!file)return;stopLive();try{if(file.size>64*1024*1024)throw Error('File exceeds the 64 MiB browser limit. Use the bounded live journal instead.');const txt=await file.text();if(file.name.endsWith('.json'))loadEvidence(JSON.parse(txt));else{reset();const lines=txt.trimEnd().split('\n');for(let i=0;i<lines.length;i++){if(!lines[i].trim())continue;try{recordEvent(JSON.parse(lines[i]))}catch(err){if(i!==lines.length-1||txt.endsWith('\n'))throw err}}}setSource('offline');$('message').replaceChildren();render()}catch(err){$('message').replaceChildren(notice(err.message,true))}e.target.value=''};
+const demo={
+format:'sr-evidence/1',request:{version:'stateright/1',mode:'Terminal',limits:{states:100},initial:[0],nodes:[{op:'state',name:'safe acknowledgement'},{op:'state',name:'delivered'},{op:'eventually',left:1},{op:'step',name:'deliver'},{op:'forall',left:2}],queries:[{kind:'invariant',root:0,fair:[]},{kind:'reach',root:1,fair:[]},{kind:'ltl',root:2,fair:[]},{kind:'recover',root:1,fair:[]},{kind:'ctlstar',root:4,fair:[{id:3,strong:true}]}]},rows:[{truth:[0],actions:[{name:'deliver',to:1,truth:[3]},{name:'drop',to:2,truth:[]},{name:'accept stale ack',to:3,truth:[]}]},{truth:[0,1],actions:[]},{truth:[0],actions:[{name:'retry',to:0,truth:[]}]},{truth:[],actions:[]}],tl:{backend:'stateright-tl',complete:{states:4,edges:6,depth:1},results:[{verdict:'Violated',trace:{start:0,prefix:[{slot:2,action:'accept stale ack',to:3}],cycle:[]}},{verdict:'Witness',trace:{start:0,prefix:[{slot:0,action:'deliver',to:1}],cycle:[]}},{verdict:'Violated',trace:{start:0,prefix:[],cycle:[{slot:1,action:'drop',to:2},{slot:0,action:'retry',to:0}]}},{verdict:'Violated',trace:{start:0,prefix:[{slot:2,action:'accept stale ack',to:3}],cycle:[]}},{verdict:'Violated',trace:{start:0,prefix:[{slot:2,action:'accept stale ack',to:3}],cycle:[{slot:-1,action:'',to:3}]}}]},differences:[]};
+$('demo').onclick=()=>{stopLive();loadEvidence(demo);state.name='Example · Message delivery';state.context.repository={status:'done',data:{repository:'Illustrative message-delivery protocol',revision:'Example, not a real repository'}};state.context.harness={status:'done',data:{scope:'One message, delivery, drop, retry, and a deliberately incorrect acknowledgement.'}};setSource('demo');$('message').replaceChildren();render()};
+async function poll(offset,g){if(g!==generation)return;try{const resp=await fetch('/events?offset='+offset,{cache:'no-store'});if(!resp.ok)throw Error('Local journal unavailable');const x=await resp.json();if(g!==generation)return;if(x.error)throw Error(x.error);if(x.reset){reset();offset=0}const changed=x.reset||(x.events||[]).length||source!=='live';for(const e of x.events||[])recordEvent(e);setSource('live');$('message').replaceChildren();if(changed)render();liveTimer=setTimeout(()=>poll(x.offset,g),x.more?30:1000)}catch(e){if(g!==generation)return;if(source==='live')$('message').replaceChildren(notice('Live connection paused: '+e.message,true));liveTimer=setTimeout(()=>poll(offset,g),2500)}}
+render();if(location.protocol==='http:'||location.protocol==='https:'){setSource('live');poll(0,generation)}
+</script>
+</body></html>

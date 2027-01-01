@@ -4,6 +4,7 @@ mod model;
 pub mod protocol;
 
 use model::Check;
+use protocol::run_log::RunLog;
 use protocol::*;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -42,6 +43,7 @@ const STUTTER: u32 = u32::MAX;
 fn load(
     req: &Request<Mode>,
     client: Arc<Mutex<Client>>,
+    log: &mut RunLog,
 ) -> Result<std::result::Result<Graph, &'static str>> {
     let mut initial = Vec::new();
     for &id in &req.initial {
@@ -63,6 +65,7 @@ fn load(
         while rows.count() < depth.len() {
             let id = rows.count();
             client.load(id)?;
+            log.rows(&client, false);
             let real = client.rows.steps(id);
             let stutter = (real.is_empty() || matches!(req.mode, Mode::Tlc)).then_some(Step {
                 kind: STUTTER,
@@ -125,6 +128,8 @@ fn main() -> Result<()> {
     let req: Request<Mode> = serde_json::from_value(raw.clone())?;
     req.validate()?;
     let replay = load_replay()?;
+    let mut log = RunLog::new("stateright");
+    log.request(&raw);
     let client = Arc::new(Mutex::new(Client::new(
         &req.version,
         &req.nodes,
@@ -132,21 +137,30 @@ fn main() -> Result<()> {
         req.limits.states,
     )?));
     let mut report = json!({"version":req.version,"backend":"stateright"});
-    match load(&req, Arc::clone(&client))? {
-        Err(reason) => report["results"] = json!(vec![inconclusive(reason); req.queries.len()]),
+    match load(&req, Arc::clone(&client), &mut log)? {
+        Err(reason) => {
+            log.rows(&client.lock().unwrap(), true);
+            log.event("explore", "inconclusive", json!({"reason":reason}));
+            report["results"] = json!(vec![inconclusive(reason); req.queries.len()]);
+        }
         Ok(g) => {
             let graph = Arc::new(g);
+            log.rows(&client.lock().unwrap(), true);
+            log.event("explore", "done", json!({"stats":graph.stats}));
             report["complete"] = graph.stats.clone();
             let mut results = Vec::new();
-            for q in &req.queries {
+            for (i, q) in req.queries.iter().enumerate() {
+                log.query_start(i);
                 results.push(match Check::new(Arc::clone(&graph), &req.nodes, q) {
                     Ok(c) => c.run()?,
                     Err(why) => inconclusive(why),
                 });
+                log.query_finish(i, results.last().unwrap());
             }
             report["results"] = Value::Array(results);
         }
     }
+    log.event("evidence", "running", json!({}));
     check_and_record(
         raw,
         &client.lock().unwrap(),
@@ -154,5 +168,7 @@ fn main() -> Result<()> {
         replay,
         Vec::new(),
     )?;
+    log.event("evidence", "done", json!({"record_requested":std::env::var_os("SR_RECORD").is_some(),"replay_requested":std::env::var_os("SR_REPLAY").is_some()}));
+    log.report(&report);
     send(report)
 }

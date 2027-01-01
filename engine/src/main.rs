@@ -2,6 +2,7 @@
 //! state, its identity, enabled transitions, and proposition evaluation.
 #[path = "../../common/protocol.rs"]
 pub mod protocol;
+use protocol::run_log::RunLog;
 use protocol::*;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -21,6 +22,7 @@ struct Remote {
     client: RefCell<Client>,
     initial: Vec<usize>,
     explored: Cell<bool>,
+    log: RefCell<RunLog>,
 }
 impl Remote {
     fn expand(&self, id: usize, out: &mut Vec<Step>) -> Result<()> {
@@ -30,6 +32,7 @@ impl Remote {
             client.fetch(id, 1)?;
         } else {
             client.load(id)?;
+            self.log.borrow_mut().rows(&client, false);
         }
         out.extend_from_slice(client.rows.steps(id));
         Ok(())
@@ -200,6 +203,8 @@ fn main() -> Result<()> {
     let req: Request<Mode> = serde_json::from_value(raw.clone())?;
     req.validate()?;
     let replay = load_replay()?;
+    let mut log = RunLog::new("stateright-tl");
+    log.request(&raw);
     let b = req.limits;
     let limits = Limits {
         states: b.states,
@@ -218,15 +223,29 @@ fn main() -> Result<()> {
         )?),
         initial: req.initial,
         explored: Cell::new(false),
+        log: RefCell::new(log),
     };
     let response = match Graph::explore(&model, req.mode, limits) {
-        Err(r) => json!({
-            "version": req.version,
-            "backend": "stateright-tl",
-            "results": vec![inconclusive(&r); req.queries.len()],
-        }),
+        Err(r) => {
+            model.log.borrow_mut().rows(&model.client.borrow(), true);
+            model.log.borrow_mut().event(
+                "explore",
+                "inconclusive",
+                json!({"reason":format!("{r:?}")}),
+            );
+            json!({
+                "version": req.version,
+                "backend": "stateright-tl",
+                "results": vec![inconclusive(&r); req.queries.len()],
+            })
+        }
         Ok(g) => {
             model.explored.set(true);
+            model.log.borrow_mut().rows(&model.client.borrow(), true);
+            model
+                .log
+                .borrow_mut()
+                .event("explore", "done", json!({"stats":g.stats()}));
             let atoms = Atoms::new(&model.client.borrow(), req.nodes.len());
             let exprs = compile(&req.nodes, &atoms)?;
             let stars = if req.queries.iter().any(|q| matches!(q.kind, Kind::CtlStar)) {
@@ -235,7 +254,8 @@ fn main() -> Result<()> {
                 Vec::new()
             };
             let mut results = Vec::new();
-            for q in &req.queries {
+            for (i, q) in req.queries.iter().enumerate() {
+                model.log.borrow_mut().query_start(i);
                 let f = exprs.get(q.root).ok_or("missing formula")?;
                 let fs = fairness(&req.nodes, &atoms, &q.fair)?;
                 let p = atoms.state(q.root);
@@ -270,7 +290,11 @@ fn main() -> Result<()> {
                         }
                         json!({"verdict":"Violated","trace":trace(&g,&model.client,&t)?})
                     }
-                })
+                });
+                model
+                    .log
+                    .borrow_mut()
+                    .query_finish(i, results.last().unwrap());
             }
             json!({
                 "version": req.version,
@@ -280,6 +304,10 @@ fn main() -> Result<()> {
             })
         }
     };
+    model
+        .log
+        .borrow_mut()
+        .event("evidence", "running", json!({}));
     check_and_record(
         raw,
         &model.client.borrow(),
@@ -287,5 +315,7 @@ fn main() -> Result<()> {
         replay,
         Vec::new(),
     )?;
+    model.log.borrow_mut().event("evidence", "done", json!({"record_requested":std::env::var_os("SR_RECORD").is_some(),"replay_requested":std::env::var_os("SR_REPLAY").is_some()}));
+    model.log.borrow_mut().report(&response);
     send(response)
 }
