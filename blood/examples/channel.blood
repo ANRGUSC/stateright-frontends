@@ -93,6 +93,7 @@ pub fn main() fails { stateright.Error, std.sys.IoError, std.json.Bad, std.Malfo
         let args = std.os.args()
         let backend: stateright.Backend = match (args.get_cloned(0) ?? "stateright-tl") {
             "stateright-tl" => .TL, "stateright" => .Upstream, "both" => .Both,
+            "sanguine-tl" => .Sanguine,
             _ => fail stateright.Error { detail: "invalid backend" },
         }
         let mode: stateright.Mode = match (args.get_cloned(1) ?? "Terminal") {

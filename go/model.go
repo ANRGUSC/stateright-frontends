@@ -46,6 +46,7 @@ const (
 	Both     Backend = "both"
 	Upstream Backend = "stateright"
 	TL       Backend = "stateright-tl"
+	Sanguine Backend = "sanguine-tl"
 )
 
 type Options struct {

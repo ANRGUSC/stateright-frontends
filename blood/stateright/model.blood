@@ -4,7 +4,7 @@ namespace stateright
 pub struct Error { detail: str }
 
 @derive(Copy, Eq)
-pub enum Backend { TL, Upstream, Both }
+pub enum Backend { TL, Upstream, Both, Sanguine }
 
 @derive(Copy, Eq, std.Json)
 pub enum Mode { Terminal, Tlc }

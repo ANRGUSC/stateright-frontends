@@ -16,6 +16,10 @@ command -v stateright-engine stateright-upstream stateright-both stateright-hist
 
 In Windows PowerShell, extract into a dedicated directory, then use `$env:Path = "$HOME\stateright;$env:Path"` if the executables are in that folder. Run `Get-Command stateright-engine,stateright-upstream,stateright-both,stateright-history` to confirm.
 
+## Optional Sanguine-TL backend
+
+On Linux x86-64, follow [the Sanguine-TL installation guide](sanguine.md) to install `sanguine-engine` separately. The existing release archives and default checker are unchanged.
+
 ## Get the examples
 
 ```sh

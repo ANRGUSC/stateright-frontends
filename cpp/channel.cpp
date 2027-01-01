@@ -8,6 +8,8 @@ int main(int argc, char **argv) try {
       o.backend = SR_BOTH;
     else if (string(argv[1]) == "stateright")
       o.backend = SR_UPSTREAM;
+    else if (string(argv[1]) == "sanguine-tl")
+      o.backend = SR_SANGUINE;
     else if (string(argv[1]) != "stateright-tl")
       return 2;
   }

@@ -1,0 +1,62 @@
+name: Sanguine-TL conformance
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  sanguine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ANRGUSC/sanguine-tl
+          ref: 2c51e159408d04a0556e2e2b96fc64edd854358d
+          path: sanguine-source
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24.6'
+          cache-dependency-path: go/go.sum
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned Blood SDK
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o blood.tar.gz
+          echo '6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  blood.tar.gz' | sha256sum -c -
+          mkdir blood-sdk
+          tar -xzf blood.tar.gz -C blood-sdk
+          echo "$PWD/blood-sdk" >> "$GITHUB_PATH"
+      - name: Build all checkers and client examples
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup default 1.90.0
+          bash tools/ubuntu-deps.sh libjson-c-dev zlib1g-dev
+          npm install -g typescript@5.9.3
+          bash tools/install-sanguine.sh sanguine-source "$RUNNER_TEMP/sanguine-bin"
+          echo "$RUNNER_TEMP/sanguine-bin" >> "$GITHUB_PATH"
+          make examples
+          echo "$PWD/engine/target/release" >> "$GITHUB_PATH"
+          echo "$PWD/engine-upstream/target/release" >> "$GITHUB_PATH"
+          cd blood
+          blood pkg fetch
+          blood check --frozen
+          blood build --frozen examples.channel.main -o ../bin/channel-blood
+      - name: Check all seven clients, including weak and strong fairness
+        run: |
+          export PYTHONPATH="$PWD/python"
+          python3 tests/conformance.py --sanguine
+          python3 tests/conformance.py --blood --sanguine
+      - name: Independent temporal oracle and evidence replay
+        run: python3 tests/sanguine.py
