@@ -13,6 +13,8 @@ typedef struct sr_row sr_row;
 typedef int (*sr_next)(void *, const char *, sr_row *);
 typedef int (*sr_pred)(void *, const char *);
 typedef int (*sr_transition)(void *, const char *, const char *, const char *);
+/* An opaque handle owned by the model that returned it. Do not use it
+ * as an array index or pass it to another model, including in sr_fair. */
 typedef int sr_formula;
 typedef enum { SR_TL, SR_UPSTREAM, SR_BOTH, SR_SANGUINE, SR_ALL } sr_backend;
 typedef enum { SR_TERMINAL, SR_TLC } sr_mode;

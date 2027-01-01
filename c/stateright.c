@@ -4,6 +4,7 @@
 #include <json-c/json.h>
 #include <limits.h>
 #include <signal.h>
+#include <stdatomic.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,6 +55,7 @@ struct predicate {
   sr_transition step;
   void *ctx;
   unsigned flags;
+  sr_formula handle;
 };
 struct bytes {
   unsigned char *data;
@@ -240,6 +242,17 @@ int sr_initial(sr_model *m, const char *s) {
   append(m->initial, str(s));
   return 0;
 }
+// Keep the public int ABI. Independent models may be built concurrently.
+// Never recycle a handle, even after sr_free or on counter exhaustion.
+static sr_formula new_handle(void) {
+  static atomic_int last;
+  int current = atomic_load(&last);
+  do {
+    if (current == INT_MAX)
+      return -1;
+  } while (!atomic_compare_exchange_weak(&last, &current, current + 1));
+  return current + 1;
+}
 static int node(sr_model *m, const char *op, const char *name, int l, int r,
                 struct predicate p) {
   if (!m)
@@ -253,6 +266,9 @@ static int node(sr_model *m, const char *op, const char *name, int l, int r,
   if (!v)
     return invalid(m, "out of memory");
   m->preds = v;
+  p.handle = new_handle();
+  if (p.handle < 0)
+    return invalid(m, "formula handles exhausted");
   m->preds[i] = p;
   J *j = obj();
   put(j, "op", str(op));
@@ -260,22 +276,36 @@ static int node(sr_model *m, const char *op, const char *name, int l, int r,
   put(j, "left", num(l));
   put(j, "right", num(r));
   append(m->nodes, j);
-  return (int)i;
+  return p.handle;
 }
 sr_formula sr_atom(sr_model *m, const char *name, sr_pred f, void *ctx) {
   if (m && !f)
     return invalid(m, "missing predicate");
-  return node(m, "state", name, 0, 0, (struct predicate){f, NULL, ctx, 0});
+  return node(m, "state", name, 0, 0,
+              (struct predicate){.state = f, .ctx = ctx});
 }
 sr_formula sr_step(sr_model *m, const char *name, sr_transition f, void *ctx) {
   if (m && !f)
     return invalid(m, "missing step predicate");
-  return node(m, "step", name, 0, 0, (struct predicate){NULL, f, ctx, HAS_STEP});
+  return node(m, "step", name, 0, 0,
+              (struct predicate){.step = f, .ctx = ctx, .flags = HAS_STEP});
 }
-static int valid(sr_model *m, int i) {
-  return i >= 0 && (size_t)i < len(m->nodes);
+// Handles increase within each model, with gaps for other models. The
+// predicate's position is still its dense wire ID.
+static int local_id(const sr_model *m, sr_formula handle) {
+  size_t lo = 0, hi = len(m->nodes);
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (m->preds[mid].handle == handle)
+      return (int)mid;
+    if (m->preds[mid].handle < handle)
+      lo = mid + 1;
+    else
+      hi = mid;
+  }
+  return -1;
 }
-sr_formula sr_apply(sr_model *m, sr_op op, int l, int r) {
+sr_formula sr_apply(sr_model *m, sr_op op, sr_formula left, sr_formula right) {
   static const char *const ops[] = {
       "not",     "next",  "always",     "eventually", "and",     "or",
       "implies", "until", "weak_until", "release",    "leads_to",
@@ -283,8 +313,11 @@ sr_formula sr_apply(sr_model *m, sr_op op, int l, int r) {
   if (!m)
     return -1;
   int binary = op >= SR_AND && op <= SR_LEADS_TO;
-  if ((unsigned)op > SR_FORALL || !valid(m, l) || (binary && !valid(m, r)))
+  if ((unsigned)op > SR_FORALL)
     return invalid(m, "invalid formula");
+  int l = local_id(m, left), r = binary ? local_id(m, right) : 0;
+  if (l < 0 || r < 0)
+    return invalid(m, "operand does not belong to this model");
   unsigned flags = m->preds[l].flags;
   if (binary)
     flags |= m->preds[r].flags;
@@ -292,16 +325,18 @@ sr_formula sr_apply(sr_model *m, sr_op op, int l, int r) {
     flags = (flags & ~NEEDS_PATH) | HAS_QUANTIFIER;
   else if (op != SR_NOT && op != SR_AND && op != SR_OR && op != SR_IMPLIES)
     flags |= NEEDS_PATH;
-  return node(m, ops[op], "", l, binary ? r : 0,
-              (struct predicate){.flags = flags});
+  return node(m, ops[op], "", l, r, (struct predicate){.flags = flags});
 }
-int sr_query(sr_model *m, const char *name, sr_kind k, int root,
+int sr_query(sr_model *m, const char *name, sr_kind k, sr_formula formula,
              const sr_fair *fs, size_t n) {
   static const char *const kinds[] = {"invariant", "reach", "recover", "ltl",
                                       "ctlstar"};
   if (!m)
     return -1;
-  if (!name || !*name || (unsigned)k > SR_CTLSTAR || !valid(m, root) ||
+  int root = local_id(m, formula);
+  if (root < 0)
+    return invalid(m, "query root does not belong to this model");
+  if (!name || !*name || (unsigned)k > SR_CTLSTAR ||
       (k < SR_LTL && !m->preds[root].state) || (n && (!fs || k < SR_LTL)) ||
       (k == SR_LTL && (m->preds[root].flags & HAS_QUANTIFIER)) ||
       (k == SR_CTLSTAR && (m->preds[root].flags & (HAS_STEP | NEEDS_PATH))))
@@ -311,12 +346,14 @@ int sr_query(sr_model *m, const char *name, sr_kind k, int root,
       return invalid(m, "duplicate query");
   J *fair = array();
   for (size_t i = 0; i < n; i++) {
-    if (!valid(m, fs[i].step) || !m->preds[fs[i].step].step) {
+    int step = local_id(m, fs[i].step);
+    if (step < 0 || !m->preds[step].step) {
       drop(fair);
-      return invalid(m, "invalid fairness class");
+      return invalid(m, step < 0 ? "fairness step does not belong to this model"
+                                 : "invalid fairness class");
     }
     J *a = obj();
-    put(a, "id", num(fs[i].step));
+    put(a, "id", num(step));
     put(a, "strong", json_object_new_boolean(fs[i].strong));
     append(fair, a);
   }

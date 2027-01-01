@@ -55,7 +55,51 @@ static void fair_branching(void) {
          r->results[2].trace->cycle_len == 1);
   sr_free(m);
 }
+// Each model has a state atom at wire index 0 and a step at index 1.
+static sr_model *peer(sr_formula *p, sr_formula *step) {
+  sr_model *m = sr_new(retry, NULL);
+  assert(m && !sr_initial(m, "0"));
+  *p = sr_atom(m, "initial", target, "0");
+  *step = sr_step(m, "recover", took, "recover");
+  assert(!sr_query(m, "valid", SR_REACH, *p, NULL, 0));
+  return m;
+}
+static void rejected(sr_model *m, int result) {
+  assert(result == -1 && strstr(sr_error(m), "model"));
+  assert(!sr_check(m, (sr_options){0}));
+  sr_free(m);
+}
+static void formula_ownership(void) {
+  sr_model *a = sr_new(retry, NULL);
+  assert(a && !sr_initial(a, "0"));
+  sr_formula foreign = sr_atom(a, "never", target, "2");
+  sr_formula foreign_step = sr_step(a, "wait", took, "wait");
+  sr_formula p, step;
+  sr_model *b = peer(&p, &step);
+  rejected(b, sr_query(b, "foreign", SR_INVARIANT, foreign, NULL, 0));
+  b = peer(&p, &step);
+  rejected(b, sr_apply(b, SR_NOT, foreign, 0));
+  b = peer(&p, &step);
+  rejected(b, sr_apply(b, SR_AND, foreign, p));
+  b = peer(&p, &step);
+  rejected(b, sr_apply(b, SR_OR, p, foreign));
+  for (int strong = 0; strong <= 1; strong++) {
+    b = peer(&p, &step);
+    sr_fair fs[] = {{step, 0}, {foreign_step, strong}};
+    rejected(b, sr_query(b, "foreign", SR_LTL, p, fs, 2));
+  }
+
+  // Interleave model construction and reuse a's own handles. Its verdict
+  // must still reflect the original predicate and its own dense node IDs.
+  sr_formula both = sr_apply(a, SR_AND, foreign, foreign);
+  sr_fair fair = {foreign_step, 0};
+  assert(!sr_query(a, "own", SR_LTL, both, &fair, 1));
+  const sr_report *r = sr_check(a, (sr_options){0});
+  assert(r && !strcmp(r->results[0].verdict, "Violated"));
+  sr_free(a);
+}
 int main(void) {
+  formula_ownership();
   fair_branching();
   int broken = 0;
   sr_model *m = sr_new(next, &broken);
