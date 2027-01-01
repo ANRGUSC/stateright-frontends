@@ -1,4 +1,7 @@
 //! Stateright Frontends wire format shared by the independently built adapters.
+#[allow(dead_code)] // Shared by multiple engine binaries.
+#[path = "run_log.rs"]
+pub mod run_log;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;

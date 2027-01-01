@@ -3,6 +3,7 @@
 #[path = "../../common/protocol.rs"]
 #[allow(dead_code)]
 mod protocol;
+use protocol::run_log::RunLog;
 use protocol::{receive as from_client, send as to_client, *};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -78,7 +79,13 @@ fn run(
     req: &Value,
     client: &mut Client,
     cached: bool,
+    log: &mut RunLog,
 ) -> Result<Value> {
+    log.event(
+        "dispatch",
+        "running",
+        json!({"checker":backend,"cached_rows":cached}),
+    );
     // Resolve the sibling first so a release works outside PATH.
     let sibling =
         env::current_exe()?.with_file_name(format!("{}{}", binary, env::consts::EXE_SUFFIX));
@@ -114,6 +121,7 @@ fn run(
             } else {
                 client.fetch(ask.expand, ask.count)?
             };
+            log.rows(client, false);
             send_rows(&mut input, client, ask.expand, count, &mut sent)?;
         } else {
             drop(input);
@@ -123,6 +131,16 @@ fn run(
                     != req["queries"].as_array().ok_or("missing queries")?.len()
             {
                 return Err(format!("invalid {backend} response").into());
+            }
+            log.event("dispatch", "done", json!({"checker":backend}));
+            // The child may not have the instrumentation (e.g. Sanguine or a released binary).
+            if log.enabled() {
+                let mut child_log = RunLog::new(match backend {
+                    "stateright-tl" => "stateright-tl",
+                    "stateright" => "stateright",
+                    _ => "sanguine-tl",
+                });
+                child_log.report(&msg);
             }
             return Ok(msg);
         }
@@ -138,6 +156,9 @@ pub fn run_comparison(all: bool) -> Result<()> {
     }
     let mut client = Client::new(&version, &nodes, &initial, None)?;
     let replay = load_replay()?;
+    let mut log = RunLog::new(if all { "all" } else { "both" });
+    log.request(&request);
+    log.event("dispatch", "queued", json!({"checkers":if all {vec!["stateright-tl","stateright","sanguine-tl"]} else {vec!["stateright-tl","stateright"]}}));
     let cached = env::var_os("SR_CACHE_ROWS").as_deref() == Some(std::ffi::OsStr::new("1"));
     let tl = run(
         "stateright-engine",
@@ -145,6 +166,7 @@ pub fn run_comparison(all: bool) -> Result<()> {
         &request,
         &mut client,
         false,
+        &mut log,
     )?;
     let up = run(
         "stateright-upstream",
@@ -152,6 +174,7 @@ pub fn run_comparison(all: bool) -> Result<()> {
         &request,
         &mut client,
         cached,
+        &mut log,
     )?;
     let sanguine = if all {
         Some(run(
@@ -160,6 +183,7 @@ pub fn run_comparison(all: bool) -> Result<()> {
             &request,
             &mut client,
             cached,
+            &mut log,
         )?)
     } else {
         None
@@ -240,6 +264,13 @@ pub fn run_comparison(all: bool) -> Result<()> {
     if all {
         merged["comparison"] = json!(comparison);
     }
+    log.rows(&client, true);
+    log.event("evidence", "running", json!({"comparison":true}));
+    if !mismatch.is_empty() {
+        log.event("evidence", "error", json!({"differences":mismatch}));
+    }
     check_and_record(request, &client, &reports, replay, mismatch)?;
+    log.event("evidence", "done", json!({"record_requested":env::var_os("SR_RECORD").is_some(),"replay_requested":env::var_os("SR_REPLAY").is_some(),"comparison":true}));
+    log.report(&merged);
     to_client(merged)
 }

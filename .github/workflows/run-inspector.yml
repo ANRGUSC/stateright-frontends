@@ -1,0 +1,37 @@
+name: Run inspector
+on:
+  pull_request:
+    paths:
+      - 'common/**'
+      - 'engine/**'
+      - 'engine-upstream/**'
+      - 'tools/run_inspector/**'
+      - '.github/workflows/run-inspector.yml'
+  push:
+    branches: ['research/run-inspector']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspector:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build the adapters
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup default 1.90.0
+          make engines
+      - name: Journal and adapter regressions
+        run: |
+          python3 tools/run_inspector/test_inspector.py
+          python3 tools/run_inspector/test_engine.py engine/target/release/stateright-engine engine-upstream/target/release/stateright-upstream
+      - name: Interactive browser smoke test
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 tools/run_inspector/test_browser.py
