@@ -365,6 +365,8 @@ int main(int argc, char **argv) {
       opts.backend = SR_UPSTREAM;
     else if (!strcmp(argv[2], "stateright-tl"))
       opts.backend = SR_TL;
+    else if (!strcmp(argv[2], "sanguine-tl"))
+      opts.backend = SR_SANGUINE;
     else if (strcmp(argv[2], "both"))
       return 2;
   }

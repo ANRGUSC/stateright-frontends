@@ -13,6 +13,7 @@ ENGINES = {
     "both": "stateright-both",
     "stateright": "stateright-upstream",
     "stateright-tl": "stateright-engine",
+    "sanguine-tl": "sanguine-engine",
 }
 VERSION = "stateright/2"
 

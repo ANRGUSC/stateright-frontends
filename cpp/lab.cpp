@@ -298,6 +298,8 @@ int main(int argc, char **argv) try {
       opts.backend = SR_UPSTREAM;
     else if (b == "stateright-tl")
       opts.backend = SR_TL;
+    else if (b == "sanguine-tl")
+      opts.backend = SR_SANGUINE;
     else if (b != "both")
       return 2;
   }

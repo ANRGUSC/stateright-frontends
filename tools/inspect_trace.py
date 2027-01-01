@@ -5,7 +5,7 @@ from pathlib import Path
 from evidence import replay, require
 
 
-BACKENDS = [("tl", "stateright-tl"), ("upstream", "stateright")]
+BACKENDS = [("tl", "stateright-tl"), ("upstream", "stateright"), ("sanguine", "sanguine-tl")]
 
 
 def present_backends(d):
@@ -66,13 +66,9 @@ def validate(d):
             )
             require(("trace" in x) == (v in ("Witness", "Violated")), "trace presence")
             replay(q, rows, query, x)
-    if len(present) == 2:
-        for a, b in zip(d["tl"]["results"], d["upstream"]["results"], strict=True):
-            require(
-                a["verdict"] == b["verdict"]
-                or "Inconclusive" in [a["verdict"], b["verdict"]],
-                "disagreement",
-            )
+    for group in zip(*(d[key]["results"] for key, _ in present), strict=True):
+        require(len({r["verdict"] for r in group} - {"Inconclusive"}) <= 1,
+                "disagreement")
 
 
 def dot(d):

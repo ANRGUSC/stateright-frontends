@@ -5,6 +5,7 @@ const engines = new Map([
   ["both", "stateright-both"],
   ["stateright", "stateright-upstream"],
   ["stateright-tl", "stateright-engine"],
+  ["sanguine-tl", "sanguine-engine"],
 ]);
 const version = "stateright/2";
 const requireValue = (ok, why) => {

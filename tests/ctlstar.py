@@ -6,7 +6,7 @@ import json
 from oracle import build, case, check, closure, recurrent_sets, require, run
 
 
-def verify_fair(seed, fair, model=None):
+def verify_fair(seed, fair, model=None, engine="stateright-engine"):
     """Compare fair CTL* answers with an enumeration of recurrent sets."""
     c = dict(case(seed) if model is None else model, fair=fair)
     req, rows, _ = build(c)
@@ -62,12 +62,12 @@ def verify_fair(seed, fair, model=None):
     ]
     want = ["Verified" if all(test(s) for s in c["initial"]) else "Violated"
             for _, test in checks]
-    got = check("stateright-engine", req, rows)
+    got = check(engine, req, rows)
     require(got == want, (seed, fair, got, want))
     return want
 
 
-def verify(seed, model=None):
+def verify(seed, model=None, engine="stateright-engine"):
     c = case(seed) if model is None else model
     req, rows, _ = build(c)
     g = c["graph"]
@@ -114,7 +114,7 @@ def verify(seed, model=None):
     req["queries"] = [dict(kind="ctlstar", root=i, fair=[]) for i, _ in checks]
     want = ["Verified" if all(test(s) for s in c["initial"]) else "Violated"
             for _, test in checks]
-    got = check("stateright-engine", req, rows)
+    got = check(engine, req, rows)
     require(got == want, (seed, got, want))
 
 

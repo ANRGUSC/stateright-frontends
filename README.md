@@ -2,7 +2,7 @@
 
 [![Frontend verification](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml) [![Rattle conformance](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml)
 
-Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/5cea78f232c199244bf50dcc12b5f1c420b49060) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/76d1be335c93623762902beef56d3dcf3889b50d) for exploration and verification. Both return concrete, replayable paths and cycles.
+Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/5cea78f232c199244bf50dcc12b5f1c420b49060) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/76d1be335c93623762902beef56d3dcf3889b50d) or experimental [Sanguine-TL](https://github.com/ANRGUSC/sanguine-tl) for exploration and verification. They return concrete, replayable paths and cycles.
 
 **General-purpose languages:** [Go](https://anrgusc.github.io/stateright-frontends/go.html) · [C](https://anrgusc.github.io/stateright-frontends/c.html) · [C++](https://anrgusc.github.io/stateright-frontends/cpp.html) · [Java](https://anrgusc.github.io/stateright-frontends/java.html) · [Python](https://anrgusc.github.io/stateright-frontends/python.html) · [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html). Follow eight runnable lessons in any of the six general-purpose client libraries.
 
@@ -181,19 +181,19 @@ All six general-purpose clients, the Blood frontend and the Python client used b
 
 ## Select a backend
 
-**Stateright-TL is the library default.** Change one option to use original Stateright or run both on the same model. The lab drivers explicitly default to comparison mode. For Go, an executable override or SR_ENGINE can override automatic selection when no backend is specified.
+**Stateright-TL is the library default.** Change one option to use original Stateright, experimental Sanguine-TL, or run the two Rust engines on the same model. The lab drivers explicitly default to comparison mode. For Go, an executable override or SR_ENGINE can override automatic selection when no backend is specified.
 
-| Language | TL | Upstream | Compare |
-|---|---|---|---|
-| Go | `sr.TL` | `sr.Upstream` | `sr.Both` in `sr.Options.Backend` |
-| C and C++ | `SR_TL` | `SR_UPSTREAM` | `SR_BOTH` in `sr_options.backend` |
-| Java | `Backend.TL` | `Backend.UPSTREAM` | `new Options(Backend.BOTH)` |
-| Python | `backend="stateright-tl"` | `backend="stateright"` | `backend="both"` |
-| JavaScript and TypeScript | `{backend: "stateright-tl"}` | `{backend: "stateright"}` | `{backend: "both"}` |
-| Blood | `.TL` | `.Upstream` | `.Both` in `stateright.Options.backend` |
-| Rattle | Python `model.check(..., backend="stateright-tl")` | `backend="stateright"` | `backend="both"` through the Python API |
+| Language | TL | Upstream | Sanguine-TL (experimental) | Compare (Rust engines) |
+|---|---|---|---|---|
+| Go | `sr.TL` | `sr.Upstream` | `sr.Sanguine` | `sr.Both` in `sr.Options.Backend` |
+| C and C++ | `SR_TL` | `SR_UPSTREAM` | `SR_SANGUINE` | `SR_BOTH` in `sr_options.backend` |
+| Java | `Backend.TL` | `Backend.UPSTREAM` | `Backend.SANGUINE` | `new Options(Backend.BOTH)` |
+| Python | `backend="stateright-tl"` | `backend="stateright"` | `backend="sanguine-tl"` | `backend="both"` |
+| JavaScript and TypeScript | `{backend: "stateright-tl"}` | `{backend: "stateright"}` | `{backend: "sanguine-tl"}` | `{backend: "both"}` |
+| Blood | `.TL` | `.Upstream` | `.Sanguine` | `.Both` in `stateright.Options.backend` |
+| Rattle | Python `model.check(..., backend="stateright-tl")` | `backend="stateright"` | `backend="sanguine-tl"` | `backend="both"` through the Python API |
 
-Install all three executables for comparison. A disagreement between decisive verdicts, different graph statistics or a changed successor row fails the run. A query unsupported by one backend yields Inconclusive with both answers. The dual report uses TL traces for agreed results. The separate reports are available by recording a comparison; `SR_RECORD` and `SR_REPLAY` also work with a single engine (`stateright-tl` or `stateright`), which is useful for TL-only CTL\* and general LTL runs.
+Install the three Rust executables for the existing `both` comparison. See [Sanguine-TL installation and scope](docs/sanguine.md) for the optional fourth executable and three-engine validation. A disagreement between decisive verdicts, different graph statistics or a changed successor row fails the run. A query unsupported by one backend yields Inconclusive with both answers. The dual report uses TL traces for agreed results. The separate reports are available by recording a comparison; `SR_RECORD` and `SR_REPLAY` also work with a single engine (`stateright-tl`, `stateright` or `sanguine-tl`), which is useful for TL-only CTL\* and general LTL runs.
 
 ```sh
 python3 python/lab.py delivery stateright-tl 0
@@ -216,7 +216,7 @@ SR_REPLAY=commit.json python3 python/lab.py commit both 1
 | State, completed-edge and depth bounds | Yes | Yes |
 | LTL and CTL* product node and edge bounds | No product is built | Yes |
 
-There is no automatic fallback. An unsupported query returns **Inconclusive** with a reason. A graph bound stops exploration and makes every query inconclusive. A product bound can affect one TL formula while leaving other results intact. Zero disables a bound in the public APIs. `complete` is absent on incomplete exploration. Inspect each result even when the graph is complete. The [upstream notes](engine-upstream/README.md) detail the reductions and coverage check.
+Sanguine-TL supports the same wire query kinds as TL, including fairness and CTL*, with experimental implementation and its own resource limits. See [scope and limitations](docs/sanguine.md). There is no automatic fallback. An unsupported query returns **Inconclusive** with a reason. A graph bound stops exploration and makes every query inconclusive. A product bound can affect one TL formula while leaving other results intact. Zero disables a bound in the public APIs. `complete` is absent on incomplete exploration. Inspect each result even when the graph is complete. The [upstream notes](engine-upstream/README.md) detail the reductions and coverage check.
 
 - **Verified** and **Violated** answer universal queries. **Witness** and **Unreachable** answer existential reachability. A witness establishes possibility. An invariant violation needs only a finite prefix. A temporal violation includes a nonempty cycle that can repeat forever.
 - Replay starts from a declared initial state, re-runs transitions and checks the slot, action, target, synthetic steps and cycle closure. Replay checks the execution. Re-run verification to establish a verdict after changing properties or fairness.

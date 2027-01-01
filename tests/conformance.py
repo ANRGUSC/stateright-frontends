@@ -90,6 +90,9 @@ def matrix():
                 if limit == 0 or limit >= 2 * n + 1:
                     assert outputs[0][:9] == outputs[1][:9]
                     paired += 9
+                    if len(outputs) == 3:
+                        assert outputs[1] == outputs[2]
+                        paired += len(NAMES)
     print(
         f"{count} verdict checks across {len(PROGRAMS)} frontends, {paired} shared pairs"
     )
@@ -194,8 +197,22 @@ def malformed_requests():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--blood", action="store_true", help="run only the experimental Blood client")
-    if parser.parse_args().blood:
+    parser.add_argument("--sanguine", action="store_true", help="also test the installed Sanguine backend")
+    args = parser.parse_args()
+    if args.sanguine:
+        BACKENDS += ("sanguine-tl",)
+    if args.blood:
         PROGRAMS = {"blood": ["bin/channel-blood"]}
     matrix()
     bad_peer()
     malformed_requests()
+    if args.sanguine:
+        # A TL report must not be accepted when Sanguine was explicitly selected.
+        with tempfile.TemporaryDirectory() as d:
+            stub = Path(d) / "sanguine-engine"
+            stub.write_text('#!/usr/bin/env python3\nimport json\nq = json.loads(input())\nprint(json.dumps(dict(version=q["version"], backend="stateright-tl", results=[dict(verdict="Inconclusive", reason="wrong peer") for _ in q["queries"]])))\n')
+            stub.chmod(0o755)
+            for name, cmd in PROGRAMS.items():
+                env = dict(os.environ, PATH=d + os.pathsep + os.environ["PATH"])
+                p = subprocess.run([*cmd, "sanguine-tl"], env=env, capture_output=True, timeout=10)
+                assert p.returncode > 0, (name, "wrong Sanguine identity", p)

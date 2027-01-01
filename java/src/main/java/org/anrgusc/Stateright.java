@@ -21,7 +21,8 @@ public final class Stateright {
   public enum Backend {
     BOTH("both", "stateright-both"),
     UPSTREAM("stateright", "stateright-upstream"),
-    TL("stateright-tl", "stateright-engine");
+    TL("stateright-tl", "stateright-engine"),
+    SANGUINE("sanguine-tl", "sanguine-engine");
     public final String id, executable;
 
     Backend(String id, String executable) {

@@ -9,7 +9,7 @@
 <div class="muted">Files stay in your browser. Use the offline validator to check the evidence.</div>
 <p id="msg"></p>
 <article><div id="summary"></div>
-<label>Checker <select id="engine"><option value="tl">Stateright-TL</option><option value="upstream">Upstream</option></select></label>
+<label>Checker <select id="engine"><option value="tl">Stateright-TL</option><option value="upstream">Upstream</option><option value="sanguine">Sanguine-TL</option></select></label>
 <label>Query <select id="choose"></select></label>
 <section id="pane"><div id="steps"></div><div id="states"></div>
 <div id="change"></div>
@@ -41,7 +41,7 @@ function show(i){
  const item=by('steps').children[i];by('steps').scrollLeft=item.offsetLeft-by('steps').offsetLeft-30
 }
 function load(x){
- const engines=[['tl','Stateright-TL'],['upstream','Upstream']].filter(([k])=>x&&x[k])
+ const engines=[['tl','Stateright-TL'],['upstream','Upstream'],['sanguine','Sanguine-TL']].filter(([k])=>x&&x[k])
  if(!x||x.format!=='sr-evidence/1'||!engines.length||engines.some(([k])=>!x[k].complete))throw Error('Choose a complete sr-evidence/1 document.')
  d=x;say('msg','')
  const eng=by('engine'),prev=eng.value

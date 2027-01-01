@@ -3,6 +3,7 @@ import unittest
 from dataclasses import replace
 from unittest import mock
 import stateright as sr
+from test_backends import TEST_BACKENDS
 
 
 class Checks(unittest.TestCase):
@@ -13,7 +14,7 @@ class Checks(unittest.TestCase):
                 yield "send Δ", [2]
 
         model = sr.Model([[0], [0], [1]], successors, key=tuple)
-        for b in sr.ENGINES:
+        for b in TEST_BACKENDS:
             r = model.check(
                 sr.reachable("found", lambda s: s == [2]),
                 sr.reachable("missing", lambda s: s == [3]),
@@ -42,7 +43,7 @@ class Checks(unittest.TestCase):
             for i in spokes
         ]
         last = sr.atom("last", lambda s: s == 20).eventually()
-        for b in sr.ENGINES:
+        for b in TEST_BACKENDS:
             r = model.check(
                 sr.ltl("all", last, *classes),
                 sr.ltl("all but the last", last, *classes[:-1]),

@@ -449,7 +449,8 @@ static int decode(sr_model *m, sr_options o) {
   const char *backend = text(field(msg, "backend"));
   if (!eq(backend, o.backend == SR_BOTH ? "both"
                    : o.backend == SR_TL ? "stateright-tl"
-                                        : "stateright") ||
+                    : o.backend == SR_SANGUINE ? "sanguine-tl"
+                                               : "stateright") ||
       !json_object_is_type(results, json_type_array) ||
       len(results) != len(m->queries))
     return fail(m, "wrong backend or result count");
@@ -841,7 +842,7 @@ const sr_report *sr_check(sr_model *m, sr_options o) {
     return NULL;
   reset(m);
   m->error[0] = 0;
-  if (!len(m->initial) || !len(m->queries) || (unsigned)o.backend > SR_BOTH ||
+  if (!len(m->initial) || !len(m->queries) || (unsigned)o.backend > SR_SANGUINE ||
       (unsigned)o.mode > SR_TLC) {
     fail(m, "invalid model or options");
     return NULL;
@@ -851,6 +852,7 @@ const sr_report *sr_check(sr_model *m, sr_options o) {
   const char *exe = o.engine ? o.engine
                              : (o.backend == SR_BOTH ? "stateright-both"
                                 : o.backend == SR_TL ? "stateright-engine"
-                                                     : "stateright-upstream");
+                                 : o.backend == SR_SANGUINE ? "sanguine-engine"
+                                                           : "stateright-upstream");
   return run_native(m, o, exe);
 }
