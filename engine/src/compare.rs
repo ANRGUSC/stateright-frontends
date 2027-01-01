@@ -200,8 +200,7 @@ pub fn run_comparison(all: bool) -> Result<()> {
             let valid = match verdict {
                 "Inconclusive" => {
                     inconclusive = true;
-                    x.get("trace").is_none()
-                        && x["reason"].as_str().is_some_and(|s| !s.is_empty())
+                    x.get("trace").is_none() && x["reason"].as_str().is_some_and(|s| !s.is_empty())
                 }
                 "Verified" | "Unreachable" | "Violated" | "Witness" => {
                     report.get("complete").is_some()
