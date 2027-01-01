@@ -342,7 +342,7 @@ def home():
 
 
 nav = [
-    ("Learn", ["install", "guide", "backends", "replay"]),
+    ("Learn", ["install", "guide", "backends", "sanguine", "replay"]),
     ("Case studies", None),
     ("Languages", ["go", "c", "cpp", "java", "python", "javascript"]),
     ("Experimental frontends", ["blood", "rattle", "tla"]),
@@ -428,10 +428,12 @@ if __name__ == "__main__":
     for slug, title in [
         ("install", "Installation"),
         ("guide", "Modeling a protocol"),
+        ("sanguine", "Sanguine-TL backend"),
         ("replay", "Replay a failure"),
         ("troubleshooting", "Troubleshooting"),
     ]:
-        add(slug, title, md(read("docs/" + slug + ".md").split("\n", 1)[1]))
+        body = read("docs/" + slug + ".md").split("\n", 1)[1]
+        add(slug, title, md(body.replace("](sanguine.md)", "](sanguine.html)")))
     readme = read("README.md")
     add(
         "backends",
@@ -440,6 +442,7 @@ if __name__ == "__main__":
             readme.split("## Select a backend")[1]
             .split("## Design the harness")[0]
             .replace("engine-upstream/README.md", source + "engine-upstream/README.md")
+            .replace("docs/sanguine.md", "sanguine.html")
         ),
     )
     for slug, title, file in [
