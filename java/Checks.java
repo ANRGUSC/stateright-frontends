@@ -7,6 +7,11 @@ import org.anrgusc.Stateright;
 public class Checks {
   record State(int id) {}
 
+  static List<Backend> testBackends() {
+    var ids = System.getenv().getOrDefault("SR_TEST_BACKENDS", "both,stateright,stateright-tl");
+    return java.util.Arrays.stream(ids.split(",", -1)).map(Backend::parse).toList();
+  }
+
   static void expectFailure(Runnable f) {
     try {
       f.run();
@@ -31,16 +36,17 @@ public class Checks {
             ctlStar("AF done", done.eventually().forAll()),
             ctlStar("E GF done", done.eventually().always().exists()),
             alwaysReachable("direct", (Integer s) -> s == 1));
-    for (var b : Backend.values()) {
+    for (var b : testBackends()) {
       var r = m.check(new Options(b), props);
+      boolean supportsCtlStar = b == Backend.TL || b == Backend.SANGUINE;
       var expected =
-          b == Backend.TL
+          supportsCtlStar
               ? List.of(Verdict.Verified, Verdict.Violated, Verdict.Verified, Verdict.Verified)
               : List.of(
                   Verdict.Inconclusive, Verdict.Inconclusive, Verdict.Inconclusive, Verdict.Verified);
       if (!r.results().stream().map(Result::verdict).toList().equals(expected))
         throw new AssertionError(r);
-      if (b == Backend.TL
+      if (supportsCtlStar
           && !new Trace<>(0, List.of(), List.of()).equals(r.results().get(1).trace()))
         throw new AssertionError("expected the failing initial state");
     }
@@ -125,7 +131,7 @@ public class Checks {
                         new Transition<>("send Δ", new State(2)))
                     : List.of(),
             State::id);
-    for (var backend : Backend.values()) {
+    for (var backend : testBackends()) {
       var r =
           m.check(
               new Options(backend),
