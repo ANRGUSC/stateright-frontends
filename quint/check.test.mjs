@@ -121,3 +121,73 @@ test("raw deadlocks remain visible with TLC stuttering", () => {
     "Violated",
   );
 });
+
+test("then and expect agree with Quint on a deterministic run", () => {
+  const q = spawnSync(
+    "node_modules/.bin/quint",
+    ["test", "sequence.qnt", "--backend=typescript", "--match=check"],
+    { encoding: "utf8" },
+  );
+  assert.equal(q.status, 0, q.stderr);
+  assert.match(q.stdout, /1 passing/);
+  const r = run(
+    "sequence.qnt",
+    0,
+    "--invariant",
+    "safe",
+    "--temporal",
+    "response",
+    "--temporal",
+    "progress",
+  );
+  assert.equal(r.complete.states, 2);
+  assert.equal(r.complete.edges, 2);
+});
+test("repeat, local operators, branching and failed expectations", () => {
+  function successors(step) {
+    const { model } = load("sequence.qnt", undefined, { step });
+    return model.next(model.initial[0]).map((r) => r.to.n);
+  }
+  assert.deepEqual(successors("indexed"), [3]);
+  assert.deepEqual(successors("repeated"), [2]);
+  assert.deepEqual(successors("local"), [2]);
+  assert.deepEqual(successors("localValue"), [2]);
+  assert.deepEqual(successors("branch"), [2, 1]);
+  assert.throws(() => successors("wrong"), /expect condition failed/);
+});
+test("transition formulas distinguish synthetic stutters", () => {
+  const args = ["legal", "changing", "update", "fairStep", "fairReset"].flatMap(
+    (n) => ["--temporal", n],
+  );
+  assert.equal(run("sequence.qnt", 0, ...args).results.length, 5);
+  const r = run("sequence.qnt", 1, "--mode", "Tlc", ...args);
+  assert.deepEqual(
+    r.results.map((x) => x.verdict),
+    ["Verified", "Violated", "Violated", "Violated", "Violated"],
+  );
+});
+test("native weak and strong fairness distinguish intermittent enablement", () => {
+  const r = check(
+    1,
+    "--temporal",
+    "weakDelivery",
+    "--temporal",
+    "strongDelivery",
+  );
+  assert.deepEqual(
+    r.results.map((x) => x.verdict),
+    ["Violated", "Verified"],
+  );
+});
+test("constant assignments and assumptions", () => {
+  assert.equal(
+    run("limits.qnt", 0, "--constant", "N=3", "--invariant", "safe").complete
+      .states,
+    3,
+  );
+  assert.throws(
+    () => load("limits.qnt", undefined, { constants: ["N=0"] }),
+    /false assumption/,
+  );
+  assert.throws(() => load("limits.qnt"), /missing constant/);
+});

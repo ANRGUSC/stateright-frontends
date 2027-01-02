@@ -87,10 +87,42 @@ choices. Every successful branch must assign every variable once. The
 normalize unordered collections. Large integers appear as tagged decimal
 strings. Trace slots disambiguate choices with the same action path.
 
-Use a closed module with finite reachable values. Unbound constants, assumptions,
-local action or lambda bindings in action position, action composition via then,
-and general temporal expressions are outside this implementation. Use named
-nullary temporal definitions built from Boolean state tests, not, and, or,
-implies, always and eventually. Only requested properties are checked.
-This frontend depends on internal APIs pinned to Quint 0.35.1. Revalidate
+### Constants, actions and temporal expressions
+
+```sh
+node check.mjs limits.qnt --constant N=3 --invariant safe
+node check.mjs sequence.qnt --temporal response --temporal update
+node check.mjs channel.qnt --temporal weakDelivery --temporal strongDelivery
+```
+
+- Bind every scalar constant with a separate `--constant NAME=VALUE`. Use
+  decimal integers, true or false, or JSON-quoted strings. Constant assumptions
+  in the flattened module must hold before exploration starts.
+- [Sequence](sequence.qnt) demonstrates local operators, then, expect and
+  indexed reps. A complete step call yields one edge. Intermediate states
+  are visible to the following action and expect, but are not graph nodes.
+  Use explicit program-counter states if intermediate steps matter to queries.
+  Every shifted state must be fully assigned. Repetition iterations share
+  the finite choice budget.
+- Use named, nullary temporal definitions. The adapter lowers Boolean
+  connectives, conditionals, always, eventually, leadsTo, enabled, and
+  comparisons involving next-state expressions. For LTL it also matches
+  complete actions against source and target states and supports orKeep,
+  mustChange, weakFair and strongFair. Use explicit Set(x, y) projections
+  to compare each component. On implicit stutters the target equals the source.
+  CTL* supports state-based formulas only, as specified in the
+  [protocol](../PROTOCOL.md).
+- Native fairness uses the action relation even when another action has the
+  same effect. The CLI weak and strong flags instead match names on edges.
+  Include enabling guards inside the action when using native fairness.
+
+### Remaining boundaries
+
+Use finite reachable values. This is a model checker for a subset of Quint,
+not a runner for arbitrary test scripts. It does not implement the run/test
+DSL, general higher-order or parameterized temporal operators, temporal
+quantifiers inside collection lambdas, arbitrary nested next-state terms,
+partial updates across sequential actions, or structured CLI constants.
+Only requested properties and assumptions retained by the compiler are checked.
+The runtime adapter uses internal APIs pinned to Quint 0.35.1. Revalidate
 the adapter and replay tests before upgrading.
