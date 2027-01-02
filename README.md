@@ -8,7 +8,7 @@ Write a finite-state verification harness in your own language. Keep the impleme
 
 **[Python asyncio](https://anrgusc.github.io/stateright-frontends/asyncio.html)** runs existing coroutines under different I/O and timer schedules. Check for lost updates, deadlocks, unhandled exceptions and starvation on CPython 3.11–3.13.
 
-**Experimental language and specification frontends:** [Blood](blood/README.md) checks native `pkg/verify` models with either engine and replays traces in Blood. [Rattle](https://anrgusc.github.io/stateright-frontends/rattle.html) uses native workers through the Python client with either checker. The [TLA+ frontend](tla/README.md) checks existing TLA+ specifications with Stateright-TL, including CTL* queries.
+**Experimental language and specification frontends:** [Blood](blood/README.md) checks native `pkg/verify` models with either engine and replays traces in Blood. [Rattle](https://anrgusc.github.io/stateright-frontends/rattle.html) uses native workers through the Python client with either checker. The [TLA+ frontend](tla/README.md) checks existing TLA+ specifications with Stateright-TL, including CTL* queries. [Quint](quint/) checks a finite subset of .qnt specifications with the JavaScript client.
 
 **Experimental smart contract frontends:** [Solidity on the EVM](evm/) · [Rust on Stellar Soroban](soroban/) · [Aptos Move](move/) · [Sui Move](sui/). Explore [16 bounded application examples](#smart-contract-examples) with either checker.
 

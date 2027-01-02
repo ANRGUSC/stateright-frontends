@@ -1,0 +1,27 @@
+name: Quint frontend
+on:
+  pull_request:
+    paths: ['quint/**', 'javascript/index.js', 'engine/**', 'engine-upstream/**', 'common/**', '.github/workflows/quint.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          cargo build --locked --manifest-path engine/Cargo.toml
+          cargo build --locked --manifest-path engine-upstream/Cargo.toml
+          echo "$PWD/engine/target/debug" >> "$GITHUB_PATH"
+          echo "$PWD/engine-upstream/target/debug" >> "$GITHUB_PATH"
+      - working-directory: quint
+        run: |
+          npm ci --ignore-scripts
+          npm test
