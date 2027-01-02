@@ -31,6 +31,7 @@ async function main() {
           "timeout",
         ].map((k) => [k, { type: "string" }]),
       ),
+      constant: query,
       temporal: query,
       weak: query,
       strong: query,
@@ -59,6 +60,7 @@ async function main() {
   for (const k of ["edges", "depth", "product-nodes", "product-edges"])
     if (v[k] !== undefined) limits[k.replace("-", "_")] = number(k);
   const { model, predicate, temporal, fair } = load(positionals[0], v.main, {
+    constants: v.constant,
     init: v.init,
     step: v.step,
     choices: v.choices === undefined ? undefined : number("choices"),

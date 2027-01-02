@@ -65,3 +65,18 @@ function render(e) {
   return { [e.opcode]: a };
 }
 export const display = (v) => render(rv.toQuintEx(v));
+
+export const integer = rv.mkInt;
+export const equal = (a, b) =>
+  JSON.stringify(display(a)) === JSON.stringify(display(b));
+
+export function constant(decl, literal) {
+  const kind = decl.typeAnnotation.kind;
+  if (kind === "int" && /^-?[0-9]+$/.test(literal))
+    return integer(BigInt(literal));
+  if (kind === "bool" && ["true", "false"].includes(literal))
+    return rv.mkBool(literal === "true");
+  if (kind === "str" && typeof JSON.parse(literal) === "string")
+    return rv.mkStr(JSON.parse(literal));
+  throw Error("invalid or unsupported constant: " + decl.name);
+}
