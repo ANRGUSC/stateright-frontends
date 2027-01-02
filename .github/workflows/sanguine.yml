@@ -65,3 +65,9 @@ jobs:
         run: |
           python3 tests/sanguine.py
           python3 tests/all_comparison.py
+      - name: Compare Quint models across all three backends
+        working-directory: quint
+        run: |
+          npm ci --ignore-scripts
+          node check.mjs pool.qnt --backend all --invariant safe --reachable done
+          node check.mjs channel.qnt --backend all --eventually done --strong deliver

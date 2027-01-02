@@ -1,6 +1,7 @@
 {
   "dependencies": {
-    "@informalsystems/quint": "0.35.1"
+    "@informalsystems/quint": "0.35.1",
+    "@sweet-monads/either": "3.2.0"
   },
   "private": true,
   "scripts": {
