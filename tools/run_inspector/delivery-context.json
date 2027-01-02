@@ -1,0 +1,109 @@
+{
+  "format": "model-context/1",
+  "title": "One-message delivery with a stale acknowledgement",
+  "model_kind": "Handwritten teaching model with a deliberately injected fault",
+  "frontend": {
+    "name": "Stateright Frontends",
+    "language": "Python",
+    "adapter": "Python Model callback API"
+  },
+  "source": {
+    "repository": "ANRGUSC/stateright-frontends",
+    "path": "python/lab.py",
+    "revision": "af78262cf3e3e3477081e473876eb97b3aa977a6"
+  },
+  "summary": "A sender has one message waiting to be delivered. At each attempt, the network may drop it (the sender remains ready to retry) or deliver it successfully. In the faulty variant, the sender may also accept a stale acknowledgement and stop even though the message was never delivered.",
+  "assumptions": [
+    "One message, one abstract sender and receiver; no sequence numbers or timing are represented.",
+    "Delivery and the stale-acknowledgement fault are terminal states. Terminal completion adds a synthetic self-loop so temporal formulas can be evaluated over infinite paths.",
+    "The checker considers every allowed transition, not a random sample. There is no fairness assumption unless a property explicitly requests one."
+  ],
+  "exclusions": [
+    "No actual network, transport implementation, or production repository is exercised by this teaching model.",
+    "No probabilities, arbitrary packet sequences, multiple messages or real timers are represented."
+  ],
+  "states": [
+    {
+      "id": 0,
+      "label": "Waiting to deliver",
+      "meaning": "The message has not arrived. The sender is still allowed to retry."
+    },
+    {
+      "id": 1,
+      "label": "Delivered successfully",
+      "meaning": "The message has arrived. This is the desired terminal state."
+    },
+    {
+      "id": 2,
+      "label": "False acknowledgement",
+      "meaning": "The deliberately faulty action accepted a stale acknowledgement without delivery. The sender stops; the message never arrives."
+    }
+  ],
+  "actions": [
+    {
+      "name": "drop",
+      "label": "Packet dropped",
+      "meaning": "Delivery fails on this attempt; the sender remains ready to retry."
+    },
+    {
+      "name": "+deliver",
+      "label": "Deliver message",
+      "meaning": "The message is successfully delivered. The leading + marks this as a work/progress step."
+    },
+    {
+      "name": "accept stale ack",
+      "label": "Accept stale acknowledgement",
+      "meaning": "Injected bug: report success and stop without delivery."
+    }
+  ],
+  "observations": [
+    {
+      "name": "safe",
+      "kind": "state",
+      "meaning": "No false acknowledgement has occurred; s != 2."
+    },
+    {
+      "name": "possible",
+      "kind": "state",
+      "meaning": "Delivery has succeeded; s == 1. This is the goal predicate used for the reachability query."
+    },
+    {
+      "name": "goal",
+      "kind": "state",
+      "meaning": "Delivery has succeeded; s == 1. Same predicate as possible, named separately for the temporal queries."
+    },
+    {
+      "name": "work",
+      "kind": "step",
+      "meaning": "The action name starts with +; here only +deliver counts as a work step."
+    }
+  ],
+  "requirements": [
+    {
+      "index": 0,
+      "title": "Never acknowledge without delivery",
+      "meaning": "No reachable state may be the false-acknowledgement state."
+    },
+    {
+      "index": 1,
+      "title": "Successful delivery is possible",
+      "meaning": "At least one allowed execution must reach the delivered state."
+    },
+    {
+      "index": 2,
+      "title": "Delivery must eventually succeed",
+      "meaning": "Every execution must eventually deliver the message, even with arbitrary dropping."
+    },
+    {
+      "index": 3,
+      "title": "Delivery under weak fairness",
+      "meaning": "Delivery is required on every weakly fair execution. If a work action remains continuously enabled, it must eventually be taken (and continue to occur if it stays enabled). The terminal false acknowledgement is still allowed."
+    },
+    {
+      "index": 4,
+      "title": "Delivery under strong fairness",
+      "meaning": "Delivery is required on every strongly fair execution. If a work action is enabled infinitely often, work must occur infinitely often. Neither fairness assumption forces delivery from the false-acknowledgement terminal state, where work is never enabled."
+    }
+  ],
+  "provenance": "Source-derived explanation of the recorded CI example, based on python/lab.py at the pinned revision."
+}

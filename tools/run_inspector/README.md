@@ -173,3 +173,91 @@ python3 tools/run_inspector/test_browser.py
 
 The dedicated GitHub workflow runs these on the review branch. The complete
 native and frontend test suites remain separate.
+
+
+## Laptop and cloud modes
+
+The exact same HTML inspector is designed to be used in two ways.
+
+- **Live on a laptop or a browser-capable cloud tool:** start `serve.py` on the
+  local journal, then run the instrumented checker. The page updates as records
+  arrive. A remote AI tool can expose this read-only localhost server through its
+  own authenticated port-forwarding or embedded browser if supported; do not
+  expose the unauthenticated server publicly.
+- **Offline, including inside an AI tool:** the agent launches the checking
+  command with `run.py --log run.jsonl --export inspector.html -- ...`.
+  This creates the journal automatically and an independent HTML view when the
+  process ends. It can be opened as an ordinary local page or previewed/attached
+  in a cloud AI tool that supports HTML artifacts. No ZIP, checker, server,
+  internet connection, or data-file picker is necessary in the exported view.
+  For an already recorded run (or an in-progress snapshot), run
+  `export.py --journal run.jsonl --record evidence.json -o inspector.html`;
+  omit the optional full recording for large graphs. Use `--fragment` for an
+  embeddable offline HTML fragment in an AI tool. The replay slider follows the
+  actual order of logged events; a snapshot is not a live stream.
+
+The agent should retain the journal, optional full graph, model context and
+target revision. When asked to show the inspector, it should **preview the
+self-contained HTML or fragment within the AI tool** if that tool supports
+previewing interactive content; otherwise it can provide the HTML directly.
+Do not require the user to download ZIP files. A live view within an AI tool
+requires that tool's own trusted remote-browser/port-forwarding capability.
+
+## Protocol meaning, frontend provenance and assumptions
+
+**Model & assumptions is populated from engine evidence even without annotations.**
+It shows initial IDs, completion mode, bounds, observed state/step predicates,
+fairness per property and available state/transition rows. It never fabricates
+source-level meaning if it was not supplied. Invariant, reachability, and
+recoverability queries are displayed with their equivalent CTL formulas and
+explicitly distinguished from actual CTL/CTL* query submissions. LTL and
+CTL* formula trees are rendered on every property row. Weak/strong fairness
+is shown separately, including its formal enabled/occurs condition.
+
+For a source-aware analysis, supply a `model-context/1` file. See the
+[annotated delivery example](delivery-context.json), based on the actual
+Python lab harness and its prior recorded CI run. It includes:
+
+- a title, plain-language protocol summary, model kind, source revision/path;
+- frontend name, implementation language, and actual adapter;
+- assumptions and exclusions, state IDs with explanatory labels, action names
+  and meanings, predicate name/kind and definitions, and zero-based requirement
+  indices with readable titles and meanings.
+
+These fields are explanatory metadata **supplied by the harness producer**, not
+computed or certified by the checker. The UI keeps the recorded state IDs,
+action labels, truth values, formal queries and verdicts unchanged. The
+repository/harness agent should supply context based on source it actually
+inspected, distinguish handwritten models from executable code or extracted
+models, and pin the exact revision. Use the existing orchestrator journal API
+(`emit.py` with a harness event containing `model_context`) or run:
+
+```sh
+python3 tools/run_inspector/run.py --log delivery.jsonl --record delivery-evidence.json   --context tools/run_inspector/delivery-context.json --export delivery-inspector.html   -- python3 python/lab.py delivery both 1
+```
+
+`--frontend` and `--model-kind` are convenient shorter alternatives when a
+full annotation is unavailable. Existing standalone `sr-evidence/1` recordings
+lack this metadata; pass `--context` to the exporter if available. The UI labels
+the context's provenance, and absence of context does not block the check.
+
+### Internal Stateright-TL symbolic dispatch
+
+The wrapper sets a fresh, run-specific `SR_SYMBOLIC_REPORT` path (override the
+destination via `--symbolic-report`), tails complete diagnostic lines and
+imports them into the same journal as `solver/result` events. The symbolic
+research branch emits policy, selected backend, outcome and elapsed
+microseconds: these can distinguish Manyan, Z3, Spock, Rust BFS or explicit
+fallback. The Checking stage displays the records, including fallback reasons.
+The diagnostic file is separate from the transport and may not record all
+attempts or the query index. A missing report is marked as unavailable; it
+never establishes that a solver ran. A native producer can provide
+`data.query_index` for exact property attribution. Existing
+`SR_SYMBOLIC_REPORT` entries without indices are shown at run level and
+are not assigned speculatively to requirements.
+
+The current branch still uses the existing pinned checker adapters. Actual
+symbolic telemetry depends on the symbolic-capable adapter emitting it (the
+separate symbolic research branch is not merged here). Direct native SRTL
+invocations need the corresponding producer; the export and viewer are
+backend-independent.
