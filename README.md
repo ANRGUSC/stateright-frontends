@@ -2,7 +2,7 @@
 
 [![Frontend verification](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/ci.yml) [![Rattle conformance](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml/badge.svg)](https://github.com/ANRGUSC/stateright-frontends/actions/workflows/rattle.yml)
 
-Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/5cea78f232c199244bf50dcc12b5f1c420b49060) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/76d1be335c93623762902beef56d3dcf3889b50d) or experimental [Sanguine-TL](https://github.com/ANRGUSC/sanguine-tl) for exploration and verification. They return concrete, replayable paths and cycles.
+Write a finite-state verification harness in your own language. Keep the implementation, state snapshots, failure choices, predicates and fairness assumptions in that language. Choose [Stateright](https://github.com/stateright/stateright/tree/5cea78f232c199244bf50dcc12b5f1c420b49060) or [Stateright-TL](https://github.com/ANRGUSC/stateright-tl/tree/13ad42618801e919e03d64d2feddc182c7a2a3ce) or experimental [Sanguine-TL](https://github.com/ANRGUSC/sanguine-tl) for exploration and verification. They return concrete, replayable paths and cycles.
 
 **General-purpose languages:** [Go](https://anrgusc.github.io/stateright-frontends/go.html) · [C](https://anrgusc.github.io/stateright-frontends/c.html) · [C++](https://anrgusc.github.io/stateright-frontends/cpp.html) · [Java](https://anrgusc.github.io/stateright-frontends/java.html) · [Python](https://anrgusc.github.io/stateright-frontends/python.html) · [JavaScript and TypeScript](https://anrgusc.github.io/stateright-frontends/javascript.html). Follow eight runnable lessons in any of the six general-purpose client libraries.
 
@@ -63,6 +63,31 @@ for result in report.results:
 ```
 
 The three verdicts are **Verified**, **Violated** (repeat `lose`) and **Verified**. Change the backend to `stateright` to run the same queries upstream.
+
+## Automatic symbolic checking (research branch)
+
+The Stateright-TL engine can call **Manyan, Z3 or Spock** for supported
+state invariants and reachability queries. Existing clients still select
+`stateright-tl`. Configure the native executables you have, then run the
+same harness. The example below requires Manyan. Add Spock to enable induction.
+
+```sh
+cargo build --locked --release --manifest-path engine/Cargo.toml
+export PATH="$PWD/engine/target/release:$PATH"
+export MANYAN=/absolute/path/to/manyan
+export SPOCK=/absolute/path/to/spock
+export SR_SYMBOLIC_REPORT="$PWD/dispatch.jsonl"
+python3 tests/symbolic/wide.py
+cat "$SR_SYMBOLIC_REPORT"
+```
+
+`SR_SYMBOLIC=auto` is the default. Small callback models usually stay on
+explicit checking. Set `SR_SYMBOLIC=off` to disable this path or
+`SR_SYMBOLIC=manyan` to request a validated comparison on a small graph.
+Ordinary callbacks require graph exploration first. For arithmetic models
+you can supply the transition expressions directly and skip graph construction.
+[Scope, thresholds, replay and examples](docs/symbolic.md) ·
+[Cross-language measurements](docs/symbolic-results.md)
 
 ## Check existing Python asyncio code
 
