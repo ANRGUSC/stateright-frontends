@@ -14,7 +14,7 @@ Object.assign(globalThis, {
 const { act, createElement } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
-async function run(history, clicks, ignoreStale) {
+async function run(history, clicks, ignoreStale, retry) {
   const box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
   const requests = [];
@@ -23,7 +23,7 @@ async function run(history, clicks, ignoreStale) {
     new Promise((resolve) => requests.push({ name, resolve, open: true }));
   try {
     await act(async () =>
-      root.render(createElement(Profile, { load, ignoreStale })),
+      root.render(createElement(Profile, { load, ignoreStale, retry })),
     );
     for (const { click, respond } of history)
       await act(async () => {
@@ -42,7 +42,8 @@ async function run(history, clicks, ignoreStale) {
       pending: requests.flatMap((r, id) =>
         r.open ? [{ id, name: r.name }] : [],
       ),
-      clicksLeft: clicks - history.filter((x) => x.click).length,
+      clicksLeft:
+        clicks - history.filter((x) => x.click && x.click !== "retry").length,
     };
   } finally {
     await act(async () => root.unmount());
@@ -50,7 +51,7 @@ async function run(history, clicks, ignoreStale) {
   }
 }
 
-export async function profileModel({ clicks = 2, ignoreStale }) {
+export async function profileModel({ clicks = 2, ignoreStale, retry = false }) {
   const next = async (s) => {
     const choices = [];
     if (s.clicksLeft)
@@ -63,15 +64,21 @@ export async function profileModel({ clicks = 2, ignoreStale }) {
         event: { respond: id },
       });
     const row = [];
+    // After the last response the user may wait indefinitely or refresh.
+    if (retry && !s.clicksLeft && !s.pending.length && s.shown !== s.selected) {
+      row.push({ action: "wait", to: s });
+      choices.push({ action: "retry", event: { click: "retry" } });
+    }
     // One at a time, since React does not support overlapping act() calls.
     for (const { action, event } of choices)
       row.push({
         action,
-        to: await run([...s.history, event], clicks, ignoreStale),
+        to: await run([...s.history, event], clicks, ignoreStale, retry),
       });
     return row;
   };
   // Two histories are the same state when nothing that affects the future differs.
-  const key = ({ history, ...rest }) => JSON.stringify(rest);
-  return new Model([await run([], clicks, ignoreStale)], next, key);
+  const key = ({ history, ...rest }) =>
+    JSON.stringify(retry ? { ...rest, history } : rest);
+  return new Model([await run([], clicks, ignoreStale, retry)], next, key);
 }

@@ -7,7 +7,7 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "test": "node check.js stateright && node check.js stateright-tl"
+    "test": "node check.js stateright && node check.js stateright-tl && node lifecycle/live.mjs"
   },
   "dependencies": {
     "@anrgusc/stateright": "file:../../javascript",

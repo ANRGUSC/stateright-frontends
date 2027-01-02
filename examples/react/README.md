@@ -34,3 +34,10 @@ The [harness](harness.js) renders the component into jsdom. Its `load` function 
 Pass promise-returning dependencies such as `load` as props or mock the module that provides them. Replace timers and random values with explicit choices. Start with two or three events. If the logic already lives in a reducer, model the reducer directly with synchronous transitions. That avoids mounting and is much faster.
 
 The result covers the listed events in jsdom. `act()` finishes rendering and effects before the next event, so interleavings inside React's concurrent renderer are not explored. Layout, real network behavior and browser differences are also outside the model.
+
+## Lifecycle and differential checks
+
+The [lifecycle experiments](lifecycle/) extend this JavaScript harness with a
+retry button, keyed child subscriptions, a store update during commit and a
+bridge to React.tla's conformance suite. Run `npm test` for the live React 19
+checks. The full differential suite and Spock benchmark are opt-in.
