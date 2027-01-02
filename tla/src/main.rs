@@ -10,6 +10,8 @@ macro_rules! say {
 }
 mod query;
 mod spec;
+#[path = "../../common/symbolic.rs"]
+mod symbolic;
 
 use query::Query;
 use spec::{Errors, Fault, Options, Spec, State, Step};
@@ -180,7 +182,10 @@ fn run(args: &Args) -> Result<(), Failure> {
         deadlock: args.deadlock,
         atoms: &atoms,
     })?;
-    if spec.is_temporal() || args.max_states.is_some() {
+    if spec.is_temporal()
+        || args.max_states.is_some()
+        || (symbolic::enabled() && std::env::var("SR_SYMBOLIC").is_ok_and(|s| s != "auto"))
+    {
         temporal(&spec, args, &queries)
     } else {
         safety(&spec, args.workers)
@@ -319,7 +324,7 @@ fn temporal(spec: &Spec, args: &Args, queries: &[(&String, Query)]) -> Result<()
     };
     let g = Graph::parallel(spec, Mode::Tlc, limits, args.workers)
         .map_err(|r| Failure::new(1, format!("Inconclusive: exploration stopped ({r:?}).")))?;
-    if let Verdict::Violated(t) = g.invariant(|s| spec.fault(s).is_none()) {
+    if let Verdict::Violated(t) = symbolic::check(&g, |s| spec.fault(s).is_none(), false) {
         let end = t.prefix.last().map_or(t.start, |&(s, k)| g.edges(s)[k].to);
         let fault = spec.fault(&g.states()[end]).expect("a fault was found");
         let mut p = Printer::new(spec);

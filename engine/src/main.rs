@@ -1,7 +1,10 @@
 //! Stateright-TL owns exploration and verification. The client owns the concrete
 //! state, its identity, enabled transitions, and proposition evaluation.
+mod arithmetic;
 #[path = "../../common/protocol.rs"]
 pub mod protocol;
+#[path = "../../common/symbolic.rs"]
+mod symbolic;
 use protocol::*;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -197,6 +200,9 @@ fn inconclusive(r: &Reason) -> Value {
 fn main() -> Result<()> {
     deadline()?;
     let raw: Value = receive()?;
+    if raw["version"] == "stateright/arithmetic-1" {
+        return send(arithmetic::check(raw)?);
+    }
     let req: Request<Mode> = serde_json::from_value(raw.clone())?;
     req.validate()?;
     let replay = load_replay()?;
@@ -240,6 +246,8 @@ fn main() -> Result<()> {
                 let fs = fairness(&req.nodes, &atoms, &q.fair)?;
                 let p = atoms.state(q.root);
                 let v = match q.kind {
+                    Kind::Invariant if fs.is_empty() => symbolic::check(&g, p, false),
+                    Kind::Reach if fs.is_empty() => symbolic::check(&g, p, true),
                     Kind::Invariant => g.invariant(p),
                     Kind::Reach => g.reach(p),
                     Kind::Recover => g.always_reachable(p),

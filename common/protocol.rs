@@ -306,7 +306,7 @@ impl Client {
                 .get(*source as usize)
                 .ok_or("unknown state kind")?;
             rows.sources.push(*source);
-            for s in steps.chunks_exact(2) {
+            for s in steps.as_chunks::<2>().0 {
                 rows.steps.push(Step {
                     kind: *self
                         .actions
@@ -374,8 +374,11 @@ impl Client {
 
 fn words(bytes: &[u8]) -> Vec<u32> {
     bytes
-        .chunks_exact(4)
-        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .copied()
+        .map(u32::from_le_bytes)
         .collect()
 }
 
