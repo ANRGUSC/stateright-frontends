@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@informalsystems/quint": "0.35.1"
+  },
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}
